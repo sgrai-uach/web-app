@@ -18,6 +18,7 @@ import {
   WifiOff,
   AlertCircle,
   ShieldAlert,
+  ShieldCheck,
   FileCheck,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -36,6 +37,9 @@ import { EvaluacionTipologiaCard } from '@/components/misiones/EvaluacionTipolog
 import { EvaluacionPrioridadCard } from '@/components/misiones/EvaluacionPrioridadCard';
 import { EvaluacionReporteCierreCard } from '@/components/misiones/EvaluacionReporteCierreCard';
 import { RechazoMisionModal, type CoordenadasGPS } from '@/components/misiones/RechazoMisionModal';
+import { PrevencionMisionCard } from '@/components/misiones/PrevencionMisionCard';
+import { NotaInformativaReporte } from '@/components/misiones/ReporteTerrenoBase';
+import { esMisionDePrevencion } from '@/lib/utils/formatters';
 import {
   obtenerDetalleMision,
   aceptarMisionPatrulla,
@@ -273,6 +277,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
 
   const trabajoTexto =
     (mision.datosAdicionales?.trabajo as string) || mision.direccion;
+  const esPrevencion = esMisionDePrevencion(mision);
   const esFinalizada =
     estadoNormalizado === 'FINALIZADA' ||
     estadoNormalizado === 'COMPLETADA' ||
@@ -280,8 +285,10 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     estadoNormalizado === 'RECHAZADA';
   const esSoloLectura = !unidadActiva || esFinalizada;
   const mostrarFormulariosTecnicos =
-    (unidadActiva && esEnCurso) ||
-    (tieneUnidadAsignada && esFinalizada && estadoNormalizado !== 'RECHAZADA');
+    !esPrevencion &&
+    Boolean(mision.incidenteId) &&
+    ((unidadActiva && esEnCurso) ||
+      (tieneUnidadAsignada && esFinalizada && estadoNormalizado !== 'RECHAZADA'));
 
   const esRechazable =
     unidadActiva &&
@@ -400,15 +407,28 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
       <div className={styles.missionHeader}>
         <div className={styles.headerRow}>
           <div className={styles.codeArea}>
-            <AlertCircle
-              size={20}
-              color="var(--color-primary-teal, #1B6F7D)"
-              aria-hidden="true"
-            />
+            {esPrevencion ? (
+              <ShieldCheck
+                size={20}
+                color="var(--color-primary-teal-dark, #14505A)"
+                aria-hidden="true"
+              />
+            ) : (
+              <AlertCircle
+                size={20}
+                color="var(--color-primary-teal, #1B6F7D)"
+                aria-hidden="true"
+              />
+            )}
             <span className={styles.code}>{mision.codigoIncidente}</span>
             <Chip variant={obtenerVarianteChipPrioridad(mision.prioridad)} size="md">
               {formatearPrioridad(mision.prioridad)}
             </Chip>
+            {esPrevencion && (
+              <Chip variant="teal" size="md">
+                Prevención territorial
+              </Chip>
+            )}
           </div>
           <EstadoBadge estado={mision.estado} size="md" />
         </div>
@@ -416,9 +436,11 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         <div className={styles.detailGrid}>
           {/* Bloque Tipo (único en negrita) */}
           <div className={styles.sectionBlock}>
-            <span className={styles.itemLabel}>Tipo</span>
+            <span className={styles.itemLabel}>
+              {esPrevencion ? 'Operación preventiva' : 'Tipo'}
+            </span>
             <span className={`${styles.itemValue} ${styles.itemValueBold}`}>
-              {formatearTipologia(mision.tipologia)}
+              {esPrevencion ? mision.tipologia : formatearTipologia(mision.tipologia)}
             </span>
           </div>
 
@@ -476,9 +498,15 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
           className={styles.dispatchActionsCard}
           aria-label="Acciones operativas de despacho"
         >
-          <h2 className={styles.dispatchActionsTitle}>Acciones de Despacho</h2>
+          <h2 className={styles.dispatchActionsTitle}>
+            {esPrevencion
+              ? 'Confirmación de despliegue preventivo'
+              : 'Acciones de Despacho'}
+          </h2>
           <p className={styles.dispatchActionsDesc}>
-            Confirme la salida a terreno para evaluar o fundamente el rechazo si no es posible concurrir.
+            {esPrevencion
+              ? 'Confirme el despliegue hacia el punto crítico con los recursos asignados o fundamente el rechazo si no es posible concurrir.'
+              : 'Confirme la salida a terreno para evaluar o fundamente el rechazo si no es posible concurrir.'}
           </p>
 
           {errorAceptacion && (
@@ -518,21 +546,35 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         </section>
       )}
 
-{/* Vista activa: En Trayecto / Evaluación (HU-36) */}
+      {/* Vista activa: En Trayecto / Evaluación (HU-36) o Operación Preventiva (HU-33) */}
       {unidadActiva && esEnCurso && (
         <section
           className={styles.enTrayectoCard}
-          aria-label="Estado de traslado y evaluación"
+          aria-label={
+            esPrevencion
+              ? 'Estado de operación preventiva'
+              : 'Estado de traslado y evaluación'
+          }
         >
           <div className={styles.enTrayectoHeader}>
             <div className={styles.enTrayectoTitleRow}>
-              <Navigation
-                size={20}
-                color="var(--color-primary-teal, #1B6F7D)"
-                aria-hidden="true"
-              />
+              {esPrevencion ? (
+                <ShieldCheck
+                  size={20}
+                  color="var(--color-primary-teal-dark, #14505A)"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Navigation
+                  size={20}
+                  color="var(--color-primary-teal, #1B6F7D)"
+                  aria-hidden="true"
+                />
+              )}
               <h2 className={styles.enTrayectoTitle}>
-                En Trayecto / Evaluación
+                {esPrevencion
+                  ? 'Operación Preventiva en Curso'
+                  : 'En Trayecto / Evaluación'}
               </h2>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -576,15 +618,39 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
               </div>
               <div className={styles.canonicalStateItem}>
                 <span className={styles.canonicalStateLabel}>Patrulla</span>
-                <span className={styles.canonicalStateValue}>En verificación</span>
+                <span className={styles.canonicalStateValue}>
+                  {esPrevencion ? 'En prevención' : 'En verificación'}
+                </span>
               </div>
               <div className={styles.canonicalStateItem}>
-                <span className={styles.canonicalStateLabel}>Incidente</span>
-                <span className={styles.canonicalStateValue}>Verificando</span>
+                <span className={styles.canonicalStateLabel}>
+                  {esPrevencion ? 'Operación' : 'Incidente'}
+                </span>
+                <span className={styles.canonicalStateValue}>
+                  {esPrevencion ? 'Evento Preventivo' : 'Verificando'}
+                </span>
               </div>
             </div>
           </div>
         </section>
+      )}
+
+      {esPrevencion && (
+        <>
+          <PrevencionMisionCard
+            mision={mision}
+            esOffline={status === 'offline'}
+            onVerMapa={() => setMapaAbierto(true)}
+          />
+          {unidadActiva && esEnCurso && (
+            <NotaInformativaReporte testId="nota-operacion-preventiva">
+              Misión originada directamente sobre evento de prevención comunal
+              (§3.4), sin incidente previo asociado. Los formularios de
+              categorización, prioridad y dictamen de incidente no aplican para
+              despliegues preventivos.
+            </NotaInformativaReporte>
+          )}
+        </>
       )}
 
       {mostrarFormulariosTecnicos && (

@@ -48,7 +48,6 @@ function PatrullaMisionesContenido() {
       }
 
       const locales = await sincronizarMisiones({
-        tipoMision: 'VERIFICACION',
         patrullaId: usuario?.unidadId || undefined,
       });
 
@@ -64,7 +63,6 @@ function PatrullaMisionesContenido() {
     const handleActualizar = () => {
       void cargarMisiones();
     };
-
     window.addEventListener('sgrai:mision_actualizada', handleActualizar);
     window.addEventListener('sgrai:mision-sincronizada', handleActualizar);
     window.addEventListener('sgrai:mision-rechazada', handleActualizar);
