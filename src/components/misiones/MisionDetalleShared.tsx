@@ -247,6 +247,7 @@ export interface MisionNoEncontradaCardProps {
   pendingCount: number;
   onRetry: () => void;
   descripcion: string;
+  ctaLabel?: string;
 }
 
 /**
@@ -259,6 +260,7 @@ export function MisionNoEncontradaCard({
   pendingCount,
   onRetry,
   descripcion,
+  ctaLabel,
 }: MisionNoEncontradaCardProps) {
   return (
     <div className={styles.container}>
@@ -272,6 +274,26 @@ export function MisionNoEncontradaCard({
       <div className={styles.notFoundCard} role="alert">
         <p className={styles.notFoundTitle}>Misión no encontrada</p>
         <p className={styles.notFoundDescription}>{descripcion}</p>
+        {ctaLabel && (
+          <Link
+            href={backHref}
+            style={{
+              display: 'inline-block',
+              marginTop: 'var(--space-4)',
+              padding: 'var(--space-2) var(--space-4)',
+              background: 'var(--color-primary-teal)',
+              color: 'var(--color-white)',
+              textDecoration: 'none',
+              fontWeight: 600,
+              fontSize: '0.875rem',
+              borderRadius: 0,
+              minHeight: '48px',
+              lineHeight: '48px',
+            }}
+          >
+            {ctaLabel}
+          </Link>
+        )}
       </div>
     </div>
   );

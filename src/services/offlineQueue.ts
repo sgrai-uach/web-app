@@ -273,19 +273,80 @@ export function getDB(): Promise<IDBPDatabase<SgraiDB>> {
 
 export async function guardarMisionesLocales(misiones: MisionLocal[]): Promise<void> {
   const db = await getDB();
+  const [existentes, outbox] = await Promise.all([
+    db.getAll('misiones'),
+    db.getAll('outbox'),
+  ]);
+
+  const existentesPorId = new Map<string, MisionLocal>(
+    existentes.map((m) => [m.id, m])
+  );
+
+  const misionesConOutbox = new Set<string>();
+  const incidentesConOutbox = new Set<string>();
+  for (const accion of outbox) {
+    const payloadMisionId = accion.payload?.misionId;
+    if (typeof payloadMisionId === 'string' && payloadMisionId) {
+      misionesConOutbox.add(payloadMisionId);
+    }
+    const matchMision = accion.url.match(/\/api\/misiones\/([^/]+)/);
+    if (matchMision?.[1]) {
+      misionesConOutbox.add(matchMision[1]);
+    }
+    const matchIncidente = accion.url.match(/\/api\/incidentes\/([^/]+)/);
+    if (matchIncidente?.[1]) {
+      incidentesConOutbox.add(matchIncidente[1]);
+    }
+  }
+
+  const idsEntrantes = new Set(misiones.map((m) => m.id));
   const tx = db.transaction('misiones', 'readwrite');
+  for (const existente of existentes) {
+    if (idsEntrantes.has(existente.id)) continue;
+    const tienePendienteExistente =
+      Boolean(existente.sincronizacionPendiente) ||
+      misionesConOutbox.has(existente.id) ||
+      (Boolean(existente.incidenteId) && incidentesConOutbox.has(existente.incidenteId));
+    if (!tienePendienteExistente) {
+      await tx.store.delete(existente.id);
+    }
+  }
+
   for (const mision of misiones) {
-    const previa = await tx.store.get(mision.id);
-    const fusionada = fusionarDatosAdicionalesMision(mision, previa?.datosAdicionales);
-    if (tieneDatosEvaluacion(fusionada.datosAdicionales)) {
-      guardarEvaluacionMisionCache(fusionada.id, {
-        ...fusionada.datosAdicionales,
-        ...(fusionada.datosAdicionales?.tipologiaEvaluada && fusionada.tipologia
-          ? { tipologiaConstatada: fusionada.tipologia }
+    const local = existentesPorId.get(mision.id);
+    const tienePendiente =
+      Boolean(local?.sincronizacionPendiente) ||
+      misionesConOutbox.has(mision.id) ||
+      (Boolean(mision.incidenteId) && incidentesConOutbox.has(mision.incidenteId));
+
+    const baseFusionada = fusionarDatosAdicionalesMision(
+      mision,
+      local?.datosAdicionales
+    );
+
+    const misionGuardar: MisionLocal =
+      local && tienePendiente
+        ? {
+            ...baseFusionada,
+            tipologia: local.tipologia || baseFusionada.tipologia,
+            prioridad: local.prioridad || baseFusionada.prioridad,
+            estado: local.estado || baseFusionada.estado,
+            fechaInicio: local.fechaInicio ?? baseFusionada.fechaInicio,
+            sincronizacionPendiente: true,
+            actualizadoEn: local.actualizadoEn || baseFusionada.actualizadoEn,
+          }
+        : baseFusionada;
+
+    if (tieneDatosEvaluacion(misionGuardar.datosAdicionales)) {
+      guardarEvaluacionMisionCache(misionGuardar.id, {
+        ...misionGuardar.datosAdicionales,
+        ...(misionGuardar.datosAdicionales?.tipologiaEvaluada && misionGuardar.tipologia
+          ? { tipologiaConstatada: misionGuardar.tipologia }
           : {}),
       });
     }
-    await tx.store.put(fusionada);
+
+    await tx.store.put(misionGuardar);
   }
   await tx.done;
 }
@@ -362,14 +423,28 @@ export async function obtenerCatalogoLocal<T = unknown>(clave: string): Promise<
 // COLA OUTBOX (MUTACIONES OFFLINE)
 // ==========================================
 
+let ultimoTimestampOutboxMs = 0;
+
+function generarTimestampMonotonico(existentes: AccionOutbox[]): string {
+  let siguienteMs = Math.max(Date.now(), ultimoTimestampOutboxMs + 1);
+  for (const item of existentes) {
+    const itemMs = Date.parse(item.timestamp);
+    if (Number.isFinite(itemMs) && itemMs >= siguienteMs) {
+      siguienteMs = itemMs + 1;
+    }
+  }
+  ultimoTimestampOutboxMs = siguienteMs;
+  return new Date(siguienteMs).toISOString();
+}
+
 export async function encolarAccionOutbox(
   accion: Omit<AccionOutbox, 'id' | 'timestamp' | 'intentos'>
 ): Promise<AccionOutbox> {
   const db = await getDB();
+  const existentes = await obtenerAccionesOutbox();
 
-  // Cada evidencia multimedia representa un archivo independiente aunque comparta ruta/misión
+  // Cada evidencia multimedia representa un archivo independiente aunque comparta ruta/misión (H43)
   if (accion.tipo !== 'SUBIR_EVIDENCIA') {
-    const existentes = await obtenerAccionesOutbox();
     const duplicada = existentes.find(
       (item) => item.tipo === accion.tipo && item.url === accion.url
     );
@@ -378,7 +453,7 @@ export async function encolarAccionOutbox(
       const actualizada: AccionOutbox = {
         ...duplicada,
         payload: accion.payload,
-        timestamp: new Date().toISOString(),
+        // Sin reasignar timestamp: se preserva el orden causal original (BUG-INT-PWA-14)
       };
       await db.put('outbox', actualizada);
       return actualizada;
@@ -388,7 +463,7 @@ export async function encolarAccionOutbox(
   const nuevaAccion: AccionOutbox = {
     ...accion,
     id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `outbox-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    timestamp: new Date().toISOString(),
+    timestamp: generarTimestampMonotonico(existentes),
     intentos: 0,
   };
 
@@ -425,8 +500,32 @@ export async function contarAccionesPendientes(): Promise<number> {
   }
 }
 
+function obtenerClaveCausalAccion(accion: AccionOutbox): string | null {
+  if (accion.tipo === 'SUBIR_EVIDENCIA') {
+    const misionIdEvidencia = accion.payload?.misionId;
+    if (typeof misionIdEvidencia === 'string' && misionIdEvidencia.trim()) {
+      return `mision:${misionIdEvidencia.trim()}`;
+    }
+  }
+  const payloadMisionId = accion.payload?.misionId;
+  if (typeof payloadMisionId === 'string' && payloadMisionId) {
+    return `mision:${payloadMisionId}`;
+  }
+  const matchMision = accion.url.match(/\/api\/misiones\/([^/]+)/);
+  if (matchMision?.[1]) {
+    return `mision:${matchMision[1]}`;
+  }
+  const matchIncidente = accion.url.match(/\/api\/incidentes\/([^/]+)/);
+  if (matchIncidente?.[1]) {
+    return `incidente:${matchIncidente[1]}`;
+  }
+  return null;
+}
+
 /**
- * Procesa y sincroniza la cola de acciones pendientes con el servidor.
+ * Procesa y sincroniza la cola de acciones pendientes con el servidor,
+ * respetando el orden causal por misión para evitar ejecutar acciones dependientes
+ * cuando una mutación previa falla.
  */
 export async function sincronizarColaOutbox(
   ejecutorHttp: (accion: AccionOutbox) => Promise<boolean>
@@ -434,18 +533,27 @@ export async function sincronizarColaOutbox(
   const acciones = await obtenerAccionesOutbox();
   let exitosas = 0;
   let fallidas = 0;
+  const clavesBloqueadas = new Set<string>();
 
   for (const accion of acciones) {
+    const claveCausal = obtenerClaveCausalAccion(accion);
+    if (claveCausal && clavesBloqueadas.has(claveCausal)) {
+      fallidas += 1;
+      continue;
+    }
+
     try {
       const ok = await ejecutorHttp(accion);
       if (ok) {
         await eliminarAccionOutbox(accion.id);
         exitosas += 1;
       } else {
+        if (claveCausal) clavesBloqueadas.add(claveCausal);
         await incrementarIntentoOutbox(accion.id, 'Respuesta HTTP no exitosa');
         fallidas += 1;
       }
     } catch (err) {
+      if (claveCausal) clavesBloqueadas.add(claveCausal);
       const errorMsg = err instanceof Error ? err.message : 'Error desconocido al enviar mutación';
       await incrementarIntentoOutbox(accion.id, errorMsg);
       fallidas += 1;
