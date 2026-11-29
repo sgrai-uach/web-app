@@ -30,6 +30,55 @@ import type {
 
 export const CLAVE_CATALOGO_RECURSOS = 'recursos_inventario';
 
+export interface RecursoActualizadoSaldo {
+  id: string;
+  cantidadInventarioActual?: number;
+  cantidadEnUsoActual?: number;
+  estado?: string;
+}
+
+/**
+ * Actualiza los saldos de inventario en la caché local de `recursos_inventario`
+ * tras un cierre de cuadrilla confirmado por el servidor (online o drenado offline).
+ */
+export async function actualizarSaldosCatalogoRecursosLocal(
+  recursosActualizados?: RecursoActualizadoSaldo[] | null
+): Promise<void> {
+  if (!Array.isArray(recursosActualizados) || recursosActualizados.length === 0) {
+    return;
+  }
+
+  try {
+    const cachePrevio =
+      (await obtenerCatalogoLocal<Record<string, unknown>>(CLAVE_CATALOGO_RECURSOS)) ||
+      [];
+    if (cachePrevio.length === 0) return;
+
+    const actualizadosPorId = new Map(recursosActualizados.map((r) => [r.id, r]));
+    const nuevoCache = cachePrevio.map((item) => {
+      const id = typeof item.id === 'string' ? item.id : '';
+      const cambio = actualizadosPorId.get(id);
+      if (!cambio) return item;
+      const invActual = Number(cambio.cantidadInventarioActual ?? 0);
+      const enUsoActual = Number(cambio.cantidadEnUsoActual ?? 0);
+      const disponibleActual = Math.max(0, invActual - enUsoActual);
+      return {
+        ...item,
+        cantidadInventario: invActual,
+        cantidad_inventario: invActual,
+        cantidadEnUso: enUsoActual,
+        cantidad_en_uso: enUsoActual,
+        cantidadDisponible: disponibleActual,
+        cantidad_disponible: disponibleActual,
+        ...(cambio.estado ? { estado: cambio.estado } : {}),
+      };
+    });
+    await guardarCatalogoLocal(CLAVE_CATALOGO_RECURSOS, nuevoCache);
+  } catch {
+    // Ignorar fallo secundario de actualización de catálogo local
+  }
+}
+
 export class CierreCuadrillaServiceError extends Error {
   public readonly statusCode: number;
 
@@ -613,45 +662,7 @@ export async function cerrarMisionCuadrilla(
       );
 
       // Actualizar saldos en caché local de recursos si fueron descontados
-      if (
-        Array.isArray(resData.recursosActualizados) &&
-        resData.recursosActualizados.length > 0
-      ) {
-        try {
-          const cachePrevio =
-            (await obtenerCatalogoLocal<Record<string, unknown>>(
-              CLAVE_CATALOGO_RECURSOS
-            )) || [];
-          if (cachePrevio.length > 0) {
-            const actualizadosPorId = new Map(
-              resData.recursosActualizados.map((r) => [r.id, r])
-            );
-            const nuevoCache = cachePrevio.map((item) => {
-              const id = typeof item.id === 'string' ? item.id : '';
-              const cambio = actualizadosPorId.get(id);
-              if (!cambio) return item;
-              const disponibleActual = Math.max(
-                0,
-                Number(cambio.cantidadInventarioActual ?? 0) -
-                  Number(cambio.cantidadEnUsoActual ?? 0)
-              );
-              return {
-                ...item,
-                cantidadInventario: cambio.cantidadInventarioActual,
-                cantidad_inventario: cambio.cantidadInventarioActual,
-                cantidadEnUso: cambio.cantidadEnUsoActual,
-                cantidad_en_uso: cambio.cantidadEnUsoActual,
-                cantidadDisponible: disponibleActual,
-                cantidad_disponible: disponibleActual,
-                estado: cambio.estado,
-              };
-            });
-            await guardarCatalogoLocal(CLAVE_CATALOGO_RECURSOS, nuevoCache);
-          }
-        } catch {
-          // Ignorar fallo secundario de actualización de catálogo local
-        }
-      }
+      await actualizarSaldosCatalogoRecursosLocal(resData.recursosActualizados);
 
       return {
         ok: true,
@@ -683,7 +694,7 @@ export async function cerrarMisionCuadrilla(
       throw new CierreCuadrillaServiceError(401, msgServidor);
     }
 
-    if (status === 400 || status === 403 || status === 404 || status === 409) {
+    if (status >= 400 && status < 500) {
       if (status === 409) {
         try {
           await obtenerDetalleMision(misionId);

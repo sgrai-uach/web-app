@@ -9,7 +9,6 @@ import {
   Users,
   Plus,
   Minus,
-  Info,
   HeartHandshake,
   FileText,
 } from 'lucide-react';
@@ -301,20 +300,6 @@ export function EvaluacionReporteCierreCard({
       setGuardando(false);
     }
   };
-
-  const contadorResumenClase =
-    resumenLimpio.length === 0
-      ? ''
-      : resumenValido
-        ? styles.counterValid
-        : styles.counterInvalid;
-
-  const contadorMotivoClase =
-    motivoLimpio.length === 0
-      ? ''
-      : motivoValido
-        ? styles.counterValid
-        : styles.counterInvalid;
 
   return (
     <div

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CierreMisionCuadrillaCard } from '../CierreMisionCuadrillaCard';
 import {
@@ -196,5 +196,128 @@ describe('CierreMisionCuadrillaCard (H68)', () => {
     expect(screen.getByText('8 h')).toBeInTheDocument();
     expect(screen.queryByText(/FIBE/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Asistencia Social/i)).not.toBeInTheDocument();
+  });
+
+  it('BUG-H68-PWA-04 y BUG-H68-PWA-01: corrige stepper de materiales, reset de unidad, alerta en stock 0, sin refetcheo al adjuntar fotos y muestra alerta ante sgrai:sync-error', async () => {
+    vi.mocked(obtenerRecursosDisponiblesCuadrilla).mockResolvedValue([
+      {
+        id: 'e1000000-0000-4000-8000-000000000004',
+        nombre: 'Sacos de Arena',
+        tipo: 'GRUPAL',
+        unidad: 'sacos',
+        cantidadDisponible: 50,
+        cantidadAsignada: 50,
+        esIndividual: false,
+        asignadoACuadrilla: true,
+      },
+      {
+        id: 'e1000000-0000-4000-8000-000000000005',
+        nombre: 'Polietileno sin stock',
+        tipo: 'GRUPAL',
+        unidad: null,
+        cantidadDisponible: 0,
+        cantidadAsignada: 0,
+        esIndividual: false,
+        asignadoACuadrilla: false,
+      },
+    ]);
+
+    const { rerender } = render(
+      <CierreMisionCuadrillaCard misionActual={misionActiva} adjuntosMision={[]} />
+    );
+
+    await waitFor(() => {
+      expect(obtenerRecursosDisponiblesCuadrilla).toHaveBeenCalledTimes(1);
+    });
+
+    // Cambiar adjuntosMision no debe refetchear /api/recursos
+    rerender(
+      <CierreMisionCuadrillaCard
+        misionActual={misionActiva}
+        adjuntosMision={[
+          {
+            id: 'local-foto-1',
+            nombreArchivo: 'foto.jpg',
+            url: '/uploads/foto.jpg',
+            tipoMime: 'image/jpeg',
+            tamanoBytes: 100,
+            creadoEn: '2026-11-29T00:00:00Z',
+          },
+        ]}
+      />
+    );
+    expect(obtenerRecursosDisponiblesCuadrilla).toHaveBeenCalledTimes(1);
+
+    // Agregar fila material (preselecciona Sacos de Arena con cantidad=1, unidad='sacos')
+    fireEvent.click(screen.getByRole('button', { name: /Agregar material consumido/i }));
+    const inputCantidad = screen.getByLabelText(
+      /Cantidad consumida insumo #1/i
+    ) as HTMLInputElement;
+    expect(inputCantidad.value).toBe('1');
+    expect(inputCantidad.min).toBe('1');
+
+    // Stepper + avanza a enteros 1 -> 2
+    fireEvent.click(screen.getByLabelText(/Aumentar cantidad insumo #1/i));
+    expect(inputCantidad.value).toBe('2');
+
+    // Vaciar input temporalmente y normalizar en blur a min (1)
+    fireEvent.change(inputCantidad, { target: { value: '' } });
+    expect(inputCantidad.value).toBe('');
+    fireEvent.blur(inputCantidad);
+    expect(inputCantidad.value).toBe('1');
+
+    // Cambiar a recurso con unidad: null y saldo 0 -> limpia unidad previa y muestra advertencia de stock
+    const selectMaterial = screen.getByLabelText(/Material o Insumo #1/i);
+    fireEvent.change(selectMaterial, {
+      target: { value: 'e1000000-0000-4000-8000-000000000005' },
+    });
+
+    const inputUnidad = screen.getByLabelText(/Unidad \(opcional\)/i) as HTMLInputElement;
+    expect(inputUnidad.value).toBe('');
+    expect(
+      screen.getByText(/supera el saldo de referencia registrado \(0\)/i)
+    ).toBeInTheDocument();
+
+    // Evento sgrai:sync-error despliega feedback de error al delegado
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('sgrai:sync-error', {
+          detail: {
+            tipo: 'CERRAR_FAENA',
+            misionId: misionActiva.id,
+            status: 409,
+            mensaje: 'Stock insuficiente para el recurso seleccionado.',
+          },
+        })
+      );
+    });
+
+    expect(
+      screen.getByText('Stock insuficiente para el recurso seleccionado.')
+    ).toBeInTheDocument();
+
+    // Misión ya enviada no consulta /api/recursos
+    vi.clearAllMocks();
+    vi.mocked(obtenerReporteCierreCuadrillaMision).mockReturnValue({
+      id: 'rep-done',
+      misionId: misionActiva.id,
+      resumen_faenas: 'Faena cerrada.',
+      horas_hombre: 2,
+      estado_terreno: 'FINALIZADO',
+      materiales_consumidos: [],
+      danos_estimados: '',
+      observaciones: '',
+      requiere_apoyo_adicional: false,
+      adjunto_ids: [],
+      adjuntos: [],
+      creadoEn: '2026-11-29T00:00:00Z',
+      sincronizado: true,
+    });
+    render(
+      <CierreMisionCuadrillaCard
+        misionActual={{ ...misionActiva, estado: 'COMPLETADA' }}
+      />
+    );
+    expect(obtenerRecursosDisponiblesCuadrilla).not.toHaveBeenCalled();
   });
 });

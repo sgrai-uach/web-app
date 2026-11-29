@@ -852,4 +852,276 @@ describe('useConnectivity hook', () => {
     });
     expect(offlineQueue.sincronizarColaOutbox).not.toHaveBeenCalled();
   });
+
+  it('BUG-H68-PWA-01: CERRAR_FAENA ante 409 ("EN_CURSO" o "Stock insuficiente") ejecuta rollback completo, limpia outbox, reconcilia y emite sgrai:sync-error', async () => {
+    const misionId = '60000000-0000-4000-8000-000000000068';
+    for (const msg409 of [
+      'La misión no se encuentra en estado EN_CURSO.',
+      'Stock insuficiente para el recurso Sacos de arena.',
+    ]) {
+      vi.clearAllMocks();
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+      let procesada = false;
+
+      vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementationOnce(async (cb) => {
+        global.fetch = vi.fn().mockResolvedValue({
+          ok: false,
+          status: 409,
+          clone: () => ({ json: async () => ({ message: msg409 }) }),
+        } as unknown as Response);
+
+        procesada = await cb({
+          id: 'out-cerrar-409',
+          tipo: 'CERRAR_FAENA',
+          url: `/api/misiones/${misionId}/cerrar`,
+          metodo: 'POST',
+          payload: {
+            resumen_faenas: 'Limpieza integral de sumidero en calle principal.',
+            horas_hombre: 4,
+            estado_terreno: 'CONTROLADO',
+          },
+          timestamp: new Date().toISOString(),
+          intentos: 0,
+        });
+        return { total: 1, exitosas: procesada ? 1 : 0, fallidas: procesada ? 0 : 1 };
+      });
+
+      const syncErrorSpy = vi.fn();
+      window.addEventListener('sgrai:sync-error', syncErrorSpy);
+
+      const { result } = renderHook(() => useConnectivity());
+      await act(async () => {
+        await result.current.sincronizar();
+      });
+
+      expect(procesada).toBe(true);
+      expect(offlineQueue.revertirCierreCuadrillaOptimista).toHaveBeenCalledWith(misionId);
+      expect(offlineQueue.eliminarAccionOutbox).toHaveBeenCalledWith('out-cerrar-409');
+      expect(obtenerDetalleMision).toHaveBeenCalledWith(misionId);
+      expect(syncErrorSpy).toHaveBeenCalledTimes(1);
+      expect((syncErrorSpy.mock.calls[0][0] as CustomEvent).detail).toMatchObject({
+        tipo: 'CERRAR_FAENA',
+        misionId,
+        status: 409,
+        mensaje: msg409,
+      });
+
+      window.removeEventListener('sgrai:sync-error', syncErrorSpy);
+    }
+  });
+
+  it('BUG-H68-PWA-02: encadena SUBIR_EVIDENCIA (201) -> CERRAR_FAENA (201), reconcilia reportesTerreno y recursos_inventario, y pospone CERRAR_FAENA ante fallo 503', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    const misionId = '60000000-0000-4000-8000-000000000168';
+    const realAdjUuid = '99999999-8888-4777-8666-555555555168';
+    const recursoId = 'b0000000-0000-4000-8000-000000000010';
+
+    // Caso A: SUBIR_EVIDENCIA (503) -> CERRAR_FAENA pospuesta sin despachar fetch /cerrar
+    const fetchMockA = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+    } as unknown as Response);
+    global.fetch = fetchMockA;
+
+    let resEv503 = true;
+    let resCerrarPospuesto = true;
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementationOnce(async (cb) => {
+      resEv503 = await cb({
+        id: 'out-ev-503',
+        tipo: 'SUBIR_EVIDENCIA',
+        url: '/api/evidencia/adjuntos',
+        metodo: 'POST',
+        payload: {
+          adjuntoLocalId: 'local-ev-503',
+          misionId,
+          nombreArchivo: 'foto.jpg',
+          tipoMime: 'image/jpeg',
+          tamanoBytes: 100,
+          dataUrl: `data:image/jpeg;base64,${btoa('abc')}`,
+        },
+        timestamp: '2026-11-29T01:00:00.000Z',
+        intentos: 0,
+      });
+      resCerrarPospuesto = await cb({
+        id: 'out-cerrar-wait',
+        tipo: 'CERRAR_FAENA',
+        url: `/api/misiones/${misionId}/cerrar`,
+        metodo: 'POST',
+        payload: {
+          resumen_faenas: 'Limpieza integral de sumidero en calle principal.',
+          horas_hombre: 3,
+          estado_terreno: 'CONTROLADO',
+          _adjuntosPendientesLocalIds: ['local-ev-503'],
+        },
+        timestamp: '2026-11-29T01:00:01.000Z',
+        intentos: 0,
+      });
+      return { total: 2, exitosas: 0, fallidas: 2 };
+    });
+
+    const { result } = renderHook(() => useConnectivity());
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(resEv503).toBe(false);
+    expect(resCerrarPospuesto).toBe(false);
+    expect(fetchMockA).toHaveBeenCalledTimes(1);
+    expect(String(fetchMockA.mock.calls[0][0])).toContain('/api/evidencia/adjuntos');
+
+    // Caso B: SUBIR_EVIDENCIA (201) -> CERRAR_FAENA (201) actualiza reportesTerreno, recursos_inventario y emite sgrai:mision-sincronizada
+    vi.clearAllMocks();
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+      id: misionId,
+      incidenteId: 'inc-168',
+      codigoIncidente: 'INC-2026-0168',
+      tipologia: 'Anegamiento',
+      direccion: 'Valdivia',
+      prioridad: 'ALTA',
+      estado: 'COMPLETADA',
+      fechaDespacho: '2026-11-29T00:00:00Z',
+      actualizadoEn: '2026-11-29T01:00:00Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        reporteCuadrilla: { id: 'rep-cuadrilla-temp', sincronizado: false },
+        reportesTerreno: [{ id: 'rep-cuadrilla-temp', tipoReporte: 'REPORTE_CUADRILLA' }],
+      },
+    });
+    vi.mocked(offlineQueue.obtenerCatalogoLocal).mockResolvedValue([
+      {
+        id: recursoId,
+        nombre: 'Sacos de arena',
+        cantidadInventario: 50,
+        cantidadEnUso: 10,
+        cantidadDisponible: 40,
+        estado: 'DISPONIBLE',
+      },
+    ]);
+
+    let bodyCerrarEnviado: Record<string, unknown> | null = null;
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementationOnce(async (cb) => {
+      global.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+        if (String(url).includes('/api/evidencia/adjuntos')) {
+          return {
+            ok: true,
+            status: 201,
+            clone: () => ({
+              json: async () => ({
+                data: {
+                  id: realAdjUuid,
+                  nombreArchivo: 'foto-cierre.jpg',
+                  url: '/uploads/evidencia/foto-cierre.jpg',
+                  tipoMime: 'image/jpeg',
+                  tamanoBytes: 2048,
+                  creadoEn: '2026-11-29T01:05:00.000Z',
+                },
+              }),
+            }),
+          } as unknown as Response;
+        }
+        bodyCerrarEnviado = JSON.parse(String(init?.body || '{}'));
+        return {
+          ok: true,
+          status: 201,
+          clone: () => ({
+            json: async () => ({
+              data: {
+                mision: { id: misionId, fechaCierre: '2026-11-29T01:05:10.000Z' },
+                reporteTerreno: {
+                  id: 'rep-servidor-168',
+                  tipoReporte: 'REPORTE_CUADRILLA',
+                  estadoTerreno: 'CONTROLADO',
+                  horasHombre: 3,
+                },
+                recursosActualizados: [
+                  {
+                    id: recursoId,
+                    cantidadInventarioActual: 35,
+                    cantidadEnUsoActual: 0,
+                    estado: 'BAJO_STOCK',
+                  },
+                ],
+              },
+            }),
+          }),
+        } as unknown as Response;
+      }) as unknown as typeof fetch;
+
+      const ok1 = await cb({
+        id: 'out-ev-201',
+        tipo: 'SUBIR_EVIDENCIA',
+        url: '/api/evidencia/adjuntos',
+        metodo: 'POST',
+        payload: {
+          adjuntoLocalId: 'local-ev-201',
+          misionId,
+          nombreArchivo: 'foto-cierre.jpg',
+          tipoMime: 'image/jpeg',
+          tamanoBytes: 2048,
+          dataUrl: `data:image/jpeg;base64,${btoa('abc')}`,
+        },
+        timestamp: '2026-11-29T01:05:00.000Z',
+        intentos: 0,
+      });
+      const ok2 = await cb({
+        id: 'out-cerrar-201',
+        tipo: 'CERRAR_FAENA',
+        url: `/api/misiones/${misionId}/cerrar`,
+        metodo: 'POST',
+        payload: {
+          resumen_faenas: 'Limpieza integral de sumidero en calle principal.',
+          horas_hombre: 3,
+          estado_terreno: 'CONTROLADO',
+          _adjuntosPendientesLocalIds: ['local-ev-201'],
+        },
+        timestamp: '2026-11-29T01:05:05.000Z',
+        intentos: 0,
+      });
+      expect(ok1).toBe(true);
+      expect(ok2).toBe(true);
+      return { total: 2, exitosas: 2, fallidas: 0 };
+    });
+
+    const syncOkSpy = vi.fn();
+    window.addEventListener('sgrai:mision-sincronizada', syncOkSpy);
+
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(bodyCerrarEnviado).not.toBeNull();
+    expect((bodyCerrarEnviado as unknown as Record<string, unknown>).adjunto_ids).toEqual([
+      realAdjUuid,
+    ]);
+    expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: misionId,
+        estado: 'COMPLETADA',
+        sincronizacionPendiente: false,
+        datosAdicionales: expect.objectContaining({
+          reporteTerrenoId: 'rep-servidor-168',
+          reportesTerreno: [
+            expect.objectContaining({
+              id: 'rep-servidor-168',
+              tipoReporte: 'REPORTE_CUADRILLA',
+            }),
+          ],
+        }),
+      })
+    );
+    expect(offlineQueue.guardarCatalogoLocal).toHaveBeenCalledWith('recursos_inventario', [
+      expect.objectContaining({
+        id: recursoId,
+        cantidadInventario: 35,
+        cantidadEnUso: 0,
+        cantidadDisponible: 35,
+        estado: 'BAJO_STOCK',
+      }),
+    ]);
+    expect(offlineQueue.eliminarAccionOutbox).toHaveBeenCalledWith('out-cerrar-201');
+    expect(obtenerDetalleMision).toHaveBeenCalledWith(misionId);
+    expect(syncOkSpy).toHaveBeenCalledTimes(1);
+
+    window.removeEventListener('sgrai:mision-sincronizada', syncOkSpy);
+  });
 });

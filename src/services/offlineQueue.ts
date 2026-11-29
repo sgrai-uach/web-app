@@ -668,3 +668,82 @@ export async function marcarErrorAdjuntoLocalEnMision(
   }
 }
 
+/**
+ * Revierte el cierre optimista de cuadrilla (BUG-H68-PWA-01) tanto en IndexedDB
+ * como en caché ligero `localStorage` (`sgrai_evaluaciones_mision_v1`) cuando el
+ * servidor rechaza de forma terminal una acción `CERRAR_FAENA` encolada offline.
+ */
+export async function revertirCierreCuadrillaOptimista(misionId: string): Promise<void> {
+  if (!misionId) return;
+
+  try {
+    const mapa = leerMapaCacheEvaluaciones();
+    const entrada = mapa[misionId];
+    if (entrada && typeof entrada === 'object') {
+      const limpia: Record<string, unknown> = { ...entrada };
+      delete limpia.reporteCuadrilla;
+      delete limpia.reporteCuadrillaEnviado;
+      delete limpia.reporteCuadrillaEnviadoEn;
+      delete limpia.fechaCierre;
+      if (Array.isArray(limpia.reportesTerreno)) {
+        limpia.reportesTerreno = (
+          limpia.reportesTerreno as Array<Record<string, unknown>>
+        ).filter(
+          (r) =>
+            r?.tipoReporte !== 'REPORTE_CUADRILLA' &&
+            !(typeof r?.id === 'string' && r.id.startsWith('rep-cuadrilla-'))
+        );
+      }
+      if (Object.keys(limpia).length === 0) {
+        delete mapa[misionId];
+      } else {
+        mapa[misionId] = limpia;
+      }
+      escribirMapaCacheEvaluaciones(mapa);
+    }
+  } catch {
+    // Ignorar fallos de localStorage en rollback
+  }
+
+  try {
+    const db = await getDB();
+    const local = await db.get('misiones', misionId);
+    if (!local) return;
+
+    const datosRestaurados: Record<string, unknown> = {
+      ...(local.datosAdicionales || {}),
+    };
+    delete datosRestaurados.reporteCuadrilla;
+    delete datosRestaurados.reporteCuadrillaEnviado;
+    delete datosRestaurados.reporteCuadrillaEnviadoEn;
+    delete datosRestaurados.fechaCierre;
+    delete datosRestaurados.estadoCuadrilla;
+    delete datosRestaurados.reporteTerrenoId;
+    if (Array.isArray(datosRestaurados.reportesTerreno)) {
+      datosRestaurados.reportesTerreno = (
+        datosRestaurados.reportesTerreno as Array<Record<string, unknown>>
+      ).filter(
+        (r) =>
+          r?.tipoReporte !== 'REPORTE_CUADRILLA' &&
+          !(typeof r?.id === 'string' && r.id.startsWith('rep-cuadrilla-'))
+      );
+    }
+
+    const estadoUpper = (local.estado || '').toUpperCase();
+    const estadoRestaurado =
+      estadoUpper === 'COMPLETADA' || estadoUpper === 'FINALIZADA'
+        ? 'EN_CURSO'
+        : local.estado;
+
+    await db.put('misiones', {
+      ...local,
+      estado: estadoRestaurado,
+      sincronizacionPendiente: false,
+      datosAdicionales: datosRestaurados,
+      actualizadoEn: new Date().toISOString(),
+    });
+  } catch {
+    // Ignorar fallos secundarios de IndexedDB en rollback
+  }
+}
+

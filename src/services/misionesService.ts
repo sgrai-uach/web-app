@@ -219,6 +219,7 @@ async function obtenerReferenciasOutboxPendientes(): Promise<{
         accion.tipo !== 'ACTUALIZAR_TIPOLOGIA' &&
         accion.tipo !== 'AJUSTAR_PRIORIDAD' &&
         accion.tipo !== 'ENVIAR_REPORTE' &&
+        accion.tipo !== 'CERRAR_FAENA' &&
         accion.tipo !== 'RECHAZAR_MISION'
       ) {
         continue;
@@ -572,7 +573,7 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
       const reporteCuadrillaEnviado =
         Boolean(evalRemota?.reporteCuadrillaEnviado) ||
         reportesCuadrillaRemotos.length > 0 ||
-        Boolean(datosPrevios.reporteCuadrillaEnviado);
+        (mantenerOptimista && Boolean(datosPrevios.reporteCuadrillaEnviado));
 
       const cuadrillaRecursosMapeados = Array.isArray(d.cuadrilla?.recursos)
         ? d.cuadrilla.recursos.map((r) => ({
@@ -601,7 +602,9 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           : {}),
         fechaCierre:
           d.fechaCierre ??
-          (datosPrevios.fechaCierre as string | null | undefined) ??
+          (mantenerOptimista
+            ? (datosPrevios.fechaCierre as string | null | undefined)
+            : null) ??
           null,
         estadoIncidente: d.incidente?.estado || 'VERIFICANDO',
         ...(d.justificacionRechazo
@@ -615,6 +618,7 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
         reportesTerreno:
           mantenerOptimista &&
           reportesCierreRemotos.length === 0 &&
+          reportesCuadrillaRemotos.length === 0 &&
           Array.isArray(datosPrevios.reportesTerreno)
             ? datosPrevios.reportesTerreno
             : reportesRemotos,
@@ -652,7 +656,9 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
         reporteCuadrillaEnviadoEn:
           evalRemota?.reporteCuadrillaEnviadoEn ??
           ultimoReporteCuadrillaRemoto?.creadoEn ??
-          (datosPrevios.reporteCuadrillaEnviadoEn as string | null | undefined) ??
+          (mantenerOptimista
+            ? (datosPrevios.reporteCuadrillaEnviadoEn as string | null | undefined)
+            : null) ??
           null,
       };
 

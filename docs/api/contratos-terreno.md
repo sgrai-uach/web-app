@@ -340,6 +340,60 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
 
 ---
 
+### 2.6 Cierre de Misión e Informe Técnico Final de Cuadrilla (H68)
+- **Endpoint:** `POST /api/misiones/{id}/cerrar`
+- **Permiso RBAC requerido:** `misiones:terreno:ejecutar` (y pertenencia operativa a la cuadrilla asignada, salvo rol Administrador).
+- **Precondición de estado:** La misión debe encontrarse en estado `EN_CURSO`.
+- **Nota de alcance:** No incluye campos ni derivación de Ficha FIBE (propia de la Patrulla Verificadora). Al completar el cierre, el incidente permanece en `EN_ATENCION` a la espera de resolución final en Centro de Mando (H86).
+
+#### Request Body
+```json
+{
+  "resumen_faenas": "Despeje integral de alcantarilla obstruida e instalación de barrera de contención.",
+  "horas_hombre": 6.5,
+  "estado_terreno": "CONTROLADO",
+  "materiales_consumidos": [
+    {
+      "recurso_id": "b0000000-0000-4000-8000-000000000010",
+      "cantidad": 15,
+      "unidad": "sacos",
+      "observacion": "Muro de contención sector sur"
+    }
+  ],
+  "observaciones": "Calzada habilitada al tránsito.",
+  "danos_estimados": "Solera poniente con desgaste superficial.",
+  "requiere_apoyo_adicional": false,
+  "adjunto_ids": ["f0000000-0000-4000-8000-000000000001"],
+  "adjuntos": [],
+  "latitud": -39.819588,
+  "longitud": -73.245209
+}
+```
+- **Reglas de validación:**
+  - `resumen_faenas`: obligatorio, mínimo 15 caracteres útiles (`trim()`).
+  - `horas_hombre`: obligatorio, finito, mínimo efectivo `0.01` y máximo `1000`.
+  - `estado_terreno`: `FINALIZADO | CONTROLADO | ESTABLE | REQUIERE_SEGUIMIENTO | CRITICO | INACCESIBLE`.
+  - `materiales_consumidos`: opcional (máx. 50 ítems), `cantidad` entero `>= 1`, sin `recurso_id` duplicados (normalizado case-insensitive). Solo acepta insumos consumibles (no recursos individuales ni en `EN_MANTENCION`).
+
+#### Response Exitosa (`201 Created`)
+- Ejecuta transacción atómica en `sgrai-api`: crea `reporte_terreno` (`tipo_reporte = 'REPORTE_CUADRILLA'`), descuenta stock en `recurso` y `cuadrilla_recurso`, vincula `adjunto`, transiciona `mision.estado = 'COMPLETADA'` con `fecha_cierre`, libera `cuadrilla.estado = 'DISPONIBLE'` (si no tiene otra misión activa) y registra hito `MISION_COMPLETADA`.
+- Retorna `{ message, data: { reporteTerreno, mision, cuadrilla, incidente, recursosActualizados, hito } }`.
+
+#### Códigos de Error HTTP
+- `400 Bad Request`: Error de validación Zod o intento de descontar recurso individual.
+- `401 Unauthorized`: Token JWT ausente o expirado.
+- `403 Forbidden`: Sin permiso `misiones:terreno:ejecutar`, cuadrilla ajena o adjunto de otro incidente.
+- `404 Not Found`: Misión, recurso o adjunto inexistente.
+- `409 Conflict`: Misión no está `EN_CURSO`, stock insuficiente, recurso en `EN_MANTENCION` o adjunto ya vinculado.
+- `422 Unprocessable Entity`: Error semántico no encolable en flujo offline.
+
+#### Comportamiento Offline-First
+- Sin red o ante fallos `5xx`, `cierreCuadrillaService` encola `CERRAR_FAENA` en IndexedDB (`outbox`) con `_adjuntosPendientesLocalIds`, actualiza la misión localmente como `COMPLETADA` (`sincronizacionPendiente: true`) y guarda `reporteCuadrilla`.
+- Al recuperar conectividad, `useConnectivity` resuelve primero las mutaciones `SUBIR_EVIDENCIA` precedentes; si alguna falla transitoriamente, pospone `CERRAR_FAENA` sin perder evidencias.
+- Ante rechazo terminal (`400/403/404/409/422`), `useConnectivity` ejecuta `revertirCierreCuadrillaOptimista` (limpiando IndexedDB y `sgrai_evaluaciones_mision_v1`), reconcilia con `obtenerDetalleMision` y emite `sgrai:sync-error`.
+
+---
+
 ## 3. Protocolo WebSocket en Tiempo Real
 
 - **Librería cliente:** `socket.io-client`
@@ -378,3 +432,15 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
        "timestamp": "2026-10-27T16:05:00Z"
      }
      ```
+
+3. **Actualización de Estado de Cuadrilla (`cuadrilla:actualizada`, H41 / H68):**
+   - **Sala escuchada:** `cuadrilla:{cuadrillaId}` (y salas de monitoreo `encargado`, `sala:encargados`, `supervisor`, `mapa`).
+   - **Payload recibido:**
+     ```json
+     {
+       "id": "50000000-0000-4000-8000-000000000001",
+       "nombre": "Cuadrilla Vías y Canales 1",
+       "estado": "DISPONIBLE"
+     }
+     ```
+   - **Efecto en PWA:** `useTerrenoSocket` actualiza la caché local y despacha `sgrai:mision-sincronizada` para refrescar la disponibilidad de la unidad tras cierre o rechazo de misión.
