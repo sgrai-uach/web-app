@@ -105,6 +105,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
             estadoNorm === 'FINALIZADA' ||
             estadoNorm === 'COMPLETADA' ||
             estadoNorm === 'CERRADA' ||
+            estadoNorm === 'CANCELADA' ||
             estadoNorm === 'RECHAZADA';
           const tipologiaYaEvaluada = Boolean(
             encontrada.datosAdicionales?.tipologiaEvaluada
@@ -127,7 +128,8 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
             ((tipologiaYaEvaluada && prioridadYaEvaluada) ||
               yaCerrada ||
               cierreYaEnviado) &&
-              estadoNorm !== 'RECHAZADA'
+              estadoNorm !== 'RECHAZADA' &&
+              estadoNorm !== 'CANCELADA'
           );
         } else {
           setMision(null);
@@ -282,13 +284,17 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     estadoNormalizado === 'FINALIZADA' ||
     estadoNormalizado === 'COMPLETADA' ||
     estadoNormalizado === 'CERRADA' ||
+    estadoNormalizado === 'CANCELADA' ||
     estadoNormalizado === 'RECHAZADA';
   const esSoloLectura = !unidadActiva || esFinalizada;
   const mostrarFormulariosTecnicos =
     !esPrevencion &&
     Boolean(mision.incidenteId) &&
     ((unidadActiva && esEnCurso) ||
-      (tieneUnidadAsignada && esFinalizada && estadoNormalizado !== 'RECHAZADA'));
+      (tieneUnidadAsignada &&
+        esFinalizada &&
+        estadoNormalizado !== 'RECHAZADA' &&
+        estadoNormalizado !== 'CANCELADA'));
 
   const esRechazable =
     unidadActiva &&

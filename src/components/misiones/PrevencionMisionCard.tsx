@@ -30,7 +30,7 @@ export function PrevencionMisionCard({
   esOffline = false,
   onVerMapa,
 }: PrevencionMisionCardProps) {
-  const { eventoPrevencion, puntoCritico, recursosMision } =
+  const { eventoPrevencion, puntoCritico, recursosMision, recursosOtrosEvento } =
     obtenerContextoPrevencionMision(mision);
 
   const estadoEvento =
@@ -207,7 +207,7 @@ export function PrevencionMisionCard({
                   </div>
 
                   <div className={styles.resourceQuantityBox}>
-                    <span className={styles.resourceQuantityLabel}>Asignado</span>
+                    <span className={styles.resourceQuantityLabel}>Cantidad</span>
                     <span className={styles.resourceQuantityValue}>
                       {recurso.cantidadAsignada} {unidadTexto}
                     </span>
@@ -221,6 +221,16 @@ export function PrevencionMisionCard({
             {esOffline
               ? 'Sin recursos cacheados localmente para esta misión. Conéctese a la red para sincronizar el detalle logístico.'
               : 'Esta misión preventiva no registra materiales o activos individuales asignados hasta el momento.'}
+          </NotaInformativaReporte>
+        )}
+
+        {recursosOtrosEvento.length > 0 && (
+          <NotaInformativaReporte testId="aviso-recursos-otros-evento">
+            Este evento registra además {recursosOtrosEvento.length}{' '}
+            {recursosOtrosEvento.length === 1
+              ? 'recurso asignado'
+              : 'recursos asignados'}{' '}
+            a otras misiones del despliegue.
           </NotaInformativaReporte>
         )}
       </BloqueFormularioReporte>

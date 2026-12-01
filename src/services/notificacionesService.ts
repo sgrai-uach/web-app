@@ -2,6 +2,7 @@ import apiClient from '@/lib/api/client';
 import {
   guardarNotificacionLocal,
   obtenerNotificacionLocal,
+  obtenerMisionLocalPorId,
   guardarMisionLocal,
   encolarAccionOutbox,
 } from '@/services/offlineQueue';
@@ -173,6 +174,18 @@ export async function procesarPrevencionActualizada(
   const duplicado = await esNotificacionDuplicada(alerta.notificacionId);
   const baseMision = mapearAlertaAMisionLocal(alerta);
 
+  let previa: MisionLocal | null = null;
+  try {
+    previa = (await obtenerMisionLocalPorId(baseMision.id)) ?? null;
+  } catch {
+    previa = null;
+  }
+
+  const estadoResuelto = previa?.sincronizacionPendiente
+    ? previa.estado
+    : payload.mision?.estado || previa?.estado || 'DESPACHADA';
+  const sincronizacionPendiente = Boolean(previa?.sincronizacionPendiente);
+
   const eventoCompleto: EventoPrevencionResumenLocal | undefined = payload.evento
     ? {
         id: payload.evento.id,
@@ -187,12 +200,20 @@ export async function procesarPrevencionActualizada(
         longitud: payload.evento.longitud ?? null,
         delegacionNombre: payload.evento.delegacionNombre ?? null,
       }
-    : (baseMision.datosAdicionales?.eventoPrevencion as
+    : ((previa?.datosAdicionales?.eventoPrevencion ??
+        baseMision.datosAdicionales?.eventoPrevencion) as
         | EventoPrevencionResumenLocal
         | undefined);
 
+  const recursosNormalizados = Array.isArray(payload.recursos)
+    ? alerta.recursosAsignados
+    : (previa?.datosAdicionales?.recursosPrevencion ?? baseMision.datosAdicionales?.recursosPrevencion);
+
   const mision: MisionLocal = {
+    ...previa,
     ...baseMision,
+    estado: estadoResuelto,
+    sincronizacionPendiente,
     ...(payload.evento?.latitud != null && payload.evento?.longitud != null
       ? {
           coordenadas: {
@@ -200,41 +221,46 @@ export async function procesarPrevencionActualizada(
             lng: payload.evento.longitud,
           },
         }
-      : {}),
+      : previa?.coordenadas
+        ? { coordenadas: previa.coordenadas }
+        : {}),
     datosAdicionales: {
+      ...(previa?.datosAdicionales || {}),
       ...baseMision.datosAdicionales,
       estadoPatrulla: payload.patrulla?.estado || 'EN_PREVENCION',
       ...(payload.evento?.estado
         ? { estadoEventoPrevencion: payload.evento.estado }
         : {}),
       ...(eventoCompleto ? { eventoPrevencion: eventoCompleto } : {}),
+      ...(recursosNormalizados ? { recursosPrevencion: recursosNormalizados } : {}),
       trabajo:
         payload.evento?.descripcion ||
         payload.mision?.descripcion ||
+        (previa?.datosAdicionales?.trabajo as string | undefined) ||
         alerta.tipoAfectacion ||
         'Operación preventiva comunal.',
     },
   };
 
-  if (duplicado) {
-    return { esDuplicado: true, alerta, mision };
+  if (!duplicado) {
+    notificacionesProcesadasMemoria.add(alerta.notificacionId);
   }
 
-  notificacionesProcesadasMemoria.add(alerta.notificacionId);
-
   try {
-    await guardarNotificacionLocal({
-      notificacionId: alerta.notificacionId,
-      misionId: alerta.misionId,
-      estado: 'RECIBIDA',
-      procesadoEn: new Date().toISOString(),
-    });
+    if (!duplicado) {
+      await guardarNotificacionLocal({
+        notificacionId: alerta.notificacionId,
+        misionId: alerta.misionId,
+        estado: 'RECIBIDA',
+        procesadoEn: new Date().toISOString(),
+      });
+    }
     await guardarMisionLocal(mision);
   } catch {
     // Ignorar fallo secundario en entorno sin IndexedDB
   }
 
-  return { esDuplicado: false, alerta, mision };
+  return { esDuplicado: duplicado, alerta, mision };
 }
 
 /**

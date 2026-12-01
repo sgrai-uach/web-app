@@ -687,19 +687,6 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
               }
             : (datosPrevios.puntoCritico as PuntoCriticoPrevencionLocal | undefined);
 
-      const recursosDesdePatrulla: RecursoPrevencionLocal[] | null =
-        Array.isArray(d.patrulla?.recursos) && d.patrulla.recursos.length > 0
-          ? d.patrulla.recursos.map((r) => ({
-              id: r.id,
-              recursoId: r.id,
-              nombre: r.nombre,
-              esIndividual: Boolean(r.esIndividual),
-              cantidadAsignada: r.cantidadAsignada,
-              misionId: d.id,
-              unidad: r.unidad ?? null,
-            }))
-          : null;
-
       const recursosDesdeEvento = detalleEvento
         ? filtrarRecursosDeMision(
             normalizarRecursosPrevencion(detalleEvento.recursosAsignados),
@@ -707,6 +694,46 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
             detalleEvento.misiones?.length
           )
         : null;
+
+      const recursosPreviosPorId = new Map<string, RecursoPrevencionLocal>();
+      if (Array.isArray(datosPrevios.recursosPrevencion)) {
+        for (const rPrev of normalizarRecursosPrevencion(datosPrevios.recursosPrevencion, d.id)) {
+          recursosPreviosPorId.set(rPrev.recursoId, rPrev);
+        }
+      }
+      if (recursosDesdeEvento) {
+        for (const rEv of recursosDesdeEvento.propios) {
+          const previo = recursosPreviosPorId.get(rEv.recursoId);
+          recursosPreviosPorId.set(rEv.recursoId, {
+            ...previo,
+            ...rEv,
+            estadoRecurso: rEv.estadoRecurso ?? previo?.estadoRecurso,
+            unidad: rEv.unidad ?? previo?.unidad ?? null,
+          });
+        }
+      }
+
+      const recursosDesdePatrulla: RecursoPrevencionLocal[] | null =
+        Array.isArray(d.patrulla?.recursos) && d.patrulla.recursos.length > 0
+          ? d.patrulla.recursos.map((r) => {
+              const previo = recursosPreviosPorId.get(r.id);
+              return {
+                id: r.id,
+                recursoId: r.id,
+                nombre: r.nombre,
+                esIndividual: r.esIndividual !== undefined ? Boolean(r.esIndividual) : Boolean(previo?.esIndividual),
+                cantidadAsignada: r.cantidadAsignada,
+                ...(r.estadoRecurso ?? previo?.estadoRecurso
+                  ? { estadoRecurso: (r.estadoRecurso ?? previo?.estadoRecurso) || undefined }
+                  : {}),
+                ...(previo?.cantidadEnUso !== undefined
+                  ? { cantidadEnUso: previo.cantidadEnUso }
+                  : {}),
+                misionId: d.id,
+                unidad: previo?.unidad ?? null,
+              };
+            })
+          : null;
 
       const recursosPrevencionFinal: RecursoPrevencionLocal[] | undefined =
         recursosDesdePatrulla !== null
@@ -768,8 +795,11 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           eventoPrevencionFinal?.descripcion ||
           'Sin instrucciones adicionales especificadas.',
         titulo: d.titulo,
-        estadoPatrulla:
-          d.patrulla?.estado || (esPrevencion ? 'EN_PREVENCION' : 'EN_VERIFICACION'),
+        ...(d.patrulla?.estado
+          ? { estadoPatrulla: d.patrulla.estado }
+          : esPrevencion
+            ? { estadoPatrulla: 'EN_PREVENCION' }
+            : {}),
         ...(d.cuadrilla?.estado ? { estadoCuadrilla: d.cuadrilla.estado } : {}),
         estadoIncidente: d.incidente?.estado ?? (esPrevencion ? null : 'VERIFICANDO'),
         ...(d.justificacionRechazo
@@ -1182,7 +1212,7 @@ export async function rechazarMision(
                 : status === 409
                   ? 'La misión no se encuentra en estado Despachada para ser rechazada.'
                   : `Error al rechazar la misión (${status}).`);
-      throw new MisionServiceError(status, humanizarTextoConEnums(errorMsg));
+      throw new MisionServiceError(status, errorMsg);
     }
 
     await persistirRechazoLocal(false, data?.data?.mision?.actualizadoEn);

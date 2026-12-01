@@ -148,8 +148,8 @@ export function NotificacionesTerrenoProvider({
   const handlePrevencionActualizada = useCallback(
     async (payload: PrevencionActualizadaPayload) => {
       if (
-        payload.patrulla?.id &&
-        unidadIdPatrulla &&
+        !unidadIdPatrulla ||
+        !payload.patrulla?.id ||
         payload.patrulla.id !== unidadIdPatrulla
       ) {
         return;
@@ -161,7 +161,7 @@ export function NotificacionesTerrenoProvider({
 
       const resultado = await procesarPrevencionActualizada(
         payload,
-        unidadIdPatrulla || ''
+        unidadIdPatrulla
       );
       if (!resultado) return;
 

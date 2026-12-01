@@ -29,6 +29,7 @@ export function obtenerVarianteChipEstadoMision(estado?: string | null): ChipVar
     case 'ASIGNADA':
       return 'teal';
     case 'EN_CURSO':
+    case 'EN_EJECUCION':
     case 'EN_RUTA':
     case 'EN_TERRENO':
     case 'EN_PROCESO':

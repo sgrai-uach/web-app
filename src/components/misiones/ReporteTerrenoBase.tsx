@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ClipboardCheck,
   Edit3,
+  Info,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { formatearFechaHora24h } from '@/lib/utils/formatters';
@@ -199,6 +200,30 @@ export function ResumenReporteTerreno({
           {textoModificar}
         </Button>
       )}
+    </div>
+  );
+}
+
+export interface NotaInformativaReporteProps {
+  children: React.ReactNode;
+  testId?: string;
+}
+
+/**
+ * Banner informativo institucional con borde izquierdo teal reutilizable en formularios de terreno.
+ */
+export function NotaInformativaReporte({
+  children,
+  testId,
+}: NotaInformativaReporteProps) {
+  return (
+    <div className={styles.infoNote} role="note" data-testid={testId}>
+      <Info
+        size={16}
+        aria-hidden="true"
+        style={{ flexShrink: 0, marginTop: '2px' }}
+      />
+      <span>{children}</span>
     </div>
   );
 }
