@@ -98,6 +98,25 @@ export function obtenerVarianteChipEstadoPatrulla(estado?: string | null): ChipV
   }
 }
 
+export function obtenerVarianteChipEstadoTerreno(estado?: string | null): ChipVariant {
+  const norm = (estado || '').trim().toUpperCase();
+  switch (norm) {
+    case 'FINALIZADO':
+    case 'CONTROLADO':
+      return 'success';
+    case 'ESTABLE':
+      return 'info';
+    case 'REQUIERE_SEGUIMIENTO':
+      return 'warning';
+    case 'CRITICO':
+    case 'CRÍTICO':
+    case 'INACCESIBLE':
+      return 'danger';
+    default:
+      return 'neutral';
+  }
+}
+
 export function obtenerVarianteChipEstadoRecurso(estado?: string | null): ChipVariant {
   const norm = (estado || '').trim().toUpperCase();
   switch (norm) {

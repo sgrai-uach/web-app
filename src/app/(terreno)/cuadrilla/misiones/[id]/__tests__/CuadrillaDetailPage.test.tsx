@@ -5,6 +5,7 @@ import CuadrillaMisionDetailPage from '../page';
 import { useAuth } from '@/context/AuthContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
 import { obtenerDetalleMision, rechazarMision } from '@/services/misionesService';
+import { ToastProvider } from '@/components/ui/Toast';
 import type { MisionLocal } from '@/types/offline';
 
 const mockPush = vi.fn();
@@ -311,7 +312,9 @@ describe('CuadrillaMisionDetailPage — Rechazo Motivado (H41)', () => {
     await act(async () => {
       render(
         <Suspense fallback={null}>
-          <CuadrillaMisionDetailPage params={Promise.resolve({ id: misionDespachada.id })} />
+          <ToastProvider>
+            <CuadrillaMisionDetailPage params={Promise.resolve({ id: misionDespachada.id })} />
+          </ToastProvider>
         </Suspense>
       );
     });
@@ -351,6 +354,8 @@ describe('CuadrillaMisionDetailPage — Rechazo Motivado (H41)', () => {
     });
 
     await waitFor(() => {
+      expect(screen.getByText('Misión rechazada')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('Misión rechazada exitosamente.');
       expect(actualizarPendientesMock).toHaveBeenCalled();
       expect(mockPush).toHaveBeenCalledWith(
         '/cuadrilla/misiones?rechazo=ok&msg=Misi%C3%B3n+rechazada+exitosamente.'

@@ -19,7 +19,7 @@ import { MisionCard } from '@/components/misiones/MisionCard';
 import { NuevaMisionBanner } from '@/components/misiones/NuevaMisionBanner';
 import { useMisionesSocket } from '@/hooks/useMisionesSocket';
 import type { MisionLocal } from '@/types/offline';
-import styles from './CuadrillaMisionesPage.module.css';
+import styles from '@/components/misiones/MisionesBandeja.module.css';
 
 function CuadrillaMisionesContenido() {
   const { usuario, unidadActiva, tieneUnidadAsignada, estadoAsignacion } = useAuth();

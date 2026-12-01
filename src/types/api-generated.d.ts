@@ -1750,6 +1750,12 @@ export interface paths {
                                  * @default false
                                  */
                                 verificado: boolean;
+                                /** @description Indica si la cuadrilla operativa finalizó sus faenas y envió el informe técnico final (HU-68) */
+                                faenasCuadrillaCompletadas?: boolean;
+                                /** @description Estado final del terreno informado por la cuadrilla al cierre (HU-68) */
+                                estadoTerrenoFinal?: string | null;
+                                /** @description Horas hombre invertidas reportadas en el último cierre de cuadrilla (HU-68) */
+                                horasHombreRegistradas?: number | null;
                                 /** @description Indica si el incidente fue verificado o reclasificado en terreno */
                                 reclasificadoEnTerreno?: boolean;
                                 /** @description Motivo o justificación técnica de la evaluación en terreno */
@@ -2010,6 +2016,8 @@ export interface paths {
                                     observaciones: string | null;
                                     personasAfectadas: number;
                                     requiereApoyoAdicional: boolean;
+                                    horasHombre?: number | null;
+                                    materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][];
                                     evaluacion: {
                                         [key: string]: unknown;
                                     };
@@ -2046,6 +2054,17 @@ export interface paths {
                                  * @default false
                                  */
                                 verificado: boolean;
+                                /** @description Indica si la cuadrilla operativa finalizó sus faenas y envió el informe técnico final (HU-68) */
+                                faenasCuadrillaCompletadas?: boolean;
+                                /** @description Estado final del terreno informado por la cuadrilla al cierre (HU-68) */
+                                estadoTerrenoFinal?: string | null;
+                                /** @description Horas hombre invertidas reportadas en el último cierre de cuadrilla (HU-68) */
+                                horasHombreRegistradas?: number | null;
+                                /**
+                                 * @description Último dictamen técnico emitido por la patrulla verificadora (HU-39)
+                                 * @enum {string|null}
+                                 */
+                                dictamenTerreno?: "REQUIERE_CUADRILLA" | "NO_ABORDABLE" | null;
                                 /**
                                  * @description Indica si fue verificado o reclasificado en terreno
                                  * @default false
@@ -2083,6 +2102,11 @@ export interface paths {
                                     dictamen?: "REQUIERE_CUADRILLA" | "NO_ABORDABLE" | null;
                                     motivoNoAbordable?: string | null;
                                     tipoReporte?: string | null;
+                                    estadoTerreno?: string | null;
+                                    etiquetaReporte?: string | null;
+                                    horasHombre?: number | null;
+                                    requiereApoyoAdicional?: boolean;
+                                    materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][] | null;
                                     versionReporte: number | null;
                                     esRectificacion: boolean;
                                 } | null;
@@ -3892,8 +3916,10 @@ export interface paths {
                                         tipo: string;
                                         /** @description Cantidad física asignada a la unidad */
                                         cantidadAsignada: number;
-                                        /** @description Indica si es un activo individual o insumo a granel */
+                                        /** @description Indica si es maquinaria/vehículo individual (true) o insumo consumible/granel (false) */
                                         esIndividual?: boolean;
+                                        /** @description Unidad de medida declarada en el detalle del recurso */
+                                        unidad?: string | null;
                                         /** @description Estado actual del recurso en inventario */
                                         estadoRecurso?: string | null;
                                     }[];
@@ -3932,8 +3958,10 @@ export interface paths {
                                         tipo: string;
                                         /** @description Cantidad física asignada a la unidad */
                                         cantidadAsignada: number;
-                                        /** @description Indica si es un activo individual o insumo a granel */
+                                        /** @description Indica si es maquinaria/vehículo individual (true) o insumo consumible/granel (false) */
                                         esIndividual?: boolean;
+                                        /** @description Unidad de medida declarada en el detalle del recurso */
+                                        unidad?: string | null;
                                         /** @description Estado actual del recurso en inventario */
                                         estadoRecurso?: string | null;
                                     }[];
@@ -4066,6 +4094,13 @@ export interface paths {
                                     personasAfectadas: number;
                                     /** @description Estado operativo al momento del reporte (ej. FINALIZADO, EN_CURSO) */
                                     estadoTerreno: string;
+                                    /**
+                                     * @description Horas hombre invertidas por la cuadrilla (HU-68)
+                                     * @example 6.5
+                                     */
+                                    horasHombre?: number | null;
+                                    /** @description Listado de materiales e insumos consumidos en la faena (HU-68) */
+                                    materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][];
                                     /** @description Fotografías, videos o documentos levantados como evidencia en terreno */
                                     adjuntos: {
                                         /**
@@ -4143,6 +4178,8 @@ export interface paths {
                                     reporteVerificacionEnviadoEn?: string | null;
                                     /** @enum {string|null} */
                                     dictamenVerificacion?: "REQUIERE_CUADRILLA" | "NO_ABORDABLE" | null;
+                                    reporteCuadrillaEnviado?: boolean;
+                                    reporteCuadrillaEnviadoEn?: string | null;
                                 };
                             };
                         };
@@ -11304,6 +11341,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/misiones/{id}/cerrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar informe técnico final y cerrar misión de cuadrilla en terreno (HU-68)
+         * @description Permite al Delegado de Cuadrilla completar y enviar el informe técnico final de resolución de la emergencia al culminar los trabajos. Ejecuta una transacción atómica que: (1) descuenta los materiales consumidos del inventario logístico (recurso y cuadrilla_recurso), (2) inserta el informe en reporte_terreno (tipo_reporte = 'REPORTE_CUADRILLA'), (3) actualiza mision.estado = 'COMPLETADA' con fecha_cierre = CURRENT_TIMESTAMP, (4) transiciona cuadrilla.estado = 'DISPONIBLE' y libera su dotación humana (si no posee otra misión activa), y (5) registra el hito MISION_COMPLETADA en mision_hito. El incidente no se cierra automáticamente y permanece en evaluación del Encargado (H86). Emite eventos WebSocket 'mision:actualizada' e 'incidente:actualizado' hacia las salas 'encargado' y 'mapa', además de 'cuadrilla:actualizada' y 'recurso:actualizado'. Requiere permiso RBAC 'misiones:terreno:ejecutar'.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Identificador único UUID de la misión */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Informe técnico final de faenas ejecutadas, materiales consumidos, horas hombre y evaluación del terreno */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CerrarMisionCuadrillaBody"];
+                };
+            };
+            responses: {
+                /** @description Informe técnico final registrado, misión cerrada y cuadrilla liberada exitosamente */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CerrarMisionCuadrillaResponse"];
+                    };
+                };
+                /** @description Datos de entrada inválidos (ej. resumen_faenas < 15 caracteres, horas_hombre <= 0, recurso_id duplicado o intento de consumir recurso individual/vehículo) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado o token inválido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Se requiere permiso 'misiones:terreno:ejecutar' y pertenecer a la cuadrilla asignada (o rol Administrador) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Misión o recurso material indicado no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflicto: la misión no está en estado EN_CURSO, no tiene cuadrilla asignada, o el stock del recurso consumido es insuficiente */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/geolocalizacion/posiciones": {
         parameters: {
             query?: never;
@@ -13753,6 +13879,12 @@ export interface components {
                  * @default false
                  */
                 verificado: boolean;
+                /** @description Indica si la cuadrilla operativa finalizó sus faenas y envió el informe técnico final (HU-68) */
+                faenasCuadrillaCompletadas?: boolean;
+                /** @description Estado final del terreno informado por la cuadrilla al cierre (HU-68) */
+                estadoTerrenoFinal?: string | null;
+                /** @description Horas hombre invertidas reportadas en el último cierre de cuadrilla (HU-68) */
+                horasHombreRegistradas?: number | null;
                 /** @description Indica si el incidente fue verificado o reclasificado en terreno */
                 reclasificadoEnTerreno?: boolean;
                 /** @description Motivo o justificación técnica de la evaluación en terreno */
@@ -13944,6 +14076,8 @@ export interface components {
                     observaciones: string | null;
                     personasAfectadas: number;
                     requiereApoyoAdicional: boolean;
+                    horasHombre?: number | null;
+                    materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][];
                     evaluacion: {
                         [key: string]: unknown;
                     };
@@ -13980,6 +14114,17 @@ export interface components {
                  * @default false
                  */
                 verificado: boolean;
+                /** @description Indica si la cuadrilla operativa finalizó sus faenas y envió el informe técnico final (HU-68) */
+                faenasCuadrillaCompletadas?: boolean;
+                /** @description Estado final del terreno informado por la cuadrilla al cierre (HU-68) */
+                estadoTerrenoFinal?: string | null;
+                /** @description Horas hombre invertidas reportadas en el último cierre de cuadrilla (HU-68) */
+                horasHombreRegistradas?: number | null;
+                /**
+                 * @description Último dictamen técnico emitido por la patrulla verificadora (HU-39)
+                 * @enum {string|null}
+                 */
+                dictamenTerreno?: "REQUIERE_CUADRILLA" | "NO_ABORDABLE" | null;
                 /**
                  * @description Indica si fue verificado o reclasificado en terreno
                  * @default false
@@ -14017,12 +14162,45 @@ export interface components {
                     dictamen?: "REQUIERE_CUADRILLA" | "NO_ABORDABLE" | null;
                     motivoNoAbordable?: string | null;
                     tipoReporte?: string | null;
+                    estadoTerreno?: string | null;
+                    etiquetaReporte?: string | null;
+                    horasHombre?: number | null;
+                    requiereApoyoAdicional?: boolean;
+                    materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][] | null;
                     versionReporte: number | null;
                     esRectificacion: boolean;
                 } | null;
                 creadoEn: string;
                 actualizadoEn: string;
             };
+        };
+        MaterialConsumidoDetalle: {
+            /**
+             * Format: uuid
+             * @description UUID del recurso consumido
+             */
+            recursoId: string;
+            /**
+             * @description Nombre del recurso material
+             * @example Sacos de arena 25kg
+             */
+            nombre: string;
+            /**
+             * @description Cantidad consumida
+             * @example 15
+             */
+            cantidad: number;
+            /**
+             * @description Unidad de medida
+             * @example sacos
+             */
+            unidad?: string | null;
+            /** @description Observación adicional del consumo */
+            observacion?: string | null;
+            /** @description Stock en inventario previo al descuento */
+            stockAnterior?: number;
+            /** @description Stock en inventario posterior al descuento */
+            stockPosterior?: number;
         };
         CrearIncidenteManualInput: {
             /**
@@ -14730,6 +14908,13 @@ export interface components {
                     personasAfectadas: number;
                     /** @description Estado operativo al momento del reporte (ej. FINALIZADO, EN_CURSO) */
                     estadoTerreno: string;
+                    /**
+                     * @description Horas hombre invertidas por la cuadrilla (HU-68)
+                     * @example 6.5
+                     */
+                    horasHombre?: number | null;
+                    /** @description Listado de materiales e insumos consumidos en la faena (HU-68) */
+                    materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][];
                     /** @description Fotografías, videos o documentos levantados como evidencia en terreno */
                     adjuntos: {
                         /**
@@ -14844,6 +15029,280 @@ export interface components {
             longitud: number | null;
             /** @description Fecha y hora del hito en formato ISO 8601 */
             creadoEn: string;
+        };
+        MaterialConsumidoBody: {
+            /**
+             * Format: uuid
+             * @description Identificador único UUID del recurso material o insumo consumido
+             * @example b0000000-0000-4000-8000-000000000010
+             */
+            recurso_id: string;
+            /**
+             * @description Cantidad física de unidades consumidas durante la faena
+             * @example 15
+             */
+            cantidad: number;
+            /**
+             * @description Unidad de medida referencial (ej. sacos, unidades, litros)
+             * @example sacos
+             */
+            unidad?: string;
+            /**
+             * @description Observación específica sobre el consumo del material
+             * @example Utilizados para contención perimetral en acceso norte
+             */
+            observacion?: string;
+        };
+        CerrarMisionCuadrillaBody: {
+            /**
+             * @description Resumen técnico de las faenas ejecutadas en terreno (obligatorio, mínimo 15 caracteres)
+             * @example Despeje completo de alcantarilla obstruida, extracción de sedimentos e instalación de barrera de sacos de arena.
+             */
+            resumen_faenas: string;
+            /**
+             * @description Listado de materiales e insumos consumidos con desglose de cantidades
+             * @default []
+             */
+            materiales_consumidos: components["schemas"]["MaterialConsumidoBody"][];
+            /**
+             * @description Horas hombre totales invertidas por la cuadrilla en la faena (admite decimales)
+             * @example 6.5
+             */
+            horas_hombre: number;
+            /**
+             * @description Evaluación del estado final del terreno al culminar los trabajos
+             * @example CONTROLADO
+             * @enum {string}
+             */
+            estado_terreno: "CONTROLADO" | "ESTABLE" | "FINALIZADO" | "REQUIERE_SEGUIMIENTO" | "CRITICO" | "INACCESIBLE";
+            /**
+             * @description Observaciones adicionales de terreno o recomendaciones post-intervención
+             * @example Calzada habilitada al tránsito; se sugiere limpieza preventiva de cámara aguas arriba.
+             */
+            observaciones?: string | null;
+            /**
+             * @description Detalle de daños remanentes constatados tras la faena
+             * @example Solera poniente con desgaste superficial sin riesgo estructural.
+             */
+            danos_estimados?: string | null;
+            /**
+             * @description Indica si el punto requiere apoyo posterior o seguimiento logístico adicional
+             * @default false
+             * @example false
+             */
+            requiere_apoyo_adicional: boolean;
+            /**
+             * @description Indica si durante los trabajos se detectó vulnerabilidad social que requiera Ficha FIBE
+             * @default false
+             * @example false
+             */
+            requiere_asistencia_social: boolean;
+            /** @description Listado opcional de UUIDs de evidencias multimedia cargadas vía POST /api/evidencia/adjuntos */
+            adjunto_ids?: string[];
+            /** @description Metadatos opcionales de archivos multimedia asociados al informe técnico final */
+            adjuntos?: components["schemas"]["AdjuntoReporteInput"][];
+            /**
+             * @description Coordenada GPS opcional de latitud (WGS84) al cerrar la misión
+             * @example -39.819588
+             */
+            latitud?: number;
+            /**
+             * @description Coordenada GPS opcional de longitud (WGS84) al cerrar la misión
+             * @example -73.245209
+             */
+            longitud?: number;
+        };
+        RecursoConsumidoActualizado: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            cantidadConsumida: number;
+            cantidadInventarioAnterior: number;
+            cantidadInventarioActual: number;
+            cantidadEnUsoActual: number;
+            estado: string;
+        };
+        CerrarMisionCuadrillaResponse: {
+            /** @example Informe técnico final registrado, misión cerrada y cuadrilla disponible exitosamente. */
+            message: string;
+            data: {
+                reporteTerreno: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador único UUID del reporte de terreno
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la misión asociada
+                     */
+                    misionId: string;
+                    /**
+                     * @description Naturaleza del reporte (EVALUACION_PRIORIDAD, VERIFICACION_CIERRE, REPORTE_CUADRILLA)
+                     * @example VERIFICACION_CIERRE
+                     */
+                    tipoReporte?: string;
+                    /**
+                     * @description Dictamen operativo de la patrulla verificadora al cerrar la verificación (HU-39)
+                     * @example REQUIERE_CUADRILLA
+                     * @enum {string|null}
+                     */
+                    dictamen?: "REQUIERE_CUADRILLA" | "NO_ABORDABLE" | null;
+                    /** @description Justificación obligatoria cuando el dictamen es NO_ABORDABLE (HU-39 / HU-86) */
+                    motivoNoAbordable?: string | null;
+                    /** @description Indica si se solicitó derivación social / Ficha FIBE en este reporte (HU-39) */
+                    requiereAsistenciaSocial?: boolean;
+                    /**
+                     * @description Número correlativo de versión del reporte en esta misión (1 = inicial, 2+ = rectificaciones)
+                     * @example 1
+                     */
+                    versionReporte?: number;
+                    /**
+                     * @description Indica si es una modificación/reenvío de evaluación en terreno
+                     * @example false
+                     */
+                    esRectificacion?: boolean;
+                    /**
+                     * @description Etiqueta legible del número de reporte para el Centro de Mando
+                     * @example Reporte de Evaluación #1 (Inicial)
+                     */
+                    etiquetaReporte?: string;
+                    /**
+                     * @description Prioridad sugerida por el sistema en este reporte (HU-38)
+                     * @enum {string|null}
+                     */
+                    prioridadSugerida?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA" | null;
+                    /**
+                     * @description Prioridad confirmada por la patrulla en este reporte (HU-38)
+                     * @enum {string|null}
+                     */
+                    prioridadAsignada?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA" | null;
+                    /** @description Justificación técnica si se modificó la prioridad sugerida (HU-38) */
+                    justificacionPrioridad?: string | null;
+                    /** @description Desglose del formulario de evaluación en terreno (núcleo familiar, niños, discapacitados, mascotas, vivienda, riesgos) */
+                    detallesEvaluacion?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description Datos del funcionario o patrullero que emitió el reporte */
+                    evaluador: {
+                        /**
+                         * Format: uuid
+                         * @description Identificador único UUID del usuario
+                         */
+                        id: string;
+                        /** @description Nombre completo del evaluador */
+                        nombre: string;
+                        /**
+                         * Format: email
+                         * @description Correo institucional
+                         */
+                        email: string;
+                        /** @description RUT del funcionario */
+                        rut?: string | null;
+                    };
+                    /** @description Diagnóstico técnico consolidado de la intervención */
+                    resumenTecnico: string;
+                    /** @description Labores y maniobras ejecutadas en terreno */
+                    accionesRealizadas: string | null;
+                    /** @description Indica si se requiere escalamiento logístico o relevo */
+                    requiereApoyoAdicional: boolean;
+                    /** @description Descripción o estimación preliminar de daños observados */
+                    danosEstimados: string | null;
+                    /** @description Observaciones de seguridad o condiciones de terreno */
+                    observaciones: string | null;
+                    /** @description Cantidad estimada de personas o familias afectadas */
+                    personasAfectadas: number;
+                    /** @description Estado operativo al momento del reporte (ej. FINALIZADO, EN_CURSO) */
+                    estadoTerreno: string;
+                    /**
+                     * @description Horas hombre invertidas por la cuadrilla (HU-68)
+                     * @example 6.5
+                     */
+                    horasHombre?: number | null;
+                    /** @description Listado de materiales e insumos consumidos en la faena (HU-68) */
+                    materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][];
+                    /** @description Fotografías, videos o documentos levantados como evidencia en terreno */
+                    adjuntos: {
+                        /**
+                         * Format: uuid
+                         * @description Identificador único UUID del archivo adjunto
+                         */
+                        id: string;
+                        /**
+                         * @description Nombre original del archivo
+                         * @example foto_evaluacion_1.jpg
+                         */
+                        nombreArchivo: string;
+                        /**
+                         * @description Ruta de acceso pública o relativa del recurso estático bajo Caddy
+                         * @example /uploads/evidencia/foto_evaluacion_1.jpg
+                         */
+                        url: string;
+                        /**
+                         * @description MIME type del archivo
+                         * @example image/jpeg
+                         */
+                        tipoMime: string;
+                        /**
+                         * @description Tamaño en bytes del archivo
+                         * @example 1048576
+                         */
+                        tamanoBytes: number;
+                        /** @description Fecha y hora de carga del archivo en formato ISO 8601 */
+                        creadoEn: string;
+                    }[];
+                    /** @description Fecha y hora del levantamiento del reporte en formato ISO 8601 */
+                    creadoEn: string;
+                    /** @description Fecha y hora de última modificación en formato ISO 8601 */
+                    actualizadoEn: string;
+                };
+                mision: {
+                    /** Format: uuid */
+                    id: string;
+                    codigo: string;
+                    titulo: string;
+                    /** @enum {string} */
+                    tipoMision: "VERIFICACION" | "ATENCION_CUADRILLA" | "PREVENCION" | "RECUPERACION" | "ASISTENCIA_SOCIAL";
+                    /**
+                     * @example COMPLETADA
+                     * @enum {string}
+                     */
+                    estado: "PLANIFICADA" | "DESPACHADA" | "EN_CURSO" | "COMPLETADA" | "CANCELADA" | "RECHAZADA";
+                    /** @enum {string} */
+                    prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                    /** Format: uuid */
+                    incidenteId: string | null;
+                    /** Format: uuid */
+                    cuadrillaId: string | null;
+                    fechaInicio: string | null;
+                    fechaCierre: string;
+                    actualizadoEn: string;
+                };
+                cuadrilla: {
+                    /** Format: uuid */
+                    id: string;
+                    nombre: string;
+                    /** @example DISPONIBLE */
+                    estado: string;
+                    /** Format: uuid */
+                    delegacionId?: string | null;
+                };
+                incidente: {
+                    /** Format: uuid */
+                    id: string;
+                    codigo: string;
+                    /** @example EN_ATENCION */
+                    estado: string;
+                    prioridad: string;
+                    requiereAsistenciaSocial: boolean;
+                } | null;
+                recursosActualizados: components["schemas"]["RecursoConsumidoActualizado"][];
+                hito: components["schemas"]["MisionHitoRegistrado"] & {
+                    metadatos?: {
+                        [key: string]: unknown;
+                    } | null;
+                };
+            };
         };
         ListarPuntosCriticosResponse: {
             /** @description Colección de puntos críticos almacenados */
