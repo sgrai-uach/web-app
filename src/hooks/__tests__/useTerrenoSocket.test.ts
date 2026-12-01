@@ -315,7 +315,7 @@ describe('useTerrenoSocket hook (H85)', () => {
     window.removeEventListener('sgrai:mision-rechazada', listenerSpy);
   });
 
-  it('suscribe a prevencion:actualizada y dispara sgrai:prevencion-actualizada y sgrai:mision-sincronizada (HU-33)', () => {
+  it('suscribe a recurso:actualizado sin duplicar disparos de prevencion:actualizada y limpia listeners al desmontar (BUG-H33-PWA-03 y BUG-H33-PWA-06)', () => {
     vi.mocked(AuthContextModule.useAuth).mockReturnValue({
       usuario: {
         id: 'u-pat-3',
@@ -361,14 +361,24 @@ describe('useTerrenoSocket hook (H85)', () => {
       });
     });
 
-    expect(prevListener).toHaveBeenCalledTimes(1);
+    expect(prevListener).not.toHaveBeenCalled();
+    expect(syncListener).not.toHaveBeenCalled();
+
+    act(() => {
+      mockSocket.trigger('recurso:actualizado', {
+        id: 'rec-1',
+        recursoId: 'rec-1',
+        estado: 'BAJO_STOCK',
+      });
+    });
+
     expect(syncListener).toHaveBeenCalledTimes(1);
 
     unmount();
     window.removeEventListener('sgrai:mision-sincronizada', syncListener);
     window.removeEventListener('sgrai:prevencion-actualizada', prevListener);
     expect(mockSocket.off).toHaveBeenCalledWith(
-      'prevencion:actualizada',
+      'recurso:actualizado',
       expect.any(Function)
     );
   });

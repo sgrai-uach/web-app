@@ -1862,5 +1862,92 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       expect(aceptada.mision.datosAdicionales?.estadoPatrulla).toBe('EN_PREVENCION');
       expect(aceptada.mision.datosAdicionales?.estadoIncidente).toBeNull();
     });
+
+    it('preserva estadoRecurso al fusionar d.patrulla.recursos con datosPrevios o detalle del evento en obtenerDetalleMision (BUG-H33-PWA-04)', async () => {
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        id: 'mis-prev-cold',
+        incidenteId: '',
+        codigoIncidente: 'MIS-PREV-COLD',
+        tipoMision: 'PREVENCION',
+        tipologia: 'Control de canales',
+        direccion: 'Valdivia',
+        prioridad: 'ALTA',
+        estado: 'DESPACHADA',
+        fechaDespacho: '2026-11-19T15:00:00Z',
+        actualizadoEn: '2026-11-19T15:00:00Z',
+        datosAdicionales: {
+          recursosPrevencion: [
+            {
+              recursoId: 'rec-sacos-1',
+              nombre: 'Sacos de arena',
+              esIndividual: false,
+              cantidadAsignada: 10,
+              estadoRecurso: 'BAJO_STOCK',
+              misionId: 'mis-prev-cold',
+            },
+          ],
+        },
+      });
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          data: {
+            id: 'mis-prev-cold',
+            codigo: 'MIS-PREV-COLD',
+            titulo: 'Control de canales',
+            descripcion: 'Mitigación',
+            tipoMision: 'PREVENCION',
+            estado: 'DESPACHADA',
+            prioridad: 'ALTA',
+            eventoPrevencionId: 'ev-cold-1',
+            justificacionRechazo: null,
+            fechaInicio: null,
+            fechaCierre: null,
+            creadoEn: '2026-11-19T15:00:00Z',
+            actualizadoEn: '2026-11-19T15:00:00Z',
+            incidente: null,
+            prevencion: {
+              id: 'pc-1',
+              codigo: 'PC-1',
+              nombre: 'Canal Norte',
+              descripcion: null,
+              latitud: -39.81,
+              longitud: -73.24,
+              delegacionNombre: 'Norte',
+            },
+            patrulla: {
+              id: 'pat-1',
+              nombre: 'Patrulla 1',
+              estado: 'EN_PREVENCION',
+              delegacionNombre: 'Norte',
+              lider: null,
+              recursos: [
+                {
+                  id: 'rec-sacos-1',
+                  nombre: 'Sacos de arena',
+                  tipo: 'GRUPAL',
+                  cantidadAsignada: 10,
+                },
+              ],
+            },
+            cuadrilla: null,
+            reportesTerreno: [],
+            bitacoraTiempos: [],
+            adjuntos: [],
+            evaluaciones: {},
+          },
+        } as never,
+        error: undefined,
+        response: { ok: true } as Response,
+      });
+
+      const detalle = await obtenerDetalleMision('mis-prev-cold');
+      expect(detalle?.datosAdicionales?.eventoPrevencionId).toBe('ev-cold-1');
+      expect(detalle?.datosAdicionales?.recursosPrevencion).toEqual([
+        expect.objectContaining({
+          recursoId: 'rec-sacos-1',
+          estadoRecurso: 'BAJO_STOCK',
+        }),
+      ]);
+    });
   });
 });

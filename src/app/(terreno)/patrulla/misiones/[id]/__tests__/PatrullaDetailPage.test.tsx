@@ -788,5 +788,33 @@ describe('PatrullaMisionDetailPage (H69 — Rechazo Motivado de Misión)', () =>
       screen.queryByTestId('formularios-reporte-tecnico')
     ).not.toBeInTheDocument();
   });
+
+  it('muestra modo Solo lectura en misiones CANCELADA y RECHAZADA (BUG-H33-PWA-06)', async () => {
+    configurarAuthMock({ unidadActiva: true, permisoVerificar: true });
+
+    for (const estadoTerminal of ['CANCELADA', 'RECHAZADA'] as const) {
+      vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValueOnce({
+        ...misionDespachadaMock,
+        estado: estadoTerminal,
+      });
+
+      let unmountFn: () => void = () => {};
+      await act(async () => {
+        const { unmount } = render(
+          <Suspense fallback={<div>Cargando...</div>}>
+            <PatrullaMisionDetailPage
+              params={Promise.resolve({ id: misionDespachadaMock.id })}
+            />
+          </Suspense>
+        );
+        unmountFn = unmount;
+      });
+
+      await waitFor(() => {
+        expect(screen.getByText('Solo lectura')).toBeInTheDocument();
+      });
+      unmountFn();
+    }
+  });
 });
 

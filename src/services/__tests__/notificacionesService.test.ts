@@ -30,6 +30,7 @@ vi.mock('@/services/offlineQueue', async () => {
     ...actual,
     guardarNotificacionLocal: vi.fn().mockResolvedValue(undefined),
     obtenerNotificacionLocal: vi.fn().mockResolvedValue(undefined),
+    obtenerMisionLocalPorId: vi.fn().mockResolvedValue(undefined),
     guardarMisionLocal: vi.fn().mockResolvedValue(undefined),
     encolarAccionOutbox: vi.fn().mockResolvedValue({ id: 'outbox-1' }),
   };
@@ -257,5 +258,67 @@ describe('notificacionesService (HU-35)', () => {
     expect(resultado?.mision.incidenteId).toBe('');
     expect(socketClient.emitirAckNotificacionSocket).not.toHaveBeenCalled();
     expect(apiClient.PATCH).not.toHaveBeenCalled();
+  });
+
+  it('procesarPrevencionActualizada respeta payload.mision.estado, actualiza recursos en re-emisiones y protege sincronizacionPendiente (BUG-H33-PWA-02)', async () => {
+    limpiarCacheNotificacionesMemoria();
+
+    const payloadEnCurso = {
+      id: 'ev-201',
+      codigo: 'EVP-2026-201',
+      nombre: 'Operativo Preventivo',
+      mision: {
+        id: 'mis-prev-201',
+        codigo: 'MIS-PREV-201',
+        titulo: 'Control preventivo',
+        estado: 'EN_CURSO',
+        tipoMision: 'PREVENCION',
+      },
+      patrulla: { id: 'pat-1', nombre: 'Patrulla 1', estado: 'EN_PREVENCION' },
+      recursos: [
+        {
+          recursoId: 'rec-1',
+          nombre: 'Sacos',
+          esIndividual: false,
+          cantidadAsignada: 10,
+        },
+      ],
+    };
+
+    const primero = await procesarPrevencionActualizada(payloadEnCurso);
+    expect(primero?.esDuplicado).toBe(false);
+    expect(primero?.mision.estado).toBe('EN_CURSO');
+
+    // Re-emisión con nuevo recurso cuando ya existe en memoria (esDuplicado === true)
+    const payloadReemision = {
+      ...payloadEnCurso,
+      recursos: [
+        ...payloadEnCurso.recursos,
+        {
+          recursoId: 'rec-2',
+          nombre: 'Motobomba',
+          esIndividual: true,
+          cantidadAsignada: 1,
+          estadoRecurso: 'ASIGNADO',
+        },
+      ],
+    };
+    const segundo = await procesarPrevencionActualizada(payloadReemision);
+    expect(segundo?.esDuplicado).toBe(true);
+    expect(segundo?.mision.datosAdicionales?.recursosPrevencion).toHaveLength(2);
+    expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledTimes(2);
+
+    // Si existe mutación offline pendiente en IndexedDB, preserva estado local y sincronizacionPendiente
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+      ...(primero!.mision),
+      estado: 'EN_CURSO',
+      sincronizacionPendiente: true,
+    });
+    const tercero = await procesarPrevencionActualizada({
+      ...payloadReemision,
+      mision: { ...payloadEnCurso.mision, estado: 'DESPACHADA' },
+    });
+    expect(tercero?.mision.estado).toBe('EN_CURSO');
+    expect(tercero?.mision.sincronizacionPendiente).toBe(true);
   });
 });

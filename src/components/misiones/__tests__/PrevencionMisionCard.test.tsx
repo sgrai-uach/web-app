@@ -90,10 +90,15 @@ describe('PrevencionMisionCard (HU-33)', () => {
     expect(screen.getByText('Anegamiento recurrente')).toBeInTheDocument();
 
     expect(screen.getByText('2 recursos')).toBeInTheDocument();
+    expect(screen.getByText('En ejecución')).toBeInTheDocument();
     expect(screen.getByText('Motobomba Honda WB30XT')).toBeInTheDocument();
     expect(screen.getByText('Activo individual')).toBeInTheDocument();
     expect(screen.getByText('1 unidad')).toBeInTheDocument();
-    expect(screen.getAllByText('Asignado').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Asignado')).toHaveLength(1);
+    expect(screen.getAllByText('Cantidad')).toHaveLength(2);
+    expect(screen.getByTestId('aviso-recursos-otros-evento')).toHaveTextContent(
+      /1 recurso asignado a otras misiones del despliegue/i
+    );
 
     expect(screen.getByText('Sacos de arena')).toBeInTheDocument();
     expect(screen.getByText('Insumo a granel')).toBeInTheDocument();

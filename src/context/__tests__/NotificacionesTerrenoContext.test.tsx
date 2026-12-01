@@ -352,4 +352,32 @@ describe('NotificacionesTerrenoContext (HU-35)', () => {
     expect(notificacionesService.emitirAckLectura).not.toHaveBeenCalled();
     expect(mockPush).toHaveBeenCalledWith('/patrulla/misiones/mis-prev-1');
   });
+
+  it('aplica filtro fail-closed en prevencion:actualizada si falta patrulla.id o no coincide con unidadId (BUG-H33-PWA-03)', async () => {
+    render(
+      <NotificacionesTerrenoProvider>
+        <TestConsumer />
+      </NotificacionesTerrenoProvider>
+    );
+
+    await act(async () => {
+      prevencionHandler({
+        id: 'ev-ajeno',
+        codigo: 'EVP-AJENO',
+        nombre: 'Evento sin patrulla',
+        mision: {
+          id: 'mis-ajena',
+          codigo: 'MIS-AJENA',
+          titulo: 'Ajena',
+          estado: 'DESPACHADA',
+          tipoMision: 'PREVENCION',
+        },
+        patrulla: undefined,
+        recursos: [],
+      });
+    });
+
+    expect(notificacionesService.procesarPrevencionActualizada).not.toHaveBeenCalled();
+    expect(alertaSonora.activarAlertaSensorialMision).not.toHaveBeenCalled();
+  });
 });

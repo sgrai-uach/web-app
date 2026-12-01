@@ -120,7 +120,7 @@ describe('prevencionService (HU-33)', () => {
       sector: 'Las Ánimas',
       direccionTexto: 'Av. Pedro Aguirre Cerda 500',
       prioridad: 'ALTA',
-      estado: 'EN_CURSO',
+      estado: 'EN_EJECUCION',
       latitud: -39.805,
       longitud: -73.225,
       puntoCritico: {
@@ -132,6 +132,7 @@ describe('prevencionService (HU-33)', () => {
         prioridad: 'ALTA',
         latitud: -39.805,
         longitud: -73.225,
+        ubicacionGeoJson: null,
       },
       delegacion: null,
       misiones: [],
