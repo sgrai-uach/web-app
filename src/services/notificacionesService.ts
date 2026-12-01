@@ -212,7 +212,28 @@ export async function procesarPrevencionActualizada(
   const mision: MisionLocal = {
     ...previa,
     ...baseMision,
+    codigoIncidente:
+      payload.evento?.codigo || payload.codigo
+        ? baseMision.codigoIncidente
+        : previa?.codigoIncidente || baseMision.codigoIncidente,
+    tipologia:
+      payload.evento?.nombre || payload.nombre || payload.mision?.titulo
+        ? baseMision.tipologia
+        : previa?.tipologia || baseMision.tipologia,
+    direccion:
+      payload.evento?.direccionTexto ||
+      payload.evento?.sector ||
+      payload.evento?.delegacionNombre
+        ? baseMision.direccion
+        : previa?.direccion || baseMision.direccion,
+    prioridad:
+      payload.mision?.prioridad ||
+      payload.evento?.prioridad ||
+      previa?.prioridad ||
+      baseMision.prioridad,
     estado: estadoResuelto,
+    fechaDespacho: previa?.fechaDespacho ?? baseMision.fechaDespacho,
+    fechaInicio: previa?.fechaInicio ?? baseMision.fechaInicio,
     sincronizacionPendiente,
     ...(payload.evento?.latitud != null && payload.evento?.longitud != null
       ? {

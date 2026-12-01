@@ -321,4 +321,51 @@ describe('notificacionesService (HU-35)', () => {
     expect(tercero?.mision.estado).toBe('EN_CURSO');
     expect(tercero?.mision.sincronizacionPendiente).toBe(true);
   });
+
+  it('procesarPrevencionActualizada preserva fechaInicio, fechaDespacho y metadatos previos ante payload parcial (BUG-H33-PWA-08)', async () => {
+    limpiarCacheNotificacionesMemoria();
+
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+      id: 'mis-prev-300',
+      incidenteId: '',
+      codigoIncidente: 'PREV-2026-0300',
+      tipoMision: 'PREVENCION',
+      tipologia: 'Limpieza preventiva de colectores',
+      direccion: 'Pasaje Los Robles 45, Angachilla',
+      prioridad: 'CRITICA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-12-01T09:30:00Z',
+      fechaInicio: '2026-12-01T10:00:00Z',
+      sincronizacionPendiente: false,
+      actualizadoEn: '2026-12-01T10:00:00Z',
+    });
+
+    const resultado = await procesarPrevencionActualizada({
+      mision: {
+        id: 'mis-prev-300',
+        codigo: 'MIS-2026-0300',
+        titulo: '',
+        estado: 'EN_CURSO',
+        tipoMision: 'PREVENCION',
+      },
+      patrulla: { id: 'pat-1', nombre: 'Patrulla 1', estado: 'EN_PREVENCION' },
+      recursos: [
+        {
+          recursoId: 'rec-2',
+          nombre: 'Motobomba',
+          esIndividual: true,
+          cantidadAsignada: 1,
+          estadoRecurso: 'ASIGNADO',
+        },
+      ],
+    });
+
+    expect(resultado?.mision.fechaInicio).toBe('2026-12-01T10:00:00Z');
+    expect(resultado?.mision.fechaDespacho).toBe('2026-12-01T09:30:00Z');
+    expect(resultado?.mision.codigoIncidente).toBe('PREV-2026-0300');
+    expect(resultado?.mision.direccion).toBe('Pasaje Los Robles 45, Angachilla');
+    expect(resultado?.mision.prioridad).toBe('CRITICA');
+    expect(resultado?.mision.tipologia).toBe('Limpieza preventiva de colectores');
+    expect(resultado?.mision.datosAdicionales?.recursosPrevencion).toHaveLength(1);
+  });
 });

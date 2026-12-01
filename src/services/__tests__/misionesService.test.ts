@@ -565,7 +565,7 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
         rechazarMision('mis-001', {
           justificacion_rechazo: 'Emergencia prioritaria en otro sector',
         })
-      ).rejects.toThrow('La misión no se encuentra en estado DESPACHADA.');
+      ).rejects.toThrow('La misión no se encuentra en estado Despachada.');
     });
 
     it('debe encolar en outbox y actualizar estado local cuando el dispositivo está offline', async () => {
@@ -1948,6 +1948,25 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
           estadoRecurso: 'BAJO_STOCK',
         }),
       ]);
+    });
+
+    it('rechazarMision humaniza enums técnicos en mensajes de error del backend (BUG-H33-PWA-01)', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValueOnce({
+        data: undefined,
+        error: {
+          message: 'La misión se encuentra en estado EN_CURSO y no DESPACHADA.',
+        } as never,
+        response: { ok: false, status: 409 } as Response,
+      });
+
+      await expect(
+        rechazarMision('70000000-0000-4000-8000-000000000077', {
+          justificacion_rechazo: 'Falla mecánica reportada',
+        })
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        message: 'La misión se encuentra en estado En curso y no Despachada.',
+      });
     });
   });
 });
