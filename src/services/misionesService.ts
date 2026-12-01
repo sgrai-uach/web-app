@@ -219,6 +219,7 @@ async function obtenerReferenciasOutboxPendientes(): Promise<{
         accion.tipo !== 'ACTUALIZAR_TIPOLOGIA' &&
         accion.tipo !== 'AJUSTAR_PRIORIDAD' &&
         accion.tipo !== 'ENVIAR_REPORTE' &&
+        accion.tipo !== 'CERRAR_FAENA' &&
         accion.tipo !== 'RECHAZAR_MISION'
       ) {
         continue;
@@ -286,8 +287,11 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
         const tieneOutboxPendiente =
           misionesConOutbox.has(item.id) ||
           (Boolean(incidenteId) && incidentesConOutbox.has(incidenteId));
+        const estadoItemStr = String(item.estado);
         const estadoPermiteOptimista =
-          item.estado === 'DESPACHADA' || item.estado === 'EN_CURSO';
+          estadoItemStr === 'DESPACHADA' ||
+          estadoItemStr === 'EN_CURSO' ||
+          estadoItemStr === 'EN_TERRENO';
         const mantenerOptimista = Boolean(
           previa &&
             (previa.sincronizacionPendiente || tieneOutboxPendiente) &&
@@ -407,8 +411,11 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
       const tieneOutboxPendiente =
         misionesConOutbox.has(d.id) ||
         (Boolean(incidenteIdRemoto) && incidentesConOutbox.has(incidenteIdRemoto));
+      const estadoRemotoStr = String(d.estado);
       const estadoPermiteOptimista =
-        d.estado === 'DESPACHADA' || d.estado === 'EN_CURSO';
+        estadoRemotoStr === 'DESPACHADA' ||
+        estadoRemotoStr === 'EN_CURSO' ||
+        estadoRemotoStr === 'EN_TERRENO';
 
       const mantenerOptimista = Boolean(
         previa &&
@@ -558,6 +565,29 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
         reportesCierreRemotos.length > 0 ||
         Boolean(datosPrevios.reporteVerificacionEnviado);
 
+      const reportesCuadrillaRemotos = reportesRemotos.filter(
+        (r) => r.tipoReporte === 'REPORTE_CUADRILLA'
+      );
+      const ultimoReporteCuadrillaRemoto =
+        reportesCuadrillaRemotos[reportesCuadrillaRemotos.length - 1];
+      const reporteCuadrillaEnviado =
+        Boolean(evalRemota?.reporteCuadrillaEnviado) ||
+        reportesCuadrillaRemotos.length > 0 ||
+        (mantenerOptimista && Boolean(datosPrevios.reporteCuadrillaEnviado));
+
+      const cuadrillaRecursosMapeados = Array.isArray(d.cuadrilla?.recursos)
+        ? d.cuadrilla.recursos.map((r) => ({
+            id: r.id,
+            nombre: r.nombre,
+            tipo: r.tipo,
+            cantidadAsignada: Number(r.cantidadAsignada ?? 0),
+            ...(r.esIndividual !== undefined ? { esIndividual: Boolean(r.esIndividual) } : {}),
+            ...(r.unidad !== undefined ? { unidad: r.unidad ?? null } : {}),
+          }))
+        : Array.isArray(datosPrevios.cuadrillaRecursos)
+          ? datosPrevios.cuadrillaRecursos
+          : undefined;
+
       const datosBaseMision = {
         ...datosPrevios,
         trabajo:
@@ -567,16 +597,28 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
         titulo: d.titulo,
         ...(d.patrulla?.estado ? { estadoPatrulla: d.patrulla.estado } : {}),
         ...(d.cuadrilla?.estado ? { estadoCuadrilla: d.cuadrilla.estado } : {}),
+        ...(cuadrillaRecursosMapeados !== undefined
+          ? { cuadrillaRecursos: cuadrillaRecursosMapeados }
+          : {}),
+        fechaCierre:
+          d.fechaCierre ??
+          (mantenerOptimista
+            ? (datosPrevios.fechaCierre as string | null | undefined)
+            : null) ??
+          null,
         estadoIncidente: d.incidente?.estado || 'VERIFICANDO',
         ...(d.justificacionRechazo
           ? { justificacionRechazo: d.justificacionRechazo }
           : {}),
         reporteTerrenoId:
-          reportesRemotos.length > 0 ? reportesRemotos[0].id : undefined,
+          ultimoReporteCuadrillaRemoto?.id ??
+          ultimoReporteCierreRemoto?.id ??
+          (reportesRemotos.length > 0 ? reportesRemotos[0].id : undefined),
         adjuntos: adjuntosCombinados,
         reportesTerreno:
           mantenerOptimista &&
           reportesCierreRemotos.length === 0 &&
+          reportesCuadrillaRemotos.length === 0 &&
           Array.isArray(datosPrevios.reportesTerreno)
             ? datosPrevios.reportesTerreno
             : reportesRemotos,
@@ -609,6 +651,14 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           evalRemota?.dictamenVerificacion ??
           ultimoReporteCierreRemoto?.dictamen ??
           (datosPrevios.dictamenVerificacion as string | null | undefined) ??
+          null,
+        reporteCuadrillaEnviado,
+        reporteCuadrillaEnviadoEn:
+          evalRemota?.reporteCuadrillaEnviadoEn ??
+          ultimoReporteCuadrillaRemoto?.creadoEn ??
+          (mantenerOptimista
+            ? (datosPrevios.reporteCuadrillaEnviadoEn as string | null | undefined)
+            : null) ??
           null,
       };
 

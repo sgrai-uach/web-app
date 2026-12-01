@@ -1,22 +1,15 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, use } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
-  MapPin,
-  Calendar,
-  Archive,
-  Map,
+  AlertCircle,
   Tag,
   CheckCircle,
   CheckCircle2,
   XCircle,
   Navigation,
   ClipboardCheck,
-  WifiOff,
-  AlertCircle,
   ShieldAlert,
   FileCheck,
 } from 'lucide-react';
@@ -25,9 +18,13 @@ import { useConnectivity } from '@/hooks/useConnectivity';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { useToastOptional } from '@/components/ui/Toast';
-import { EstadoBadge } from '@/components/misiones/EstadoBadge';
-import { obtenerVarianteChipPrioridad } from '@/lib/utils/chipVariants';
-import { ConnectionStatusBadge } from '@/components/common/ConnectionStatusBadge';
+import {
+  MisionDetalleTopBar,
+  MisionDetalleHeaderCard,
+  MisionEstadoActivoCard,
+  MisionNoEncontradaCard,
+  MisionSoloLecturaNotice,
+} from '@/components/misiones/MisionDetalleShared';
 import { UnidadInactivaBanner } from '@/components/common/UnidadInactivaBanner';
 import { SinUnidadBanner } from '@/components/common/SinUnidadBanner';
 import { MapaModal } from '@/components/maps/MapaModal';
@@ -43,14 +40,13 @@ import {
 } from '@/services/misionesService';
 import { obtenerReportesPrioridadMision } from '@/services/prioridadService';
 import { obtenerReporteVerificacionMision } from '@/services/reporteVerificacionService';
-import { formatearPrioridad, formatearFechaHora24h, formatearTipologia } from '@/lib/utils/formatters';
 import { useTelemetry } from '@/hooks/useTelemetry';
 import {
   TelemetryStatusBadge,
   TelemetryWarningBanner,
 } from '@/components/terreno/TelemetryStatusBadge';
 import type { MisionLocal } from '@/types/offline';
-import styles from './PatrullaDetailPage.module.css';
+import styles from '@/components/misiones/MisionDetailLayout.module.css';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -207,54 +203,15 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
 
   if (!mision) {
     return (
-      <div className={styles.container}>
-        <div className={styles.topBar}>
-          <Link href="/patrulla/misiones" className={styles.backLink}>
-            <ArrowLeft size={16} aria-hidden="true" />
-            <span>Misiones</span>
-          </Link>
-          <ConnectionStatusBadge
-            status={status}
-            pendingCount={pendientes}
-            onRetry={sincronizar}
-          />
-        </div>
-        <div
-          style={{
-            backgroundColor: 'var(--color-white)',
-            border: '1px solid var(--color-border)',
-            padding: 'var(--space-6)',
-            textAlign: 'center',
-          }}
-          role="alert"
-        >
-          <p style={{ fontWeight: 700, margin: '0 0 var(--space-2) 0' }}>
-            Misión no encontrada
-          </p>
-          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', margin: 0 }}>
-            La misión solicitada no existe o no se encuentra asignada a su unidad operativa, o no
-            está disponible en caché local.
-          </p>
-          <Link
-            href="/patrulla/misiones"
-            style={{
-              display: 'inline-block',
-              marginTop: 'var(--space-4)',
-              padding: 'var(--space-2) var(--space-4)',
-              background: 'var(--color-primary-teal)',
-              color: 'var(--color-white)',
-              textDecoration: 'none',
-              fontWeight: 600,
-              fontSize: '0.875rem',
-              borderRadius: 0,
-              minHeight: '48px',
-              lineHeight: '48px',
-            }}
-          >
-            Volver a la bandeja
-          </Link>
-        </div>
-      </div>
+      <MisionNoEncontradaCard
+        backHref="/patrulla/misiones"
+        backLabel="Misiones"
+        status={status}
+        pendingCount={pendientes}
+        onRetry={sincronizar}
+        descripcion="La misión solicitada no existe o no se encuentra asignada a su unidad operativa, o no está disponible en caché local."
+        ctaLabel="Volver a la bandeja"
+      />
     );
   }
 
@@ -340,17 +297,13 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
 
   return (
     <div className={styles.container}>
-      <div className={styles.topBar}>
-        <Link href="/patrulla/misiones" className={styles.backLink}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          <span>{estadoAsignacion === 'DESACTIVADA' ? 'Historial' : 'Misiones'}</span>
-        </Link>
-        <ConnectionStatusBadge
-          status={status}
-          pendingCount={pendientes}
-          onRetry={sincronizar}
-        />
-      </div>
+      <MisionDetalleTopBar
+        backHref="/patrulla/misiones"
+        backLabel={estadoAsignacion === 'DESACTIVADA' ? 'Historial' : 'Misiones'}
+        status={status}
+        pendingCount={pendientes}
+        onRetry={sincronizar}
+      />
 
       {!tieneUnidadAsignada ? (
         <SinUnidadBanner
@@ -397,78 +350,15 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      <div className={styles.missionHeader}>
-        <div className={styles.headerRow}>
-          <div className={styles.codeArea}>
-            <AlertCircle
-              size={20}
-              color="var(--color-primary-teal, #1B6F7D)"
-              aria-hidden="true"
-            />
-            <span className={styles.code}>{mision.codigoIncidente}</span>
-            <Chip variant={obtenerVarianteChipPrioridad(mision.prioridad)} size="md">
-              {formatearPrioridad(mision.prioridad)}
-            </Chip>
-          </div>
-          <EstadoBadge estado={mision.estado} size="md" />
-        </div>
-
-        <div className={styles.detailGrid}>
-          {/* Bloque Tipo (único en negrita) */}
-          <div className={styles.sectionBlock}>
-            <span className={styles.itemLabel}>Tipo</span>
-            <span className={`${styles.itemValue} ${styles.itemValueBold}`}>
-              {formatearTipologia(mision.tipologia)}
-            </span>
-          </div>
-
-          {/* Bloque Ubicación separado */}
-          <div className={styles.sectionBlock}>
-            <span className={styles.itemLabel}>Ubicación</span>
-            <div className={styles.locationActionRow}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <MapPin
-                  size={16}
-                  color="var(--color-primary-teal)"
-                  aria-hidden="true"
-                />
-                <span className={styles.itemValue}>{mision.direccion}</span>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={<Map size={14} />}
-                onClick={() => setMapaAbierto(true)}
-              >
-                Ver mapa
-              </Button>
-            </div>
-          </div>
-
-          {/* Bloque Trabajo separado */}
-          <div className={styles.sectionBlock}>
-            <span className={styles.itemLabel}>Trabajo</span>
-            <span className={styles.itemValue}>{trabajoTexto}</span>
-          </div>
-
-          {/* Fecha Despachada / Inicio */}
-          <div className={styles.sectionBlock}>
-            <span className={styles.itemLabel}>
-              {esEnCurso && mision.fechaInicio ? 'Inicio de trayecto' : 'Despachada'}
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Calendar
-                size={15}
-                color="var(--color-text-muted)"
-                aria-hidden="true"
-              />
-              <span className={styles.itemValue}>
-                {formatearFechaHora24h(mision.fechaInicio || mision.fechaDespacho)}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <MisionDetalleHeaderCard
+        mision={mision}
+        trabajoTexto={trabajoTexto}
+        etiquetaFecha={
+          esEnCurso && mision.fechaInicio ? 'Inicio de trayecto' : 'Despachada'
+        }
+        fechaPrincipal={mision.fechaInicio || mision.fechaDespacho}
+        onVerMapa={() => setMapaAbierto(true)}
+      />
 
       {/* Acciones Operativas de Despacho (H36 / H69) */}
       {(mostrarBotonAceptar || esRechazable) && (
@@ -518,73 +408,39 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         </section>
       )}
 
-{/* Vista activa: En Trayecto / Evaluación (HU-36) */}
+      {/* Vista activa: En Trayecto / Evaluación (HU-36) */}
       {unidadActiva && esEnCurso && (
-        <section
-          className={styles.enTrayectoCard}
-          aria-label="Estado de traslado y evaluación"
-        >
-          <div className={styles.enTrayectoHeader}>
-            <div className={styles.enTrayectoTitleRow}>
-              <Navigation
-                size={20}
-                color="var(--color-primary-teal, #1B6F7D)"
-                aria-hidden="true"
-              />
-              <h2 className={styles.enTrayectoTitle}>
-                En Trayecto / Evaluación
-              </h2>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <TelemetryStatusBadge
-                estado={estadoTelemetria}
-                onRetry={reintentarTelemetria}
-              />
-              <Chip variant="success" size="sm">
-                Misión activa
-              </Chip>
-            </div>
-          </div>
-
-          <div className={styles.enTrayectoContent}>
+        <MisionEstadoActivoCard
+          ariaLabel="Estado de traslado y evaluación"
+          icono={
+            <Navigation
+              size={20}
+              color="var(--color-primary-teal, #1B6F7D)"
+              aria-hidden="true"
+            />
+          }
+          titulo="En Trayecto / Evaluación"
+          sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
+          mensajeOffline="Pendiente de sincronizar: Los cambios de esta misión fueron guardados en la cola local del dispositivo y se enviarán automáticamente al recuperar conexión."
+          mensajeConfirmacion={mensajeConfirmacion}
+          indicadorEstado={
+            <TelemetryStatusBadge
+              estado={estadoTelemetria}
+              onRetry={reintentarTelemetria}
+            />
+          }
+          avisoAdicional={
             <TelemetryWarningBanner
               estado={estadoTelemetria}
               onRetry={reintentarTelemetria}
             />
-
-            {mision.sincronizacionPendiente ? (
-              <div className={styles.offlineQueueBanner} role="status">
-                <WifiOff size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
-                <span>
-                  Pendiente de sincronizar: Los cambios de esta misión fueron guardados
-                  en la cola local del dispositivo y se enviarán automáticamente al
-                  recuperar conexión.
-                </span>
-              </div>
-            ) : (
-              mensajeConfirmacion && (
-                <div className={styles.SyncedBanner} role="status">
-                  {mensajeConfirmacion}
-                </div>
-              )
-            )}
-
-            <div className={styles.canonicalStatesGrid}>
-              <div className={styles.canonicalStateItem}>
-                <span className={styles.canonicalStateLabel}>Misión</span>
-                <span className={styles.canonicalStateValue}>En curso</span>
-              </div>
-              <div className={styles.canonicalStateItem}>
-                <span className={styles.canonicalStateLabel}>Patrulla</span>
-                <span className={styles.canonicalStateValue}>En verificación</span>
-              </div>
-              <div className={styles.canonicalStateItem}>
-                <span className={styles.canonicalStateLabel}>Incidente</span>
-                <span className={styles.canonicalStateValue}>Verificando</span>
-              </div>
-            </div>
-          </div>
-        </section>
+          }
+          estadosCanonicos={[
+            { etiqueta: 'Misión', valor: 'En curso' },
+            { etiqueta: 'Patrulla', valor: 'En verificación' },
+            { etiqueta: 'Incidente', valor: 'Verificando' },
+          ]}
+        />
       )}
 
       {mostrarFormulariosTecnicos && (
@@ -804,21 +660,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         </section>
       )}
 
-      {esSoloLectura && (
-        <div className={styles.readOnlyNotice}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-            }}
-          >
-            <Archive size={16} aria-hidden="true" />
-            <span>Solo lectura</span>
-          </div>
-        </div>
-      )}
+      {esSoloLectura && <MisionSoloLecturaNotice />}
 
       <MapaModal
         abierto={mapaAbierto}

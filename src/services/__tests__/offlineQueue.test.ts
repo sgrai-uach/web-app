@@ -14,6 +14,7 @@ import {
   eliminarAccionOutbox,
   contarAccionesPendientes,
   sincronizarColaOutbox,
+  revertirCierreCuadrillaOptimista,
 } from '../offlineQueue';
 import type { MisionLocal } from '@/types/offline';
 
@@ -452,5 +453,56 @@ describe('offlineQueue (IndexedDB Offline Store)', () => {
 
     await eliminarAccionOutbox(tipificar.id);
     await eliminarAccionOutbox(cerrar.id);
+  });
+
+  it('BUG-H68-PWA-01: revertirCierreCuadrillaOptimista purga IndexedDB y localStorage (sgrai_evaluaciones_mision_v1)', async () => {
+    const misionId = 'mision-rollback-cierre-01';
+    await guardarMisionLocal({
+      id: misionId,
+      incidenteId: 'inc-rb-01',
+      codigoIncidente: 'INC-2026-0099',
+      tipologia: 'Inundación',
+      direccion: 'Valdivia',
+      prioridad: 'ALTA',
+      estado: 'COMPLETADA',
+      fechaDespacho: '2026-11-18T10:00:00Z',
+      actualizadoEn: '2026-11-18T12:00:00Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        trabajo: 'Contención',
+        reporteCuadrillaEnviado: true,
+        reporteCuadrillaEnviadoEn: '2026-11-18T12:00:00Z',
+        reporteCuadrilla: { id: 'rep-cuadrilla-1', sincronizado: false },
+        fechaCierre: '2026-11-18T12:00:00Z',
+        estadoCuadrilla: 'DISPONIBLE',
+        reporteTerrenoId: 'rep-cuadrilla-1',
+        reportesTerreno: [
+          { id: 'rep-cuadrilla-1', tipoReporte: 'REPORTE_CUADRILLA' },
+          { id: 'rep-patrulla-1', tipoReporte: 'VERIFICACION_CIERRE' },
+        ],
+      },
+    });
+
+    expect(obtenerEvaluacionMisionCache(misionId)?.reporteCuadrillaEnviado).toBe(true);
+
+    await revertirCierreCuadrillaOptimista(misionId);
+
+    const recuperada = await obtenerMisionLocalPorId(misionId);
+    expect(recuperada?.estado).toBe('EN_CURSO');
+    expect(recuperada?.sincronizacionPendiente).toBe(false);
+    expect(recuperada?.datosAdicionales?.reporteCuadrillaEnviado).toBeUndefined();
+    expect(recuperada?.datosAdicionales?.reporteCuadrilla).toBeUndefined();
+    expect(recuperada?.datosAdicionales?.fechaCierre).toBeUndefined();
+    expect(recuperada?.datosAdicionales?.reportesTerreno).toEqual([
+      { id: 'rep-patrulla-1', tipoReporte: 'VERIFICACION_CIERRE' },
+    ]);
+
+    const cacheTrasRollback = obtenerEvaluacionMisionCache(misionId);
+    expect(cacheTrasRollback?.reporteCuadrillaEnviado).toBeUndefined();
+    expect(cacheTrasRollback?.reporteCuadrilla).toBeUndefined();
+    expect(cacheTrasRollback?.fechaCierre).toBeUndefined();
+    expect(cacheTrasRollback?.reportesTerreno).toEqual([
+      { id: 'rep-patrulla-1', tipoReporte: 'VERIFICACION_CIERRE' },
+    ]);
   });
 });

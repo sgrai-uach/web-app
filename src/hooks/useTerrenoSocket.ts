@@ -93,6 +93,7 @@ export function useTerrenoSocket(): void {
     socket.on('mision:actualizada', manejarSincronizacionMision);
     socket.on('incidente:actualizado', manejarSincronizacionMision);
     socket.on('patrulla:actualizada', manejarSincronizacionMision);
+    socket.on('cuadrilla:actualizada', manejarSincronizacionMision);
     socket.on('patrulla:liberada', manejarSincronizacionMision);
     socket.on('mision:asignada', manejarSincronizacionMision);
     socket.on('mision:rechazada', manejarMisionRechazada);
@@ -107,6 +108,7 @@ export function useTerrenoSocket(): void {
       socket.off('mision:actualizada', manejarSincronizacionMision);
       socket.off('incidente:actualizado', manejarSincronizacionMision);
       socket.off('patrulla:actualizada', manejarSincronizacionMision);
+      socket.off('cuadrilla:actualizada', manejarSincronizacionMision);
       socket.off('patrulla:liberada', manejarSincronizacionMision);
       socket.off('mision:asignada', manejarSincronizacionMision);
       socket.off('mision:rechazada', manejarMisionRechazada);
