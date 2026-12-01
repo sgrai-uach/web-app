@@ -26,6 +26,11 @@ import {
 import { UnidadInactivaBanner } from '@/components/common/UnidadInactivaBanner';
 import { SinUnidadBanner } from '@/components/common/SinUnidadBanner';
 import { MapaModal } from '@/components/maps/MapaModal';
+import { useTelemetry } from '@/hooks/useTelemetry';
+import {
+  TelemetryStatusBadge,
+  TelemetryWarningBanner,
+} from '@/components/terreno/TelemetryStatusBadge';
 import {
   RechazoMisionModal,
   type CoordenadasGPS,
@@ -56,10 +61,10 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
 
   const {
     usuario,
+    esCuadrilla,
     unidadActiva,
     tieneUnidadAsignada,
     estadoAsignacion,
-    esCuadrilla,
     tienePermiso,
   } = useAuth();
   const { status, pendientes, sincronizar, actualizarPendientes } = useConnectivity();
@@ -106,6 +111,19 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     };
   }, [cargarDetalle]);
 
+  const estadoNormalizado = mision?.estado?.toUpperCase() || '';
+  const esEnCurso =
+    estadoNormalizado === 'EN_CURSO' ||
+    estadoNormalizado === 'EN_RUTA' ||
+    estadoNormalizado === 'EN_TERRENO';
+  const misionActiva = Boolean(unidadActiva && esEnCurso && esCuadrilla);
+
+  const { estado: estadoTelemetria, reintentar: reintentarTelemetria } = useTelemetry({
+    unidadId: usuario?.unidadId ?? null,
+    tipoUnidad: esCuadrilla ? 'CUADRILLA' : null,
+    activa: misionActiva,
+  });
+
   if (cargando) {
     return (
       <div style={{ padding: 'var(--space-6)', textAlign: 'center' }}>
@@ -127,7 +145,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     );
   }
 
-  const estadoNormalizado = mision.estado?.toUpperCase() || '';
   const tienePermisoEjecutar =
     typeof tienePermiso === 'function'
       ? tienePermiso('misiones:terreno:ejecutar')
@@ -383,6 +400,18 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
           sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
           mensajeOffline="Acción registrada localmente. Pendiente de sincronizar con el Centro de Mando."
           mensajeConfirmacion={mensajeConfirmacion}
+          indicadorEstado={
+            <TelemetryStatusBadge
+              estado={estadoTelemetria}
+              onRetry={reintentarTelemetria}
+            />
+          }
+          avisoAdicional={
+            <TelemetryWarningBanner
+              estado={estadoTelemetria}
+              onRetry={reintentarTelemetria}
+            />
+          }
           estadosCanonicos={[
             { etiqueta: 'Misión', valor: 'En curso' },
             { etiqueta: 'Cuadrilla', valor: 'En misión' },

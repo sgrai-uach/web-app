@@ -40,6 +40,11 @@ import {
 } from '@/services/misionesService';
 import { obtenerReportesPrioridadMision } from '@/services/prioridadService';
 import { obtenerReporteVerificacionMision } from '@/services/reporteVerificacionService';
+import { useTelemetry } from '@/hooks/useTelemetry';
+import {
+  TelemetryStatusBadge,
+  TelemetryWarningBanner,
+} from '@/components/terreno/TelemetryStatusBadge';
 import type { MisionLocal } from '@/types/offline';
 import styles from '@/components/misiones/MisionDetailLayout.module.css';
 
@@ -53,11 +58,11 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
   const toast = useToastOptional();
   const {
     usuario,
+    esPatrulla,
     unidadActiva,
     tieneUnidadAsignada,
     estadoAsignacion,
     tienePermiso,
-    esPatrulla,
   } = useAuth();
   const { status, pendientes, sincronizar, actualizarPendientes } = useConnectivity();
   const [mision, setMision] = useState<MisionLocal | null>(null);
@@ -174,6 +179,20 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     }
   };
 
+  const estadoNormalizado = mision?.estado?.toUpperCase() || '';
+  const esDespachada = estadoNormalizado === 'DESPACHADA';
+  const esEnCurso =
+    estadoNormalizado === 'EN_CURSO' ||
+    estadoNormalizado === 'EN_RUTA' ||
+    estadoNormalizado === 'EN_TERRENO';
+
+  const misionActiva = Boolean(unidadActiva && esEnCurso && esPatrulla);
+  const { estado: estadoTelemetria, reintentar: reintentarTelemetria } = useTelemetry({
+    unidadId: usuario?.unidadId ?? null,
+    tipoUnidad: esPatrulla ? 'PATRULLA' : null,
+    activa: misionActiva,
+  });
+
   if (cargando) {
     return (
       <div style={{ padding: 'var(--space-6)', textAlign: 'center' }}>
@@ -195,13 +214,6 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
       />
     );
   }
-
-  const estadoNormalizado = mision.estado?.toUpperCase() || '';
-  const esDespachada = estadoNormalizado === 'DESPACHADA';
-  const esEnCurso =
-    estadoNormalizado === 'EN_CURSO' ||
-    estadoNormalizado === 'EN_RUTA' ||
-    estadoNormalizado === 'EN_TERRENO';
 
   const tienePermisoVerificar =
     typeof tienePermiso === 'function'
@@ -411,6 +423,18 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
           sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
           mensajeOffline="Pendiente de sincronizar: Los cambios de esta misión fueron guardados en la cola local del dispositivo y se enviarán automáticamente al recuperar conexión."
           mensajeConfirmacion={mensajeConfirmacion}
+          indicadorEstado={
+            <TelemetryStatusBadge
+              estado={estadoTelemetria}
+              onRetry={reintentarTelemetria}
+            />
+          }
+          avisoAdicional={
+            <TelemetryWarningBanner
+              estado={estadoTelemetria}
+              onRetry={reintentarTelemetria}
+            />
+          }
           estadosCanonicos={[
             { etiqueta: 'Misión', valor: 'En curso' },
             { etiqueta: 'Patrulla', valor: 'En verificación' },

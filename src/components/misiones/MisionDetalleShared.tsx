@@ -182,6 +182,8 @@ export interface MisionEstadoActivoCardProps {
   mensajeOffline: string;
   mensajeConfirmacion?: string | null;
   estadosCanonicos: EstadoCanonicoItem[];
+  indicadorEstado?: React.ReactNode;
+  avisoAdicional?: React.ReactNode;
 }
 
 /**
@@ -196,6 +198,8 @@ export function MisionEstadoActivoCard({
   mensajeOffline,
   mensajeConfirmacion,
   estadosCanonicos,
+  indicadorEstado,
+  avisoAdicional,
 }: MisionEstadoActivoCardProps) {
   return (
     <section className={styles.enTrayectoCard} aria-label={ariaLabel}>
@@ -204,12 +208,23 @@ export function MisionEstadoActivoCard({
           {icono}
           <h2 className={styles.enTrayectoTitle}>{titulo}</h2>
         </div>
-        <Chip variant="success" size="sm">
-          Misión activa
-        </Chip>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          {indicadorEstado}
+          <Chip variant="success" size="sm">
+            Misión activa
+          </Chip>
+        </div>
       </div>
 
       <div className={styles.enTrayectoContent}>
+        {avisoAdicional}
         {sincronizacionPendiente ? (
           <div className={styles.offlineQueueBanner} role="status">
             <WifiOff size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
