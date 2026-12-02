@@ -235,6 +235,7 @@ async function obtenerReferenciasOutboxPendientes(): Promise<{
         accion.tipo !== 'ACTUALIZAR_TIPOLOGIA' &&
         accion.tipo !== 'AJUSTAR_PRIORIDAD' &&
         accion.tipo !== 'ENVIAR_REPORTE' &&
+        accion.tipo !== 'CERRAR_FAENA' &&
         accion.tipo !== 'RECHAZAR_MISION'
       ) {
         continue;
@@ -302,8 +303,11 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
         const tieneOutboxPendiente =
           misionesConOutbox.has(item.id) ||
           (Boolean(incidenteId) && incidentesConOutbox.has(incidenteId));
+        const estadoItemStr = String(item.estado);
         const estadoPermiteOptimista =
-          item.estado === 'DESPACHADA' || item.estado === 'EN_CURSO';
+          estadoItemStr === 'DESPACHADA' ||
+          estadoItemStr === 'EN_CURSO' ||
+          estadoItemStr === 'EN_TERRENO';
         const mantenerOptimista = Boolean(
           previa &&
           (previa.sincronizacionPendiente || tieneOutboxPendiente) &&
@@ -475,8 +479,11 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
       const tieneOutboxPendiente =
         misionesConOutbox.has(d.id) ||
         (Boolean(incidenteIdRemoto) && incidentesConOutbox.has(incidenteIdRemoto));
+      const estadoRemotoStr = String(d.estado);
       const estadoPermiteOptimista =
-        d.estado === 'DESPACHADA' || d.estado === 'EN_CURSO';
+        estadoRemotoStr === 'DESPACHADA' ||
+        estadoRemotoStr === 'EN_CURSO' ||
+        estadoRemotoStr === 'EN_TERRENO';
 
       const mantenerOptimista = Boolean(
         previa &&

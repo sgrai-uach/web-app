@@ -1968,5 +1968,162 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
         message: 'La misión se encuentra en estado En curso y no Despachada.',
       });
     });
+
+    it('sincronizarMisiones preserva cierre optimista COMPLETADA y reporteCuadrillaEnviado cuando CERRAR_FAENA está en outbox y el servidor reporta EN_TERRENO (BUG-H33-PWA-09)', async () => {
+      const misionId = '80000000-0000-4000-8000-000000000091';
+      const fechaCierreLocal = '2026-12-02T14:00:00.000Z';
+
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'outbox-cerrar-1',
+          tipo: 'CERRAR_FAENA',
+          url: `/api/misiones/${misionId}/cerrar`,
+          method: 'POST',
+          payload: { misionId, observacionesCierre: 'Faena cerrada offline' },
+          creadoEn: fechaCierreLocal,
+          intentos: 0,
+        } as never,
+      ]);
+
+      vi.mocked(offlineQueue.obtenerMisionesLocales).mockResolvedValueOnce([
+        {
+          id: misionId,
+          codigo: 'MIS-2026-0091',
+          titulo: 'Despeje de colector',
+          tipoMision: 'CUADRILLA',
+          prioridad: 'ALTA',
+          estado: 'COMPLETADA',
+          incidenteId: 'inc-91',
+          incidenteCodigo: 'INC-2026-0091',
+          direccion: 'Av. Picarte 1500',
+          tipologia: 'Anegamiento',
+          fechaDespacho: '2026-12-02T12:00:00.000Z',
+          actualizadoEn: fechaCierreLocal,
+          sincronizacionPendiente: true,
+          datosAdicionales: {
+            reporteCuadrillaEnviado: true,
+            fechaCierre: fechaCierreLocal,
+          },
+        } as never,
+      ]);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'ok',
+          data: [
+            {
+              id: misionId,
+              codigo: 'MIS-2026-0091',
+              titulo: 'Despeje de colector',
+              tipoMision: 'CUADRILLA',
+              prioridad: 'ALTA',
+              estado: 'EN_TERRENO',
+              incidenteId: 'inc-91',
+              incidenteCodigo: 'INC-2026-0091',
+              incidenteDireccion: 'Av. Picarte 1500',
+              incidenteTipoAfectacion: 'ANEGAMIENTO',
+              creadoEn: '2026-12-02T12:00:00.000Z',
+              actualizadoEn: '2026-12-02T12:30:00.000Z',
+            },
+          ],
+        } as never,
+        error: undefined,
+        response: { ok: true } as Response,
+      });
+
+      const resultado = await sincronizarMisiones({ cuadrillaId: 'cua-1' });
+
+      expect(resultado).toHaveLength(1);
+      expect(resultado[0].estado).toBe('COMPLETADA');
+      expect(resultado[0].sincronizacionPendiente).toBe(true);
+      expect(resultado[0].datosAdicionales?.fechaCierre).toBe(fechaCierreLocal);
+      expect(resultado[0].datosAdicionales?.reporteCuadrillaEnviado).toBe(true);
+    });
+
+    it('obtenerDetalleMision preserva cierre optimista COMPLETADA y reporteCuadrillaEnviado cuando CERRAR_FAENA está en outbox y el detalle remoto está EN_TERRENO (BUG-H33-PWA-09)', async () => {
+      const misionId = '80000000-0000-4000-8000-000000000092';
+      const fechaCierreLocal = '2026-12-02T14:05:00.000Z';
+
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        id: misionId,
+        codigo: 'MIS-2026-0092',
+        titulo: 'Control de deslizamiento',
+        tipoMision: 'CUADRILLA',
+        prioridad: 'ALTA',
+        estado: 'COMPLETADA',
+        incidenteId: 'inc-92',
+        incidenteCodigo: 'INC-2026-0092',
+        direccion: 'Sector Collico',
+        tipologia: 'Deslizamiento',
+        fechaDespacho: '2026-12-02T12:00:00.000Z',
+        actualizadoEn: fechaCierreLocal,
+        sincronizacionPendiente: true,
+        datosAdicionales: {
+          reporteCuadrillaEnviado: true,
+          fechaCierre: fechaCierreLocal,
+        },
+      } as never);
+
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'outbox-cerrar-2',
+          tipo: 'CERRAR_FAENA',
+          url: `/api/misiones/${misionId}/cerrar`,
+          method: 'POST',
+          payload: { misionId, observacionesCierre: 'Faena cerrada offline' },
+          creadoEn: fechaCierreLocal,
+          intentos: 0,
+        } as never,
+      ]);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'ok',
+          data: {
+            id: misionId,
+            codigo: 'MIS-2026-0092',
+            titulo: 'Control de deslizamiento',
+            descripcion: 'Faena preventiva',
+            tipoMision: 'CUADRILLA',
+            prioridad: 'ALTA',
+            estado: 'EN_TERRENO',
+            fechaInicio: '2026-12-02T12:15:00.000Z',
+            fechaCierre: null,
+            creadoEn: '2026-12-02T12:00:00.000Z',
+            actualizadoEn: '2026-12-02T12:30:00.000Z',
+            incidente: {
+              id: 'inc-92',
+              codigo: 'INC-2026-0092',
+              direccionTexto: 'Sector Collico',
+              tipoAfectacion: 'DESLIZAMIENTO',
+              estado: 'EN_ATENCION',
+              prioridad: 'ALTA',
+              latitud: -39.81,
+              longitud: -73.24,
+              delegacionNombre: 'Norte',
+            },
+            patrulla: null,
+            cuadrilla: {
+              id: 'cua-1',
+              nombre: 'Cuadrilla 1',
+              estado: 'EN_MISION',
+            },
+            reportesTerreno: [],
+            bitacoraTiempos: [],
+            adjuntos: [],
+            evaluaciones: {},
+          },
+        } as never,
+        error: undefined,
+        response: { ok: true } as Response,
+      });
+
+      const detalle = await obtenerDetalleMision(misionId);
+
+      expect(detalle?.estado).toBe('COMPLETADA');
+      expect(detalle?.sincronizacionPendiente).toBe(true);
+      expect(detalle?.datosAdicionales?.fechaCierre).toBe(fechaCierreLocal);
+      expect(detalle?.datosAdicionales?.reporteCuadrillaEnviado).toBe(true);
+    });
   });
 });
