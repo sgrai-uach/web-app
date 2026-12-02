@@ -150,6 +150,7 @@ export function FamiliasTerrenoSection({
                     <input
                       type="text"
                       className={styles.familiaRefInput}
+                      maxLength={100}
                       placeholder="Referencia (ej: Familia Pérez, Casa 2)"
                       value={fam.referencia || ''}
                       disabled={disabled}

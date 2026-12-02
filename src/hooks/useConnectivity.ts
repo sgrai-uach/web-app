@@ -9,7 +9,13 @@ import {
   guardarMisionLocal,
   reemplazarAdjuntoLocalEnMision,
   marcarErrorAdjuntoLocalEnMision,
+  eliminarAccionOutbox,
+  revertirCierreCuadrillaOptimista,
 } from '@/services/offlineQueue';
+import {
+  actualizarSaldosCatalogoRecursosLocal,
+  type RecursoActualizadoSaldo,
+} from '@/services/cierreCuadrillaService';
 import {
   construirFormDataEvidencia,
   extraerMensajeErrorHttp,
@@ -18,8 +24,12 @@ import {
 import { dataUrlToBlob } from '@/lib/utils/mediaUtils';
 import { obtenerDetalleMision } from '@/services/misionesService';
 import type { ConnectionStatus } from '@/components/common/ConnectionStatusBadge';
-import type { EvidenciaOutboxPayload } from '@/types/offline';
+import type { AdjuntoLocal, EvidenciaOutboxPayload } from '@/types/offline';
 import { getAuthCookie } from '@/lib/utils/cookieUtils';
+import {
+  extractUserIdFromJwt,
+  handleUnauthorizedSession,
+} from '@/lib/api/client';
 
 export function useConnectivity() {
   const [online, setOnline] = useState<boolean>(() => {
@@ -31,6 +41,7 @@ export function useConnectivity() {
   const [sincronizando, setSincronizando] = useState<boolean>(false);
   const [pendientes, setPendientes] = useState<number>(0);
   const sincronizandoRef = useRef<boolean>(false);
+  const sesionExpiradaRef = useRef<boolean>(false);
 
   const actualizarPendientes = useCallback(async (): Promise<number> => {
     try {
@@ -44,6 +55,7 @@ export function useConnectivity() {
 
   const sincronizar = useCallback(async () => {
     if (
+      sesionExpiradaRef.current ||
       (typeof navigator !== 'undefined' && !navigator.onLine) ||
       sincronizandoRef.current
     ) {
@@ -58,11 +70,18 @@ export function useConnectivity() {
         typeof window !== 'undefined' && process.env.NODE_ENV !== 'test'
           ? ''
           : process.env.NEXT_PUBLIC_API_URL || '';
+      const mapaAdjuntosResueltos = new Map<string, AdjuntoLocal>();
+      const adjuntosFallidosTransitorios = new Set<string>();
 
       await sincronizarColaOutbox(async (accion) => {
-        const authHeaders: Record<string, string> = token
-          ? { Authorization: `Bearer ${token}` }
-          : {};
+        const authHeaders: Record<string, string> = {};
+        if (token) {
+          authHeaders['Authorization'] = `Bearer ${token}`;
+          const userId = extractUserIdFromJwt(token);
+          if (userId) {
+            authHeaders['x-user-id'] = userId;
+          }
+        }
 
         let res: Response;
         if (accion.tipo === 'SUBIR_EVIDENCIA') {
@@ -74,20 +93,187 @@ export function useConnectivity() {
             evPayload.incidente_id,
             evPayload.reporte_terreno_id
           );
-          res = await fetch(`${apiUrl}${accion.url}`, {
-            method: accion.metodo,
-            headers: authHeaders,
-            body: formData,
-          });
-        } else {
+          try {
+            res = await fetch(`${apiUrl}${accion.url}`, {
+              method: accion.metodo,
+              headers: authHeaders,
+              body: formData,
+            });
+          } catch (err) {
+            adjuntosFallidosTransitorios.add(evPayload.adjuntoLocalId);
+            throw err;
+          }
+        } else if (accion.tipo === 'CERRAR_FAENA') {
+          const rawPayload = { ...(accion.payload || {}) } as Record<string, unknown>;
+          const pendientesLocalIds = Array.isArray(
+            rawPayload._adjuntosPendientesLocalIds
+          )
+            ? (rawPayload._adjuntosPendientesLocalIds as string[])
+            : [];
+          delete rawPayload._adjuntosPendientesLocalIds;
+
+          if (
+            pendientesLocalIds.some((localId) =>
+              adjuntosFallidosTransitorios.has(localId)
+            )
+          ) {
+            return false;
+          }
+
+          const adjuntoIdsActuales = Array.isArray(rawPayload.adjunto_ids)
+            ? [...(rawPayload.adjunto_ids as string[])]
+            : [];
+          const adjuntosActuales = Array.isArray(rawPayload.adjuntos)
+            ? [...(rawPayload.adjuntos as Array<Record<string, unknown>>)]
+            : [];
+
+          for (const localId of pendientesLocalIds) {
+            const resuelto = mapaAdjuntosResueltos.get(localId);
+            if (resuelto?.id && !adjuntoIdsActuales.includes(resuelto.id)) {
+              adjuntoIdsActuales.push(resuelto.id);
+              const idxLocal = adjuntosActuales.findIndex((a) => a?.id === localId);
+              const itemSincronizado = {
+                id: resuelto.id,
+                nombreArchivo: resuelto.nombreArchivo,
+                url: resuelto.url,
+                tipoMime: resuelto.tipoMime,
+                tamanoBytes: resuelto.tamanoBytes,
+              };
+              if (idxLocal >= 0) {
+                adjuntosActuales[idxLocal] = itemSincronizado;
+              } else {
+                adjuntosActuales.push(itemSincronizado);
+              }
+            }
+          }
+
+          const adjuntosFiltrados = adjuntosActuales.filter(
+            (a) => typeof a?.id !== 'string' || !a.id.startsWith('local-')
+          );
+
+          const bodyCerrar: Record<string, unknown> = {
+            ...rawPayload,
+            ...(adjuntoIdsActuales.length > 0
+              ? { adjunto_ids: adjuntoIdsActuales }
+              : {}),
+            ...(adjuntosFiltrados.length > 0 ? { adjuntos: adjuntosFiltrados } : {}),
+          };
+          if (adjuntoIdsActuales.length === 0) {
+            delete bodyCerrar.adjunto_ids;
+          }
+          if (adjuntosFiltrados.length === 0) {
+            delete bodyCerrar.adjuntos;
+          }
+
           res = await fetch(`${apiUrl}${accion.url}`, {
             method: accion.metodo,
             headers: {
               'Content-Type': 'application/json',
               ...authHeaders,
             },
-            body: JSON.stringify(accion.payload),
+            body: JSON.stringify(bodyCerrar),
           });
+        } else {
+          let payloadAEnviar: Record<string, unknown> = accion.payload;
+          if (accion.tipo === 'ENVIAR_REPORTE') {
+            const clon: Record<string, unknown> = { ...accion.payload };
+            const idsPendientes = Array.isArray(clon.__adjuntosLocalesPendientes)
+              ? (clon.__adjuntosLocalesPendientes as unknown[]).filter(
+                  (id): id is string => typeof id === 'string' && id.length > 0
+                )
+              : [];
+            delete clon.__adjuntosLocalesPendientes;
+
+            const idsOrig = Array.isArray(clon.adjuntoIds)
+              ? (clon.adjuntoIds as unknown[]).filter(
+                  (id): id is string => typeof id === 'string' && id.length > 0
+                )
+              : [];
+            const adjsOrig = Array.isArray(clon.adjuntos)
+              ? (clon.adjuntos as Array<Record<string, unknown>>)
+              : [];
+
+            const idsResueltos: string[] = [];
+            const adjsResueltos: Array<Record<string, unknown>> = [];
+
+            for (const id of idsOrig) {
+              const resuelto = mapaAdjuntosResueltos.get(id);
+              if (resuelto) {
+                if (!idsResueltos.includes(resuelto.id)) {
+                  idsResueltos.push(resuelto.id);
+                }
+                adjsResueltos.push({
+                  id: resuelto.id,
+                  nombreArchivo: resuelto.nombreArchivo,
+                  url: resuelto.url,
+                  tipoMime: resuelto.tipoMime,
+                  tamanoBytes: resuelto.tamanoBytes,
+                });
+              } else if (!id.startsWith('local-') && !idsResueltos.includes(id)) {
+                idsResueltos.push(id);
+              }
+            }
+
+            for (const localId of idsPendientes) {
+              const resuelto = mapaAdjuntosResueltos.get(localId);
+              if (resuelto) {
+                if (!idsResueltos.includes(resuelto.id)) {
+                  idsResueltos.push(resuelto.id);
+                }
+                adjsResueltos.push({
+                  id: resuelto.id,
+                  nombreArchivo: resuelto.nombreArchivo,
+                  url: resuelto.url,
+                  tipoMime: resuelto.tipoMime,
+                  tamanoBytes: resuelto.tamanoBytes,
+                });
+              }
+            }
+
+            for (const adj of adjsOrig) {
+              const adjId = typeof adj.id === 'string' ? adj.id : undefined;
+              const adjUrl = typeof adj.url === 'string' ? adj.url : '';
+              if (adjId && mapaAdjuntosResueltos.has(adjId)) {
+                const resuelto = mapaAdjuntosResueltos.get(adjId)!;
+                if (!adjsResueltos.some((item) => item.id === resuelto.id)) {
+                  adjsResueltos.push({
+                    id: resuelto.id,
+                    nombreArchivo: resuelto.nombreArchivo,
+                    url: resuelto.url,
+                    tipoMime: resuelto.tipoMime,
+                    tamanoBytes: resuelto.tamanoBytes,
+                  });
+                }
+              } else if (
+                adjId &&
+                !adjId.startsWith('local-') &&
+                !adjUrl.startsWith('data:') &&
+                !adjUrl.startsWith('blob:') &&
+                !adjsResueltos.some((item) => item.id === adjId)
+              ) {
+                adjsResueltos.push(adj);
+              }
+            }
+
+            clon.adjuntoIds = idsResueltos;
+            clon.adjuntos = adjsResueltos;
+            payloadAEnviar = clon;
+          }
+
+          res = await fetch(`${apiUrl}${accion.url}`, {
+            method: accion.metodo,
+            headers: {
+              'Content-Type': 'application/json',
+              ...authHeaders,
+            },
+            body: JSON.stringify(payloadAEnviar),
+          });
+        }
+
+        if (res.status === 401) {
+          sesionExpiradaRef.current = true;
+          handleUnauthorizedSession();
+          return false;
         }
 
         const esExito = res.ok;
@@ -95,15 +281,19 @@ export function useConnectivity() {
         let esConflictoTerminal = false;
 
         if (res.status === 409) {
-          try {
-            const errJson = await res.clone().json();
-            const msg = typeof errJson?.message === 'string' ? errJson.message : '';
-            if (/EN_CURSO/i.test(msg)) {
-              esIdempotenteEnCurso = true;
-            } else {
+          if (accion.tipo === 'ACEPTAR_MISION') {
+            try {
+              const errJson = await res.clone().json();
+              const msg = typeof errJson?.message === 'string' ? errJson.message : '';
+              if (/EN_CURSO/i.test(msg)) {
+                esIdempotenteEnCurso = true;
+              } else {
+                esConflictoTerminal = true;
+              }
+            } catch {
               esConflictoTerminal = true;
             }
-          } catch {
+          } else if (accion.tipo !== 'ACTUALIZAR_TIPOLOGIA') {
             esConflictoTerminal = true;
           }
         }
@@ -119,27 +309,117 @@ export function useConnectivity() {
         const procesada =
           esExito || esIdempotenteEnCurso || esConflictoTerminal || esErrorIrrecuperable;
 
-        if (procesada && accion.tipo === 'ACTUALIZAR_TIPOLOGIA') {
+        if (accion.tipo === 'ACTUALIZAR_TIPOLOGIA') {
           const match = accion.url.match(/\/api\/incidentes\/([^/]+)\/tipologia/);
           const incidenteId = match?.[1];
-          const misionId = accion.payload?.misionId as string | undefined;
-          try {
-            let local = misionId ? await obtenerMisionLocalPorId(misionId) : undefined;
-            if (!local && incidenteId) {
-              const todas = await obtenerMisionesLocales();
-              local = todas.find((m) => m.incidenteId === incidenteId);
+          const misionId =
+            typeof accion.payload?.misionId === 'string' && accion.payload.misionId
+              ? accion.payload.misionId
+              : undefined;
+
+          if (esExito) {
+            try {
+              let local = misionId ? await obtenerMisionLocalPorId(misionId) : undefined;
+              if (!local && incidenteId) {
+                const todas = (await obtenerMisionesLocales()) || [];
+                local = todas.find((m) => m.incidenteId === incidenteId);
+              }
+              if (local) {
+                await guardarMisionLocal({
+                  ...local,
+                  sincronizacionPendiente: false,
+                  actualizadoEn: new Date().toISOString(),
+                });
+              }
+            } catch {
+              // Ignorar fallos de persistencia secundaria
             }
-            if (local) {
-              await guardarMisionLocal({
-                ...local,
-                sincronizacionPendiente: false,
-                actualizadoEn: new Date().toISOString(),
-              });
+          } else if (esConflictoTerminal || esErrorIrrecuperable) {
+            try {
+              let local = misionId ? await obtenerMisionLocalPorId(misionId) : undefined;
+              if (!local && incidenteId) {
+                const todas = (await obtenerMisionesLocales()) || [];
+                local = todas.find((m) => m.incidenteId === incidenteId);
+              }
+              const targetMisionId = local?.id || misionId;
+              if (local) {
+                const datosRestaurados = { ...(local.datosAdicionales || {}) };
+                delete datosRestaurados.tipologiaEvaluada;
+                delete datosRestaurados.tipoIncidenteId;
+                delete datosRestaurados.justificacionTipologia;
+                delete datosRestaurados.fechaEvaluacionTipologia;
+                delete datosRestaurados.esReclasificacion;
+
+                await guardarMisionLocal({
+                  ...local,
+                  sincronizacionPendiente: false,
+                  datosAdicionales: datosRestaurados,
+                  actualizadoEn: new Date().toISOString(),
+                });
+              }
+              if (typeof eliminarAccionOutbox === 'function') {
+                await eliminarAccionOutbox(accion.id);
+              }
+              if (targetMisionId) {
+                await obtenerDetalleMision(targetMisionId);
+              }
+            } catch {
+              // Ignorar fallos al refrescar estado real
             }
-          } catch {
-            // Ignorar fallos de persistencia secundaria
           }
         }
+
+        if (accion.tipo === 'AJUSTAR_PRIORIDAD') {
+          const match = accion.url.match(/\/api\/incidentes\/([^/]+)\/prioridad/);
+          const incidenteId = match?.[1];
+          const misionId = accion.payload?.misionId as string | undefined;
+          if (esExito || esConflictoTerminal || esErrorIrrecuperable) {
+            try {
+              let local = misionId ? await obtenerMisionLocalPorId(misionId) : undefined;
+              if (!local && incidenteId) {
+                const todas = await obtenerMisionesLocales();
+                local = todas.find((m) => m.incidenteId === incidenteId);
+              }
+              if (local) {
+                let prioridadServidor = local.prioridad;
+                if (esExito) {
+                  try {
+                    const bodyJson = await res.clone().json();
+                    if (bodyJson?.data?.incidente?.prioridad) {
+                      prioridadServidor = bodyJson.data.incidente.prioridad;
+                    }
+                  } catch {
+                    // Ignorar si no hay JSON
+                  }
+                }
+                const reportesPrevios = Array.isArray(local.datosAdicionales?.reportesPrioridad)
+                  ? (local.datosAdicionales.reportesPrioridad as Array<Record<string, unknown>>).map(
+                      (rep) => ({
+                        ...rep,
+                        sincronizado: esExito ? true : rep.sincronizado,
+                      })
+                    )
+                  : local.datosAdicionales?.reportesPrioridad;
+
+                await guardarMisionLocal({
+                  ...local,
+                  prioridad: prioridadServidor,
+                  sincronizacionPendiente: false,
+                  actualizadoEn: new Date().toISOString(),
+                  datosAdicionales: {
+                    ...local.datosAdicionales,
+                    ...(reportesPrevios !== undefined
+                      ? { reportesPrioridad: reportesPrevios }
+                      : {}),
+                  },
+                });
+              }
+            } catch {
+              // Ignorar fallos de persistencia secundaria
+            }
+          }
+        }
+
         if (accion.tipo === 'ACEPTAR_MISION') {
           const match = accion.url.match(/\/api\/misiones\/([^/]+)\/aceptar/);
           const misionId = match?.[1];
@@ -181,45 +461,17 @@ export function useConnectivity() {
                     actualizadoEn: new Date().toISOString(),
                   });
                 }
+                if (typeof eliminarAccionOutbox === 'function') {
+                  await eliminarAccionOutbox(accion.id);
+                }
                 await obtenerDetalleMision(misionId);
               } catch {
                 // Ignorar fallos al refrescar estado real
               }
             }
           }
-        } else if (accion.tipo === 'RECHAZAR_MISION') {
-          const match = accion.url.match(/\/api\/misiones\/([^/]+)\/rechazar/);
-          const misionId = match?.[1];
-          if (misionId && (esExito || esConflictoTerminal || esErrorIrrecuperable)) {
-            try {
-              const local = await obtenerMisionLocalPorId(misionId);
-              if (local) {
-                let actualizadoServidor = local.actualizadoEn || new Date().toISOString();
-                if (esExito) {
-                  try {
-                    const bodyJson = await res.clone().json();
-                    if (bodyJson?.data?.mision?.actualizadoEn) {
-                      actualizadoServidor = bodyJson.data.mision.actualizadoEn;
-                    }
-                  } catch {
-                    // Ignorar si la respuesta no contiene JSON
-                  }
-                }
-                await guardarMisionLocal({
-                  ...local,
-                  estado: esExito ? 'RECHAZADA' : local.estado,
-                  sincronizacionPendiente: false,
-                  actualizadoEn: actualizadoServidor,
-                });
-              }
-              if (!esExito) {
-                await obtenerDetalleMision(misionId);
-              }
-            } catch {
-              // Ignorar fallos de lectura/escritura secundaria en IndexedDB
-            }
-          }
-        } else if (accion.tipo === 'SUBIR_EVIDENCIA') {
+        }
+        if (accion.tipo === 'SUBIR_EVIDENCIA') {
           const evPayload = accion.payload as EvidenciaOutboxPayload;
           if (esExito) {
             try {
@@ -233,6 +485,7 @@ export function useConnectivity() {
                 creadoEn: new Date().toISOString(),
                 sincronizacionPendiente: false,
               });
+              mapaAdjuntosResueltos.set(evPayload.adjuntoLocalId, adjuntoDefinitivo);
               await reemplazarAdjuntoLocalEnMision(
                 evPayload.misionId,
                 evPayload.adjuntoLocalId,
@@ -242,59 +495,348 @@ export function useConnectivity() {
               // Ignorar fallos secundarios al actualizar caché de misión
             }
           } else if (esErrorIrrecuperable || esConflictoTerminal) {
+            let serverMsg: string | undefined;
+            try {
+              const bodyErr = (await res.clone().json()) as {
+                message?: unknown;
+                error?: unknown;
+              } | null;
+              if (typeof bodyErr?.message === 'string' && bodyErr.message.trim()) {
+                serverMsg = bodyErr.message.trim();
+              } else if (typeof bodyErr?.error === 'string' && bodyErr.error.trim()) {
+                serverMsg = bodyErr.error.trim();
+              }
+            } catch {
+              // Sin cuerpo JSON legible
+            }
             await marcarErrorAdjuntoLocalEnMision(
               evPayload.misionId,
               evPayload.adjuntoLocalId,
-              extraerMensajeErrorHttp(res.status)
+              extraerMensajeErrorHttp(res.status, serverMsg)
             );
-          }
-        }
-        if (procesada && accion.tipo === 'AJUSTAR_PRIORIDAD') {
-          const misionId = accion.payload?.misionId as string | undefined;
-          const match = accion.url.match(/\/api\/incidentes\/([^/]+)\/prioridad/);
-          const incidenteId = match?.[1];
-          try {
-            let local = misionId ? await obtenerMisionLocalPorId(misionId) : undefined;
-            if (!local && incidenteId) {
-              const todas = await obtenerMisionesLocales();
-              local = todas.find((m) => m.incidenteId === incidenteId);
-            }
-            if (local) {
-              await guardarMisionLocal({
-                ...local,
-                sincronizacionPendiente: false,
-                actualizadoEn: new Date().toISOString(),
-              });
-            }
-          } catch {
-            // Ignorar fallos de persistencia secundaria
+          } else if (!procesada) {
+            adjuntosFallidosTransitorios.add(evPayload.adjuntoLocalId);
           }
         }
         if (procesada && accion.tipo === 'ENVIAR_REPORTE') {
           const match = accion.url.match(/\/api\/misiones\/([^/]+)\/reporte/);
           const misionId = match?.[1];
           if (misionId) {
-            try {
-              const local = await obtenerMisionLocalPorId(misionId);
-              if (local) {
-                await guardarMisionLocal({
-                  ...local,
-                  ...(res.ok ? { estado: 'COMPLETADA' } : {}),
-                  sincronizacionPendiente: false,
-                  actualizadoEn: new Date().toISOString(),
-                });
+            if (esExito) {
+              try {
+                const local = await obtenerMisionLocalPorId(misionId);
+                if (local) {
+                  const reportePrevio = local.datosAdicionales?.reporteVerificacion as
+                    | Record<string, unknown>
+                    | undefined;
+                  await guardarMisionLocal({
+                    ...local,
+                    estado: 'COMPLETADA',
+                    sincronizacionPendiente: false,
+                    actualizadoEn: new Date().toISOString(),
+                    datosAdicionales: {
+                      ...local.datosAdicionales,
+                      ...(reportePrevio
+                        ? {
+                            reporteVerificacion: {
+                              ...reportePrevio,
+                              sincronizado: true,
+                            },
+                          }
+                        : {}),
+                    },
+                  });
+                }
+                if (typeof eliminarAccionOutbox === 'function') {
+                  await eliminarAccionOutbox(accion.id);
+                }
+                await obtenerDetalleMision(misionId);
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('sgrai:mision-sincronizada', {
+                      detail: { misionId },
+                    })
+                  );
+                }
+              } catch {
+                // Ignorar fallos de persistencia secundaria
               }
-            } catch {
-              // Ignorar fallos de persistencia secundaria
+            } else if (esConflictoTerminal || esErrorIrrecuperable) {
+              try {
+                const local = await obtenerMisionLocalPorId(misionId);
+                if (local) {
+                  const datosRestaurados = { ...(local.datosAdicionales || {}) };
+                  delete datosRestaurados.reporteVerificacionEnviado;
+                  delete datosRestaurados.reporteVerificacionEnviadoEn;
+                  delete datosRestaurados.dictamenVerificacion;
+                  delete datosRestaurados.reporteVerificacion;
+                  if (Array.isArray(datosRestaurados.reportesTerreno)) {
+                    datosRestaurados.reportesTerreno = (
+                      datosRestaurados.reportesTerreno as Array<Record<string, unknown>>
+                    ).filter((r) => r.tipoReporte !== 'VERIFICACION_CIERRE');
+                  }
+                  await guardarMisionLocal({
+                    ...local,
+                    estado: 'EN_CURSO',
+                    sincronizacionPendiente: false,
+                    datosAdicionales: datosRestaurados,
+                    actualizadoEn: new Date().toISOString(),
+                  });
+                }
+                if (typeof window !== 'undefined' && window.localStorage) {
+                  try {
+                    const rawCache = window.localStorage.getItem('sgrai_evaluaciones_mision_v1');
+                    if (rawCache) {
+                      const parsedCache = JSON.parse(rawCache) as Record<
+                        string,
+                        Record<string, unknown>
+                      >;
+                      if (parsedCache[misionId]) {
+                        delete parsedCache[misionId].reporteVerificacionEnviado;
+                        delete parsedCache[misionId].reporteVerificacion;
+                        delete parsedCache[misionId].dictamenVerificacion;
+                        window.localStorage.setItem(
+                          'sgrai_evaluaciones_mision_v1',
+                          JSON.stringify(parsedCache)
+                        );
+                      }
+                    }
+                  } catch {
+                    // Ignorar errores de localStorage
+                  }
+                }
+                if (typeof eliminarAccionOutbox === 'function') {
+                  await eliminarAccionOutbox(accion.id);
+                }
+                await obtenerDetalleMision(misionId);
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('sgrai:sync-error', {
+                      detail: {
+                        tipo: accion.tipo,
+                        misionId,
+                        status: res.status,
+                      },
+                    })
+                  );
+                }
+              } catch {
+                // Ignorar fallos al refrescar estado real
+              }
+            }
+          }
+        }
+        if (procesada && accion.tipo === 'CERRAR_FAENA') {
+          const match = accion.url.match(/\/api\/misiones\/([^/]+)\/cerrar/);
+          const misionId = match?.[1];
+          if (misionId) {
+            if (esExito) {
+              try {
+                const local = await obtenerMisionLocalPorId(misionId);
+                let fechaCierreServidor =
+                  (local?.datosAdicionales?.fechaCierre as string | undefined) ||
+                  new Date().toISOString();
+                let reporteTerrenoIdServidor =
+                  local?.datosAdicionales?.reporteTerrenoId;
+                let reporteTerrenoServidor: Record<string, unknown> | undefined;
+                let recursosActualizados: RecursoActualizadoSaldo[] | undefined;
+
+                try {
+                  const bodyJson = await res.clone().json();
+                  if (bodyJson?.data?.mision?.fechaCierre) {
+                    fechaCierreServidor = bodyJson.data.mision.fechaCierre;
+                  }
+                  if (bodyJson?.data?.reporteTerreno?.id) {
+                    reporteTerrenoIdServidor = bodyJson.data.reporteTerreno.id;
+                    reporteTerrenoServidor = bodyJson.data.reporteTerreno as Record<
+                      string,
+                      unknown
+                    >;
+                  }
+                  if (Array.isArray(bodyJson?.data?.recursosActualizados)) {
+                    recursosActualizados = bodyJson.data
+                      .recursosActualizados as RecursoActualizadoSaldo[];
+                  }
+                } catch {
+                  // Ignorar si la respuesta no contiene JSON
+                }
+
+                if (local) {
+                  const reporteCuadrillaPrevio = local.datosAdicionales
+                    ?.reporteCuadrilla as Record<string, unknown> | undefined;
+                  const reportesTerrenoPrevios = Array.isArray(
+                    local.datosAdicionales?.reportesTerreno
+                  )
+                    ? (local.datosAdicionales.reportesTerreno as Array<
+                        Record<string, unknown>
+                      >)
+                    : [];
+
+                  let reportesTerrenoActualizados = reportesTerrenoPrevios;
+                  if (reporteTerrenoServidor) {
+                    const sinTemporales = reportesTerrenoPrevios.filter(
+                      (r) =>
+                        !(
+                          typeof r?.id === 'string' &&
+                          r.id.startsWith('rep-cuadrilla-')
+                        ) && r?.id !== reporteTerrenoServidor.id
+                    );
+                    reportesTerrenoActualizados = [
+                      reporteTerrenoServidor,
+                      ...sinTemporales,
+                    ];
+                  }
+
+                  await guardarMisionLocal({
+                    ...local,
+                    estado: 'COMPLETADA',
+                    sincronizacionPendiente: false,
+                    actualizadoEn: fechaCierreServidor,
+                    datosAdicionales: {
+                      ...local.datosAdicionales,
+                      estadoCuadrilla: 'DISPONIBLE',
+                      fechaCierre: fechaCierreServidor,
+                      reporteCuadrillaEnviado: true,
+                      reportesTerreno: reportesTerrenoActualizados,
+                      ...(reporteTerrenoIdServidor
+                        ? { reporteTerrenoId: reporteTerrenoIdServidor }
+                        : {}),
+                      ...(reporteCuadrillaPrevio
+                        ? {
+                            reporteCuadrilla: {
+                              ...reporteCuadrillaPrevio,
+                              ...(typeof reporteTerrenoIdServidor === 'string'
+                                ? { id: reporteTerrenoIdServidor }
+                                : {}),
+                              sincronizado: true,
+                            },
+                          }
+                        : {}),
+                    },
+                  });
+                }
+
+                await actualizarSaldosCatalogoRecursosLocal(recursosActualizados);
+
+                if (typeof eliminarAccionOutbox === 'function') {
+                  await eliminarAccionOutbox(accion.id);
+                }
+                await obtenerDetalleMision(misionId);
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('sgrai:mision-sincronizada', {
+                      detail: { misionId },
+                    })
+                  );
+                }
+              } catch {
+                // Ignorar fallos de persistencia secundaria
+              }
+            } else if (esConflictoTerminal || esErrorIrrecuperable) {
+              try {
+                let msgServidor = '';
+                try {
+                  const errJson = (await res.clone().json()) as {
+                    message?: unknown;
+                    error?: unknown;
+                  } | null;
+                  if (typeof errJson?.message === 'string' && errJson.message.trim()) {
+                    msgServidor = errJson.message.trim();
+                  } else if (
+                    typeof errJson?.error === 'string' &&
+                    errJson.error.trim()
+                  ) {
+                    msgServidor = errJson.error.trim();
+                  }
+                } catch {
+                  // Sin cuerpo JSON legible
+                }
+
+                if (typeof revertirCierreCuadrillaOptimista === 'function') {
+                  await revertirCierreCuadrillaOptimista(misionId);
+                }
+                if (typeof eliminarAccionOutbox === 'function') {
+                  await eliminarAccionOutbox(accion.id);
+                }
+                await obtenerDetalleMision(misionId);
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('sgrai:sync-error', {
+                      detail: {
+                        tipo: accion.tipo,
+                        misionId,
+                        status: res.status,
+                        mensaje:
+                          msgServidor ||
+                          'El cierre de misión enviado sin conexión fue rechazado por el servidor. Corrige los datos y vuelve a enviarlo.',
+                      },
+                    })
+                  );
+                }
+              } catch {
+                // Ignorar fallos al reconciliar con el servidor
+              }
             }
           }
         }
 
+        if (accion.tipo === 'RECHAZAR_MISION') {
+          const match = accion.url.match(/\/api\/misiones\/([^/]+)\/rechazar/);
+          const misionId = match?.[1];
+          if (misionId) {
+            if (esExito) {
+              try {
+                const local = await obtenerMisionLocalPorId(misionId);
+                if (local) {
+                  let actualizadoServidor = local.actualizadoEn || new Date().toISOString();
+                  try {
+                    const bodyJson = await res.clone().json();
+                    if (bodyJson?.data?.mision?.actualizadoEn) {
+                      actualizadoServidor = bodyJson.data.mision.actualizadoEn;
+                    }
+                  } catch {
+                    // Ignorar si la respuesta no contiene JSON
+                  }
+                  await guardarMisionLocal({
+                    ...local,
+                    estado: 'RECHAZADA',
+                    sincronizacionPendiente: false,
+                    actualizadoEn: actualizadoServidor,
+                  });
+                }
+              } catch {
+                // Ignorar fallos de lectura/escritura secundaria en IndexedDB
+              }
+            } else if (esConflictoTerminal || esErrorIrrecuperable) {
+              try {
+                const local = await obtenerMisionLocalPorId(misionId);
+                if (local) {
+                  const datosRestaurados = { ...(local.datosAdicionales || {}) };
+                  delete datosRestaurados.justificacionRechazo;
+                  await guardarMisionLocal({
+                    ...local,
+                    estado: local.estado === 'RECHAZADA' ? 'DESPACHADA' : local.estado,
+                    sincronizacionPendiente: false,
+                    datosAdicionales: datosRestaurados,
+                    actualizadoEn: new Date().toISOString(),
+                  });
+                }
+                if (typeof eliminarAccionOutbox === 'function') {
+                  await eliminarAccionOutbox(accion.id);
+                }
+                await obtenerDetalleMision(misionId);
+              } catch {
+                // Ignorar fallos al refrescar estado real tras rollback local
+              }
+            }
+          }
+        }
         return procesada;
       });
 
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('sgrai:outbox-synced'));
+        window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
       }
     } catch (err) {
       console.warn('[OfflineQueue] Error durante la sincronización:', err);
@@ -307,8 +849,10 @@ export function useConnectivity() {
 
   useEffect(() => {
     const verificarYSincronizar = async () => {
+      if (sesionExpiradaRef.current) return;
       const total = await actualizarPendientes();
       if (
+        !sesionExpiradaRef.current &&
         typeof navigator !== 'undefined' &&
         navigator.onLine &&
         total > 0 &&
