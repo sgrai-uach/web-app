@@ -17,37 +17,27 @@ export type AccionOutboxTipo =
   | 'REPORTAR_CIERRE_RECUPERACION'
   | 'ACK_NOTIFICACION';
 
-export interface RecursoRecuperacionMisionItem {
-  recursoId: string;
-  nombre: string;
-  cantidadAsignada: number;
-}
+type MisionDetalleRecuperacionApi = NonNullable<
+  NonNullable<
+    paths['/api/misiones/{id}']['get']['responses'][200]['content']['application/json']['data']
+  >['recuperacion']
+>;
 
-export interface ReportePatrullaRecuperacionLocal {
-  resumen: string;
-  consumos: Array<{
-    recursoId: string;
-    cantidadConsumida: number;
-  }>;
-  reportadoEn: string;
-  reportadoPor?: {
-    id: string;
-    nombre: string;
-  } | null;
-}
+export type RecursoRecuperacionMisionItem =
+  MisionDetalleRecuperacionApi['recursos'][number];
 
-export interface RecuperacionMisionDetalleLocal {
-  id: string;
-  codigo: string;
-  estado: string;
-  sector: string;
-  recursos: RecursoRecuperacionMisionItem[];
-  reportePatrulla?: ReportePatrullaRecuperacionLocal | null;
-}
+export type ReportePatrullaRecuperacionLocal = NonNullable<
+  MisionDetalleRecuperacionApi['reportePatrulla']
+>;
+
+export type RecuperacionMisionDetalleLocal = MisionDetalleRecuperacionApi;
 
 /**
  * Payload validado contra el contrato OpenAPI generado antes de encolarse en IndexedDB (GEMINI.md §5.3).
  */
+export type ReportarCierreRecuperacionPayload =
+  components['schemas']['ReportarCierreRecuperacionInput'];
+
 export type AceptarMisionPayload = NonNullable<
   paths['/api/misiones/{id}/aceptar']['post']['requestBody']
 >['content']['application/json'];

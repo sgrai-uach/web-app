@@ -122,7 +122,9 @@ describe('PatrullaMisionDetailPage — Misión de Recuperación (H75)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('recuperacion-estado-card')).toBeInTheDocument();
+      expect(
+        screen.getByTestId('recuperacion-reporte-cierre-card')
+      ).toBeInTheDocument();
       expect(
         screen.queryByTestId('formularios-reporte-tecnico')
       ).not.toBeInTheDocument();
@@ -144,5 +146,39 @@ describe('PatrullaMisionDetailPage — Misión de Recuperación (H75)', () => {
         'Misión completada'
       );
     });
+  });
+
+  it('deshabilita el formulario de cierre si la patrulla no posee el permiso reportes:crear', async () => {
+    vi.mocked(AuthContextModule.useAuth).mockReturnValue({
+      ...authPatrullaActiva,
+      tienePermiso: vi.fn((permiso: string) => permiso !== 'reportes:crear'),
+    });
+    vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValueOnce({
+      id: 'mis-rec-2',
+      incidenteId: '',
+      codigoIncidente: 'MIS-REC-002',
+      tipoMision: 'RECUPERACION',
+      tipologia: 'Entrega de kits',
+      direccion: 'Sector Collico',
+      prioridad: 'MEDIA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-11-20T12:00:00Z',
+      fechaInicio: '2026-11-20T12:10:00Z',
+      actualizadoEn: '2026-11-20T12:10:00Z',
+    });
+
+    await act(async () => {
+      render(
+        <Suspense fallback={<div>Cargando...</div>}>
+          <PatrullaMisionDetailPage params={Promise.resolve({ id: 'mis-rec-2' })} />
+        </Suspense>
+      );
+    });
+
+    const textarea = await screen.findByLabelText('Resumen de cierre en terreno');
+    expect(textarea).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /Enviar Reporte de Cierre/i })
+    ).toBeDisabled();
   });
 });

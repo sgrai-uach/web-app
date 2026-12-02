@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, use } from 'react';
+import React, { useState, useEffect, useCallback, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -81,6 +81,14 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     tipo: 'success' | 'offline';
     texto: string;
   } | null>(null);
+  const estadoPrevioRef = useRef<string>('');
+  const tipoMisionRef = useRef<string | undefined>(undefined);
+  const sincronizandoDetalleRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    estadoPrevioRef.current = mision?.estado?.toUpperCase() || '';
+    tipoMisionRef.current = mision?.tipoMision;
+  }, [mision?.estado, mision?.tipoMision]);
 
   const cargarDetalle = useCallback(
     async (silencioso = false) => {
@@ -144,24 +152,39 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     const handleOutboxSynced = () => {
       void cargarDetalle(true);
     };
-    const handleMisionSincronizada = async () => {
-      const estadoAnterior = mision?.estado?.toUpperCase() || '';
-      const esRecup = mision?.tipoMision === 'RECUPERACION';
-      const actualizada = await cargarDetalle(true);
-      const estadoNuevo = actualizada?.estado?.toUpperCase() || '';
-      const pasoAFinalizada =
-        estadoAnterior !== 'COMPLETADA' &&
-        estadoAnterior !== 'FINALIZADA' &&
-        estadoAnterior !== 'CERRADA' &&
-        (estadoNuevo === 'COMPLETADA' ||
-          estadoNuevo === 'FINALIZADA' ||
-          estadoNuevo === 'CERRADA');
+    const handleMisionSincronizada = async (event?: Event) => {
+      const detail = (event as CustomEvent<{ misionId?: string } | undefined> | undefined)
+        ?.detail;
+      if (detail?.misionId && detail.misionId !== misionId) {
+        return;
+      }
+      if (sincronizandoDetalleRef.current) {
+        return;
+      }
 
-      if ((esRecup || actualizada?.tipoMision === 'RECUPERACION') && pasoAFinalizada) {
-        toast?.showSuccess(
-          'El operativo de recuperación fue declarado concluido. La patrulla quedó disponible.',
-          'Misión completada'
-        );
+      sincronizandoDetalleRef.current = true;
+      try {
+        const estadoAnterior = estadoPrevioRef.current;
+        const esRecup = tipoMisionRef.current === 'RECUPERACION';
+        const actualizada = await cargarDetalle(true);
+        const estadoNuevo = actualizada?.estado?.toUpperCase() || '';
+        const pasoAFinalizada =
+          estadoAnterior !== '' &&
+          estadoAnterior !== 'COMPLETADA' &&
+          estadoAnterior !== 'FINALIZADA' &&
+          estadoAnterior !== 'CERRADA' &&
+          (estadoNuevo === 'COMPLETADA' ||
+            estadoNuevo === 'FINALIZADA' ||
+            estadoNuevo === 'CERRADA');
+
+        if ((esRecup || actualizada?.tipoMision === 'RECUPERACION') && pasoAFinalizada) {
+          toast?.showSuccess(
+            'El operativo de recuperación fue declarado concluido. La patrulla quedó disponible.',
+            'Misión completada'
+          );
+        }
+      } finally {
+        sincronizandoDetalleRef.current = false;
       }
     };
     window.addEventListener('sgrai:outbox-synced', handleOutboxSynced);
@@ -172,7 +195,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
       window.removeEventListener('sgrai:mision-sincronizada', handleMisionSincronizada);
       window.removeEventListener('sgrai:mision-rechazada', handleMisionSincronizada);
     };
-  }, [cargarDetalle, mision?.estado, mision?.tipoMision, toast]);
+  }, [cargarDetalle, misionId, toast]);
 
   const handleAceptarMision = async () => {
     if (!mision || aceptando) return;
@@ -455,7 +478,11 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
             esRecuperacion ? 'En Trayecto / Recuperación' : 'En Trayecto / Evaluación'
           }
           sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
-          mensajeOffline="Pendiente de sincronizar: Los cambios de esta misión fueron guardados en la cola local del dispositivo y se enviarán automáticamente al recuperar conexión."
+          mensajeOffline={
+            esRecuperacion
+              ? 'Pendiente de sincronizar: El reporte de cierre de recuperación fue guardado en la cola local y se enviará automáticamente al recuperar conexión.'
+              : 'Pendiente de sincronizar: Los cambios de esta misión fueron guardados en la cola local del dispositivo y se enviarán automáticamente al recuperar conexión.'
+          }
           mensajeConfirmacion={mensajeConfirmacion}
           indicadorEstado={
             <TelemetryStatusBadge
@@ -483,20 +510,24 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         />
       )}
 
-      {esRecuperacion && (esEnCurso || esFinalizada) && (
-        <section
-          className={styles.evaluationFormsSection}
-          aria-label="Estado de misión de recuperación"
-        >
-          <div className={styles.evaluationContent}>
-            <RecuperacionMisionEstadoCard
-              mision={mision}
-              deshabilitado={esSoloLectura}
-              onReporteEnviado={(misionActualizada) => setMision(misionActualizada)}
-            />
-          </div>
-        </section>
-      )}
+      {esRecuperacion &&
+        ((unidadActiva && esEnCurso) || (tieneUnidadAsignada && esFinalizada)) && (
+          <section
+            className={styles.evaluationFormsSection}
+            aria-label="Estado de misión de recuperación"
+          >
+            <div className={styles.evaluationContent}>
+              <RecuperacionMisionEstadoCard
+                mision={mision}
+                deshabilitado={esSoloLectura || !tienePermisoCrearReporte}
+                onReporteEnviado={(misionActualizada) => {
+                  setMision(misionActualizada);
+                  void actualizarPendientes();
+                }}
+              />
+            </div>
+          </section>
+        )}
 
       {mostrarFormulariosTecnicos && (
         <section

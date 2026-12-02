@@ -14,14 +14,17 @@ Este manual describe cómo el personal de **Patrulla Verificadora** visualiza en
    - Las misiones de recuperación asignadas a la patrulla aparecen identificadas con el chip **Recuperación operativa** junto al código del evento y su prioridad.
 2. **Aceptación de Misión (si se encuentra `Despachada`):**
    - Al ingresar al detalle (`/patrulla/misiones/[id]`), presione **Aceptar Misión** para confirmar salida a terreno.
-3. **Ejecución en Terreno (`En curso`):**
-   - El detalle muestra la tarjeta **Operativo de recuperación en ejecución**, indicando que la patrulla se encuentra en estado **En recuperación** y que el cierre formal se decreta desde el Centro de Mando.
+3. **Ejecución en Terreno (`En curso`) y Reporte de Término de la Patrulla:**
+   - El detalle muestra la tarjeta **Cierre de Operativo en Terreno** (`RecuperacionReporteCierreCard`), sujeta al permiso RBAC `reportes:crear`.
+   - La patrulla ingresa un **resumen de cierre** (mínimo 10 caracteres) y declara la **cantidad consumida** de cada recurso asignado (permitiendo editar libremente o dejar en `0`).
+   - Los **activos individuales** (`esIndividual: true`, como vehículos o maquinaria) quedan bloqueados en consumo `0` con la etiqueta **Activo individual (se reintegra íntegro)**, ya que no se consumen.
+   - Al confirmar en el modal, se envía `POST /api/misiones/{id}/reportar-cierre-recuperacion` (o se encola offline en IndexedDB como `REPORTAR_CIERRE_RECUPERACION`). Mientras el Encargado no confirme el cierre formal, se muestra **Reporte de cierre enviado desde terreno · Pendiente de confirmación**.
    - No se despliegan formularios de triage de incidentes (`tipología`, `prioridad` o `reporte de verificación`).
 4. **Conclusión Formal (`Finalizada` / `COMPLETADA`):**
-   - Cuando el Encargado declara concluido el operativo en `sgrai-web`, `sgrai-api` emite los eventos en tiempo real `mision:actualizada` (`COMPLETADA`) y `patrulla:actualizada` (`DISPONIBLE`) a la sala `patrulla:<id>`.
+   - Cuando el Encargado declara concluido el operativo en `sgrai-web`, `sgrai-api` emite los eventos en tiempo real `mision:actualizada` (`COMPLETADA`), `patrulla:actualizada` y `recuperacion:actualizada` hacia la sala `patrulla:<id>`.
    - La PWA actualiza automáticamente:
      - El estado de la misión a **Finalizada** (`COMPLETADA`).
-     - La tarjeta de resumen **Operativo de recuperación concluido**, confirmando que la patrulla quedó **Disponible para nueva asignación**.
+     - La tarjeta de resumen **Operativo de recuperación concluido**, confirmando que la patrulla quedó **Disponible para nueva asignación** (si no mantiene otra misión activa).
      - Una notificación tipo *toast* informando la conclusión del operativo.
      - Los contadores y la tarjeta **Misiones en atención** en la pantalla de inicio.
 
@@ -32,7 +35,7 @@ Este manual describe cómo el personal de **Patrulla Verificadora** visualiza en
 - **Visualización en caché local (IndexedDB):** Si la patrulla pierde cobertura celular mientras consulta una misión de recuperación, `sgrai-pwa` mantiene visibles la ficha de misión, su ubicación y el estado operativo guardado localmente.
 - **Indicador persistente de red:** La barra superior (`ConnectionStatusBadge`) muestra **Sin conexión / Trabajando offline** (`#3B3F45`).
 - **Reconciliación automática al reconectar:** Si el Encargado concluye el operativo mientras la patrulla está desconectada, al restablecerse la conexión celular o regresar a primer plano la aplicación, `sgrai-pwa` sincroniza `GET /api/misiones` / `GET /api/misiones/{id}`, actualiza la misión a **Finalizada** y refleja la disponibilidad de la patrulla.
-- **Cola local en aceptación:** Si la patrulla acepta una misión `DESPACHADA` sin conexión, la acción se encola en IndexedDB (`ACEPTAR_MISION`) y se sincroniza automáticamente en orden al recuperar señal.
+- **Cola local en aceptación y reporte de cierre:** Si la patrulla acepta una misión `DESPACHADA` o envía el reporte de cierre sin conexión, la acción se encola en IndexedDB (`ACEPTAR_MISION` o `REPORTAR_CIERRE_RECUPERACION`) y se sincroniza automáticamente en orden al recuperar señal. Si el servidor rechaza un reporte encolado (ej. `409 Conflict` porque el Encargado ya cerró el operativo), la PWA revierte el estado optimista local, recarga el estado real y emite una alerta `sgrai:sync-error`.
 
 ---
 

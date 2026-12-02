@@ -314,5 +314,28 @@ describe('useTerrenoSocket hook (H85)', () => {
 
     window.removeEventListener('sgrai:mision-rechazada', listenerSpy);
   });
+
+  it('despacha sgrai:mision-sincronizada al recibir recuperacion:actualizada y limpia listener al desmontar', () => {
+    const listenerSpy = vi.fn();
+    window.addEventListener('sgrai:mision-sincronizada', listenerSpy);
+
+    const { unmount } = renderHook(() => useTerrenoSocket());
+
+    act(() => {
+      mockSocket.trigger('recuperacion:actualizada', {
+        recuperacionId: 'rec-1',
+        estado: 'COMPLETADA',
+      });
+    });
+
+    expect(listenerSpy).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(mockSocket.off).toHaveBeenCalledWith(
+      'recuperacion:actualizada',
+      expect.any(Function)
+    );
+    window.removeEventListener('sgrai:mision-sincronizada', listenerSpy);
+  });
 });
 

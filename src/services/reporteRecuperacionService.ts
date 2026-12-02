@@ -8,8 +8,10 @@ import {
   MisionServiceError,
   obtenerCoordenadasOpcionales,
 } from '@/services/misionesService';
+import { validarReporteCierreRecuperacion } from '@/lib/validations/reporteRecuperacion';
 import type {
   MisionLocal,
+  ReportarCierreRecuperacionPayload,
   ReportePatrullaRecuperacionLocal,
   RecuperacionMisionDetalleLocal,
 } from '@/types/offline';
@@ -49,16 +51,13 @@ export async function reportarCierreRecuperacionTerreno(
   misionId: string,
   input: ReportarCierreRecuperacionInput
 ): Promise<ResultadoReporteCierreRecuperacion> {
-  const resumenLimpio = input.resumenCierre.trim();
-  if (resumenLimpio.length < 10) {
-    throw new MisionServiceError(
-      400,
-      'El resumen de cierre debe tener al menos 10 caracteres.'
-    );
-  }
+  const misionBase =
+    input.misionActual || (await obtenerMisionLocalPorId(misionId));
+  const recBase = obtenerRecuperacionDeMision(misionBase);
 
+  const resumenLimpio = input.resumenCierre.trim();
   const coordenadas = await obtenerCoordenadasOpcionales(4000);
-  const body = {
+  const body: ReportarCierreRecuperacionPayload = {
     resumenCierre: resumenLimpio,
     consumos: input.consumos,
     ...(typeof coordenadas.latitud === 'number'
@@ -69,8 +68,19 @@ export async function reportarCierreRecuperacionTerreno(
       : {}),
   };
 
-  const misionBase =
-    input.misionActual || (await obtenerMisionLocalPorId(misionId));
+  const validacion = validarReporteCierreRecuperacion(
+    body,
+    recBase?.recursos ?? []
+  );
+  if (!validacion.valido) {
+    const primerErrorRecurso = Object.values(validacion.erroresPorRecurso)[0];
+    throw new MisionServiceError(
+      400,
+      primerErrorRecurso ||
+        validacion.errorGeneral ||
+        'Los datos del reporte de cierre son inválidos.'
+    );
+  }
 
   const estaOffline =
     typeof window !== 'undefined' &&

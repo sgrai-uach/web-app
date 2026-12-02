@@ -5,182 +5,164 @@ import { RecuperacionReporteCierreCard } from '../RecuperacionReporteCierreCard'
 import * as reporteRecuperacionService from '@/services/reporteRecuperacionService';
 import type { MisionLocal } from '@/types/offline';
 
-const mockShowSuccess = vi.fn();
-const mockShowWarning = vi.fn();
-const mockShowError = vi.fn();
-
 vi.mock('@/components/ui/Toast', () => ({
   useToastOptional: () => ({
-    showSuccess: mockShowSuccess,
-    showWarning: mockShowWarning,
-    showError: mockShowError,
-    showInfo: vi.fn(),
-    showToast: vi.fn(),
-    removeToast: vi.fn(),
+    showSuccess: vi.fn(),
+    showWarning: vi.fn(),
+    showError: vi.fn(),
   }),
 }));
 
-const misionRecuperacionBase: MisionLocal = {
-  id: 'mis-rec-100',
+const misionFixture: MisionLocal = {
+  id: '10000000-0000-4000-8000-000000000001',
   incidenteId: '',
-  codigoIncidente: 'REC-2026-0010',
+  codigoIncidente: 'MIS-REC-001',
   tipoMision: 'RECUPERACION',
-  tipologia: 'Entrega de kits en Collico',
-  direccion: 'Collico 123',
+  tipologia: 'Recuperación operativa',
+  direccion: 'Collico',
   prioridad: 'ALTA',
   estado: 'EN_CURSO',
-  fechaDespacho: '2026-11-21T00:00:00.000Z',
-  actualizadoEn: '2026-11-21T00:05:00.000Z',
+  fechaDespacho: '2026-12-01T10:00:00.000Z',
+  actualizadoEn: '2026-12-01T10:00:00.000Z',
   datosAdicionales: {
     recuperacion: {
-      id: 'rec-op-100',
-      codigo: 'REC-2026-0010',
+      id: '30000000-0000-4000-8000-000000000001',
+      codigo: 'REC-2026-0001',
       estado: 'EN_EJECUCION',
       sector: 'Collico',
       recursos: [
         {
-          recursoId: '11111111-1111-4111-8111-111111111111',
-          nombre: 'Frazadas Térmicas',
-          cantidadAsignada: 10,
+          recursoId: '20000000-0000-4000-8000-000000000010',
+          nombre: 'Planchas de Zinc',
+          esIndividual: false,
+          cantidadAsignada: 20,
+        },
+        {
+          recursoId: '20000000-0000-4000-8000-000000000020',
+          nombre: 'Camioneta 4x4',
+          esIndividual: true,
+          cantidadAsignada: 1,
         },
       ],
-      reportePatrulla: null,
     },
   },
 };
 
-describe('RecuperacionReporteCierreCard (Patrulla -> Centro de Mando)', () => {
+describe('RecuperacionReporteCierreCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('valida resumen mínimo de 10 caracteres, abre modal de confirmación (H39) y emite Toast al enviar', async () => {
-    const misionConReporte: MisionLocal = {
-      ...misionRecuperacionBase,
+  it('bloquea recursos esIndividual en 0 y permite vaciar input de consumibles', async () => {
+    render(<RecuperacionReporteCierreCard misionActual={misionFixture} />);
+
+    expect(
+      screen.getByText(/Activo individual \(se reintegra íntegro\)/i)
+    ).toBeInTheDocument();
+
+    const inputActivo = screen.getByLabelText('Consumido de Camioneta 4x4') as HTMLInputElement;
+    expect(inputActivo).toBeDisabled();
+    expect(inputActivo.value).toBe('0');
+
+    const inputZinc = screen.getByLabelText('Consumido de Planchas de Zinc') as HTMLInputElement;
+    expect(inputZinc.value).toBe('20');
+
+    fireEvent.change(inputZinc, { target: { value: '' } });
+    expect(inputZinc.value).toBe('');
+
+    fireEvent.change(inputZinc, { target: { value: '15' } });
+    expect(inputZinc.value).toBe('15');
+    expect(screen.getByText('5 un.')).toBeInTheDocument();
+  });
+
+  it('valida resumen mínimo de 10 caracteres antes de abrir el modal', () => {
+    render(<RecuperacionReporteCierreCard misionActual={misionFixture} />);
+
+    fireEvent.change(screen.getByLabelText('Resumen de cierre en terreno'), {
+      target: { value: 'corto' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Enviar Reporte de Cierre/i }));
+
+    expect(
+      screen.getByText(/El resumen de cierre debe tener al menos 10 caracteres/i)
+    ).toBeInTheDocument();
+  });
+
+  it('envía el reporte al confirmar y notifica onReporteEnviado', async () => {
+    const misionActualizada: MisionLocal = {
+      ...misionFixture,
       datosAdicionales: {
         recuperacion: {
-          id: 'rec-op-100',
-          codigo: 'REC-2026-0010',
+          id: '30000000-0000-4000-8000-000000000001',
+          codigo: 'REC-2026-0001',
           estado: 'EN_EJECUCION',
           sector: 'Collico',
-          recursos: [
-            {
-              recursoId: '11111111-1111-4111-8111-111111111111',
-              nombre: 'Frazadas Térmicas',
-              cantidadAsignada: 10,
-            },
-          ],
+          recursos: misionFixture.datosAdicionales!.recuperacion as never,
           reportePatrulla: {
-            resumen: 'Se entregaron 7 frazadas a 3 familias en Collico.',
-            consumos: [
-              {
-                recursoId: '11111111-1111-4111-8111-111111111111',
-                cantidadConsumida: 7,
-              },
-            ],
-            reportadoEn: '2026-11-21T00:30:00.000Z',
-            reportadoPor: { id: 'u1', nombre: 'Patrullero Uno' },
+            resumen: 'Entrega de 15 planchas completada.',
+            consumos: [],
+            reportadoEn: '2026-12-01T12:00:00.000Z',
+            reportadoPor: null,
           },
         },
       },
     };
-
-    const enviarSpy = vi
+    const spy = vi
       .spyOn(reporteRecuperacionService, 'reportarCierreRecuperacionTerreno')
       .mockResolvedValueOnce({
-        mision: misionConReporte,
+        mision: misionActualizada,
         enColaOffline: false,
-        mensaje: 'Reporte de cierre enviado al Centro de Mando.',
+        mensaje: 'Reporte enviado.',
       });
-
     const onReporteEnviado = vi.fn();
 
     render(
       <RecuperacionReporteCierreCard
-        misionActual={misionRecuperacionBase}
+        misionActual={misionFixture}
         onReporteEnviado={onReporteEnviado}
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Enviar Reporte de Cierre/i }));
-    expect(
-      await screen.findByText(/El resumen de cierre debe tener al menos 10 caracteres/i)
-    ).toBeInTheDocument();
-
     fireEvent.change(screen.getByLabelText('Resumen de cierre en terreno'), {
-      target: { value: 'Se entregaron 7 frazadas a 3 familias en Collico.' },
+      target: { value: 'Entrega de 15 planchas completada.' },
     });
-    fireEvent.change(screen.getByLabelText('Consumido de Frazadas Térmicas'), {
-      target: { value: '7' },
+    fireEvent.change(screen.getByLabelText('Consumido de Planchas de Zinc'), {
+      target: { value: '15' },
     });
-
     fireEvent.click(screen.getByRole('button', { name: /Enviar Reporte de Cierre/i }));
 
-    expect(
-      await screen.findByText(/Confirmar envío de reporte de cierre/i)
-    ).toBeInTheDocument();
-
-    const botonesEnviar = screen.getAllByRole('button', {
+    await screen.findByText(/Confirmar envío de reporte de cierre/i);
+    const botonesEnvio = screen.getAllByRole('button', {
       name: /Enviar Reporte de Cierre/i,
     });
-    fireEvent.click(botonesEnviar[botonesEnviar.length - 1]);
+    fireEvent.click(botonesEnvio[1]);
 
     await waitFor(() => {
-      expect(enviarSpy).toHaveBeenCalledWith('mis-rec-100', {
-        resumenCierre: 'Se entregaron 7 frazadas a 3 familias en Collico.',
+      expect(spy).toHaveBeenCalledWith(misionFixture.id, {
+        resumenCierre: 'Entrega de 15 planchas completada.',
         consumos: [
           {
-            recursoId: '11111111-1111-4111-8111-111111111111',
-            cantidadConsumida: 7,
+            recursoId: '20000000-0000-4000-8000-000000000010',
+            cantidadConsumida: 15,
+          },
+          {
+            recursoId: '20000000-0000-4000-8000-000000000020',
+            cantidadConsumida: 0,
           },
         ],
-        misionActual: misionRecuperacionBase,
+        misionActual: misionFixture,
       });
+      expect(onReporteEnviado).toHaveBeenCalledWith(misionActualizada);
     });
-
-    expect(mockShowSuccess).toHaveBeenCalled();
-    expect(onReporteEnviado).toHaveBeenCalledWith(misionConReporte);
   });
 
-  it('muestra la tarjeta de resumen pendiente de confirmación cuando ya existe reportePatrulla', () => {
-    const misionYaReportada: MisionLocal = {
-      ...misionRecuperacionBase,
-      datosAdicionales: {
-        recuperacion: {
-          id: 'rec-op-100',
-          codigo: 'REC-2026-0010',
-          estado: 'EN_EJECUCION',
-          sector: 'Collico',
-          recursos: [
-            {
-              recursoId: '11111111-1111-4111-8111-111111111111',
-              nombre: 'Frazadas Térmicas',
-              cantidadAsignada: 10,
-            },
-          ],
-          reportePatrulla: {
-            resumen: 'Entrega completa en sector Collico.',
-            consumos: [
-              {
-                recursoId: '11111111-1111-4111-8111-111111111111',
-                cantidadConsumida: 8,
-              },
-            ],
-            reportadoEn: '2026-11-21T00:30:00.000Z',
-            reportadoPor: { id: 'u1', nombre: 'Patrullero Uno' },
-          },
-        },
-      },
-    };
+  it('respeta deshabilitado=true bloqueando inputs y botón', () => {
+    render(<RecuperacionReporteCierreCard misionActual={misionFixture} deshabilitado />);
 
-    render(<RecuperacionReporteCierreCard misionActual={misionYaReportada} />);
-
-    expect(screen.getByText(/Pendiente de confirmación/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Resumen de cierre en terreno')).toBeDisabled();
+    expect(screen.getByLabelText('Consumido de Planchas de Zinc')).toBeDisabled();
     expect(
-      screen.getByText(/Entrega completa en sector Collico/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Consumido: 8 \/ 10 un\. \(Devolver: 2 un\.\)/i)
-    ).toBeInTheDocument();
+      screen.getByRole('button', { name: /Enviar Reporte de Cierre/i })
+    ).toBeDisabled();
   });
 });

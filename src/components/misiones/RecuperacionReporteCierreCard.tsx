@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -24,6 +24,7 @@ import {
   obtenerRecuperacionDeMision,
   reportarCierreRecuperacionTerreno,
 } from '@/services/reporteRecuperacionService';
+import { validarReporteCierreRecuperacion } from '@/lib/validations/reporteRecuperacion';
 import { formatearFechaHora24h } from '@/lib/utils/formatters';
 import type { MisionLocal } from '@/types/offline';
 import styles from './RecuperacionReporteCierreCard.module.css';
@@ -53,26 +54,64 @@ export function RecuperacionReporteCierreCard({
   const recursos = useMemo(() => recuperacion?.recursos ?? [], [recuperacion]);
   const reporteExistente = recuperacion?.reportePatrulla ?? null;
 
-  const [resumenCierre, setResumenCierre] = useState<string>('');
-  const [consumosPorRecurso, setConsumosPorRecurso] = useState<Record<string, number>>(
-    () => {
-      const inicial: Record<string, number> = {};
-      for (const rec of recursos) {
-        inicial[rec.recursoId] = rec.cantidadAsignada;
-      }
-      return inicial;
-    }
+  const firmaRecursos = useMemo(
+    () =>
+      recursos
+        .map(
+          (rec) =>
+            `${rec.recursoId}:${rec.cantidadAsignada}:${Boolean(rec.esIndividual)}`
+        )
+        .join('|'),
+    [recursos]
   );
+
+  const construirMapaInicialConsumos = (
+    lista: typeof recursos
+  ): Record<string, string> => {
+    const inicial: Record<string, string> = {};
+    for (const rec of lista) {
+      inicial[rec.recursoId] = rec.esIndividual
+        ? '0'
+        : String(rec.cantidadAsignada);
+    }
+    return inicial;
+  };
+
+  const [resumenCierre, setResumenCierre] = useState<string>('');
+  const [consumosPorRecurso, setConsumosPorRecurso] = useState<
+    Record<string, string>
+  >(() => construirMapaInicialConsumos(recursos));
   const [guardando, setGuardando] = useState<boolean>(false);
   const [modalAbierto, setModalAbierto] = useState<boolean>(false);
   const [errorValidacion, setErrorValidacion] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackReporteState | null>(null);
 
+  useEffect(() => {
+    setConsumosPorRecurso(construirMapaInicialConsumos(recursos));
+    setErrorValidacion(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [misionActual.id, firmaRecursos]);
+
+  const obtenerValorNumericoConsumo = (rec: (typeof recursos)[number]): number => {
+    if (rec.esIndividual) return 0;
+    const raw = consumosPorRecurso[rec.recursoId];
+    if (raw === undefined) return rec.cantidadAsignada;
+    if (raw.trim() === '') return Number.NaN;
+    return Number(raw);
+  };
+
   const totales = useMemo(() => {
     let asignado = 0;
     let consumido = 0;
     for (const rec of recursos) {
-      const val = consumosPorRecurso[rec.recursoId] ?? rec.cantidadAsignada;
+      const raw = consumosPorRecurso[rec.recursoId];
+      const val = rec.esIndividual
+        ? 0
+        : raw === undefined
+          ? rec.cantidadAsignada
+          : raw.trim() === ''
+            ? 0
+            : Number(raw);
       const clamped = Number.isFinite(val)
         ? Math.max(0, Math.min(rec.cantidadAsignada, val))
         : 0;
@@ -138,21 +177,41 @@ export function RecuperacionReporteCierreCard({
     setErrorValidacion(null);
     setFeedback(null);
 
-    if (resumenCierre.trim().length < 10) {
-      setErrorValidacion(
-        'El resumen de cierre debe tener al menos 10 caracteres.'
-      );
-      return;
-    }
+    const consumosParaValidar = recursos.map((rec) => {
+      const num = obtenerValorNumericoConsumo(rec);
+      return {
+        recursoId: rec.recursoId,
+        cantidadConsumida: Number.isFinite(num) ? num : -1,
+      };
+    });
 
     for (const rec of recursos) {
-      const val = consumosPorRecurso[rec.recursoId] ?? rec.cantidadAsignada;
-      if (!Number.isInteger(val) || val < 0 || val > rec.cantidadAsignada) {
+      if (rec.esIndividual) continue;
+      const raw = consumosPorRecurso[rec.recursoId];
+      if (raw !== undefined && raw.trim() === '') {
         setErrorValidacion(
-          `El consumo de "${rec.nombre}" debe estar entre 0 y ${rec.cantidadAsignada} unidades.`
+          `Indique la cantidad consumida de "${rec.nombre}" (use 0 si no hubo consumo).`
         );
         return;
       }
+    }
+
+    const validacion = validarReporteCierreRecuperacion(
+      {
+        resumenCierre: resumenCierre.trim(),
+        consumos: consumosParaValidar,
+      },
+      recursos
+    );
+
+    if (!validacion.valido) {
+      const primerErrorRecurso = Object.values(validacion.erroresPorRecurso)[0];
+      setErrorValidacion(
+        primerErrorRecurso ||
+          validacion.errorGeneral ||
+          'Revise los datos del reporte antes de continuar.'
+      );
+      return;
     }
 
     setModalAbierto(true);
@@ -162,11 +221,17 @@ export function RecuperacionReporteCierreCard({
     setGuardando(true);
     setErrorValidacion(null);
     try {
-      const consumos = recursos.map((rec) => ({
-        recursoId: rec.recursoId,
-        cantidadConsumida:
-          consumosPorRecurso[rec.recursoId] ?? rec.cantidadAsignada,
-      }));
+      const consumos = recursos.map((rec) => {
+        const val = obtenerValorNumericoConsumo(rec);
+        return {
+          recursoId: rec.recursoId,
+          cantidadConsumida: rec.esIndividual
+            ? 0
+            : Number.isFinite(val)
+              ? val
+              : rec.cantidadAsignada,
+        };
+      });
 
       const resultado = await reportarCierreRecuperacionTerreno(misionActual.id, {
         resumenCierre: resumenCierre.trim(),
@@ -245,17 +310,32 @@ export function RecuperacionReporteCierreCard({
         >
           <div className={styles.recursosLista}>
             {recursos.map((rec) => {
-              const consumido =
-                consumosPorRecurso[rec.recursoId] ?? rec.cantidadAsignada;
-              const devolver = Math.max(0, rec.cantidadAsignada - consumido);
+              const rawValor = rec.esIndividual
+                ? '0'
+                : (consumosPorRecurso[rec.recursoId] ??
+                  String(rec.cantidadAsignada));
+              const parsed = rawValor.trim() === '' ? 0 : Number(rawValor);
+              const consumidoNum = Number.isFinite(parsed)
+                ? Math.max(0, parsed)
+                : 0;
+              const devolver = Math.max(0, rec.cantidadAsignada - consumidoNum);
 
               return (
                 <div key={rec.recursoId} className={styles.recursoItem}>
                   <div className={styles.recursoInfo}>
                     <span className={styles.recursoNombre}>{rec.nombre}</span>
                     <span className={styles.recursoMeta}>
-                      Asignado: {rec.cantidadAsignada} un. · Remanente a devolver:{' '}
-                      <strong>{devolver} un.</strong>
+                      {rec.esIndividual ? (
+                        <>
+                          Asignado: {rec.cantidadAsignada} un. ·{' '}
+                          <strong>Activo individual (se reintegra íntegro)</strong>
+                        </>
+                      ) : (
+                        <>
+                          Asignado: {rec.cantidadAsignada} un. · Remanente a devolver:{' '}
+                          <strong>{devolver} un.</strong>
+                        </>
+                      )}
                     </span>
                   </div>
                   <div className={styles.recursoInputBox}>
@@ -263,21 +343,18 @@ export function RecuperacionReporteCierreCard({
                       aria-label={`Consumido de ${rec.nombre}`}
                       type="number"
                       min={0}
-                      max={rec.cantidadAsignada}
+                      max={rec.esIndividual ? 0 : rec.cantidadAsignada}
                       step={1}
-                      value={consumido}
+                      value={rawValor}
                       onChange={(e) => {
-                        const parsed =
-                          e.target.value === ''
-                            ? 0
-                            : Number.parseInt(e.target.value, 10);
+                        if (rec.esIndividual) return;
                         setConsumosPorRecurso((prev) => ({
                           ...prev,
-                          [rec.recursoId]: Number.isNaN(parsed) ? 0 : parsed,
+                          [rec.recursoId]: e.target.value,
                         }));
                         setErrorValidacion(null);
                       }}
-                      disabled={deshabilitado || guardando}
+                      disabled={deshabilitado || guardando || Boolean(rec.esIndividual)}
                     />
                   </div>
                 </div>

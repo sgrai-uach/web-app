@@ -3755,10 +3755,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    authorization?: string;
-                    "x-user-id"?: string;
-                };
+                header?: never;
                 path: {
                     /** @description Identificador único UUID de la misión */
                     id: string;
@@ -4051,6 +4048,7 @@ export interface paths {
                                         /** Format: uuid */
                                         recursoId: string;
                                         nombre: string;
+                                        esIndividual?: boolean;
                                         cantidadAsignada: number;
                                     }[];
                                     reportePatrulla?: {
@@ -5665,6 +5663,8 @@ export interface paths {
                                     recursoId: string;
                                     /** @example Sacos de Arena 25kg */
                                     nombre: string;
+                                    /** @example false */
+                                    esIndividual?: boolean;
                                     /** @example 10 */
                                     cantidadAsignada: number;
                                     /** @example 7 */
@@ -5915,6 +5915,8 @@ export interface paths {
                                     recursoId: string;
                                     /** @example Sacos de Arena 25kg */
                                     nombre: string;
+                                    /** @example false */
+                                    esIndividual?: boolean;
                                     /** @example 10 */
                                     cantidadAsignada: number;
                                     /** @example 7 */
@@ -6190,6 +6192,8 @@ export interface paths {
                                     recursoId: string;
                                     /** @example Sacos de Arena 25kg */
                                     nombre: string;
+                                    /** @example false */
+                                    esIndividual?: boolean;
                                     /** @example 10 */
                                     cantidadAsignada: number;
                                     /** @example 7 */
@@ -6310,12 +6314,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Token Bearer JWT de sesión institucional */
-                    authorization?: string;
-                    /** @description UUID del usuario autenticado (Encargado o Administrador) */
-                    "x-user-id"?: string;
-                };
+                header?: never;
                 path: {
                     /** @description UUID del operativo de recuperación a consultar */
                     id: string;
@@ -6445,6 +6444,8 @@ export interface paths {
                                         recursoId: string;
                                         /** @example Sacos de Arena 25kg */
                                         nombre: string;
+                                        /** @example false */
+                                        esIndividual?: boolean;
                                         /** @example 10 */
                                         cantidadAsignada: number;
                                         /** @example 7 */
@@ -17711,6 +17712,8 @@ export interface components {
                 recursoId: string;
                 /** @example Sacos de Arena 25kg */
                 nombre: string;
+                /** @example false */
+                esIndividual?: boolean;
                 /** @example 10 */
                 cantidadAsignada: number;
                 /** @example 7 */
@@ -17852,6 +17855,8 @@ export interface components {
                     recursoId: string;
                     /** @example Sacos de Arena 25kg */
                     nombre: string;
+                    /** @example false */
+                    esIndividual?: boolean;
                     /** @example 10 */
                     cantidadAsignada: number;
                     /** @example 7 */
@@ -18193,6 +18198,8 @@ export interface components {
                     recursoId: string;
                     /** @example Sacos de Arena 25kg */
                     nombre: string;
+                    /** @example false */
+                    esIndividual?: boolean;
                     /** @example 10 */
                     cantidadAsignada: number;
                     /** @example 7 */
@@ -18398,6 +18405,8 @@ export interface components {
                     recursoId: string;
                     /** @example Sacos de Arena 25kg */
                     nombre: string;
+                    /** @example false */
+                    esIndividual?: boolean;
                     /** @example 10 */
                     cantidadAsignada: number;
                     /** @example 7 */
@@ -18565,6 +18574,8 @@ export interface components {
                         recursoId: string;
                         /** @example Sacos de Arena 25kg */
                         nombre: string;
+                        /** @example false */
+                        esIndividual?: boolean;
                         /** @example 10 */
                         cantidadAsignada: number;
                         /** @example 7 */
