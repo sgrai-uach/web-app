@@ -5,8 +5,11 @@ import Link from 'next/link';
 import { ChevronRight, CheckCircle, Clock } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { sincronizarMisiones } from '@/services/misionesService';
+import { Chip } from '@/components/ui/Chip';
 import {
+  esMisionDePrevencion,
   formatearPrioridad,
+  formatearTipologia,
   formatearFechaHora24h,
   ordenarMisionesPorPrioridadYFecha,
 } from '@/lib/utils/formatters';
@@ -29,7 +32,7 @@ export function TerrenoMisionesPendientes() {
         }
 
         const misiones = await sincronizarMisiones({
-          tipoMision: esCuadrilla ? 'ATENCION_CUADRILLA' : 'VERIFICACION',
+          ...(esCuadrilla ? { tipoMision: 'ATENCION_CUADRILLA' as const } : {}),
           patrullaId: !esCuadrilla ? usuario?.unidadId : undefined,
           cuadrillaId: esCuadrilla ? usuario?.unidadId : undefined,
         });
@@ -138,8 +141,13 @@ export function TerrenoMisionesPendientes() {
                   <span className={`${styles.priorityChip} ${prioridadClase}`}>
                     {formatearPrioridad(mision.prioridad)}
                   </span>
+                  {esMisionDePrevencion(mision) && (
+                    <Chip variant="teal" size="sm">
+                      Prevención
+                    </Chip>
+                  )}
                 </div>
-                <div className={styles.typology}>{mision.tipologia}</div>
+                <div className={styles.typology}>{formatearTipologia(mision.tipologia)}</div>
                 <div className={styles.timestampRow}>
                   <Clock size={12} aria-hidden="true" />
                   <span>

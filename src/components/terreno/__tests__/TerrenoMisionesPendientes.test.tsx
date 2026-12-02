@@ -180,5 +180,68 @@ describe('TerrenoMisionesPendientes — Sección Destacada de Despachos Pendient
       expect(syncSpy).toHaveBeenCalledTimes(4);
     });
   });
+
+  it('consulta sin restringir tipoMision para patrulla y renderiza misiones PREVENCION con tipología formateada y chip Prevención (BUG-H33-PWA-07)', async () => {
+    vi.spyOn(authContext, 'useAuth').mockReturnValue({
+      usuario: {
+        id: 'usr-1',
+        rut: '12.345.678-9',
+        nombre: 'Patrullero Uno',
+        email: 'p1@valdivia.cl',
+        rolId: 'rol-1',
+        rolNombre: 'Patrulla Verificadora',
+        rolCodigo: 'PATRULLA_VERIFICADORA',
+        delegacionId: 'del-1',
+        delegacionNombre: 'Central',
+        permisos: [],
+        unidadId: 'pat-1',
+        unidadNombre: 'Móvil 01',
+        unidadActiva: true,
+      },
+      token: 'jwt',
+      cargando: false,
+      autenticado: true,
+      esPatrulla: true,
+      esCuadrilla: false,
+      unidadActiva: true,
+      tieneUnidadAsignada: true,
+      estadoAsignacion: 'ACTIVA',
+      tienePermiso: vi.fn().mockReturnValue(true),
+      tieneAlgunPermiso: vi.fn().mockReturnValue(true),
+      login: vi.fn(),
+      logout: vi.fn(),
+      recargarSesion: vi.fn(),
+    });
+
+    const syncSpy = vi.spyOn(misionesService, 'sincronizarMisiones').mockResolvedValue([
+      {
+        id: 'mis-prev-1',
+        incidenteId: '',
+        codigoIncidente: 'PREV-2026-0010',
+        tipoMision: 'PREVENCION',
+        tipologia: 'LIMPIEZA_COLECTORES',
+        direccion: 'Humedal Angachilla',
+        prioridad: 'ALTA',
+        estado: 'DESPACHADA',
+        fechaDespacho: '2026-12-01T10:00:00Z',
+        actualizadoEn: '2026-12-01T10:00:00Z',
+      },
+    ]);
+
+    render(<TerrenoMisionesPendientes />);
+
+    await waitFor(() => {
+      expect(screen.getByText('PREV-2026-0010')).toBeInTheDocument();
+      expect(screen.getByText('Prevención')).toBeInTheDocument();
+      expect(screen.getByText('Limpieza colectores')).toBeInTheDocument();
+    });
+
+    const llamada = syncSpy.mock.calls[0]?.[0];
+    expect(llamada).toEqual({
+      patrullaId: 'pat-1',
+      cuadrillaId: undefined,
+    });
+    expect(llamada).not.toHaveProperty('tipoMision');
+  });
 });
 
