@@ -1,18 +1,21 @@
 import { io, type Socket } from 'socket.io-client';
 import type { MisionAsignadaPayload } from '@/types/notificaciones';
 import { getAuthCookie } from '@/lib/utils/cookieUtils';
-import { DEV_PATRULLA_TOKEN } from '@/lib/api/client';
 
 let socketInstance: Socket | null = null;
 let currentPatrullaId: string | null = null;
 
 function resolveSocketUrl(): string {
-  if (typeof window === 'undefined') return 'http://localhost:3001';
-  return (
-    process.env.NEXT_PUBLIC_SOCKET_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    'http://localhost:3001'
-  );
+  if (process.env.NEXT_PUBLIC_SOCKET_URL) {
+    return process.env.NEXT_PUBLIC_SOCKET_URL;
+  }
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin;
+  }
+  return 'http://localhost:4001';
 }
 
 /**
@@ -20,7 +23,7 @@ function resolveSocketUrl(): string {
  */
 export function getSocket(tokenOverride?: string): Socket {
   if (!socketInstance) {
-    const token = tokenOverride || getAuthCookie() || DEV_PATRULLA_TOKEN;
+    const token = tokenOverride || getAuthCookie() || undefined;
     const socketUrl = resolveSocketUrl();
 
     socketInstance = io(socketUrl, {

@@ -5,6 +5,7 @@ import {
   aceptarMisionPatrulla,
   validarPayloadAceptarMision,
   obtenerCoordenadasOpcionales,
+  rechazarMision,
   MisionServiceError,
 } from '../misionesService';
 import apiClient from '@/lib/api/client';
@@ -23,6 +24,7 @@ vi.mock('@/services/offlineQueue', () => ({
   guardarMisionLocal: vi.fn(),
   obtenerMisionesLocales: vi.fn(),
   obtenerMisionLocalPorId: vi.fn(),
+  obtenerAccionesOutbox: vi.fn(),
   encolarAccionOutbox: vi.fn(),
   obtenerEvaluacionMisionCache: vi.fn(),
   fusionarDatosAdicionalesMision: vi.fn((mision, previos) =>
@@ -41,6 +43,7 @@ vi.mock('@/services/offlineQueue', () => ({
 describe('misionesService — Sincronización remota y persistencia IndexedDB (Offline-First)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValue([]);
     Object.defineProperty(navigator, 'onLine', {
       value: true,
       configurable: true,
@@ -123,6 +126,88 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       expect(offlineQueue.obtenerMisionesLocales).toHaveBeenCalled();
       expect(offlineQueue.guardarMisionesLocales).not.toHaveBeenCalled();
     });
+
+    it('preserva tipología reclasificada offline en misión EN_CURSO sin limpiar IndexedDB cuando existe ACTUALIZAR_TIPOLOGIA en outbox (BUG-H37-PWA-03)', async () => {
+      const misionLocalPendiente = {
+        id: '60000000-0000-4000-8000-000000000099',
+        incidenteId: 'a0000000-0000-4000-8000-000000000099',
+        codigoIncidente: 'INC-2026-00999',
+        tipologia: 'Inundación',
+        direccion: 'Av. Ramón Picarte 2000',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-10-30T04:00:00Z',
+        fechaInicio: '2026-10-30T04:10:00Z',
+        sincronizacionPendiente: true,
+        datosAdicionales: {
+          tipologiaEvaluada: true,
+          tipoIncidenteId: '40000000-0000-4000-8000-000000000001',
+          justificacionTipologia: 'Desborde de cauce verificado en terreno',
+        },
+        actualizadoEn: '2026-10-30T04:15:00Z',
+      };
+
+      vi.mocked(offlineQueue.obtenerMisionesLocales)
+        .mockResolvedValueOnce([misionLocalPendiente])
+        .mockResolvedValueOnce([misionLocalPendiente]);
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'outbox-tip-1',
+          tipo: 'ACTUALIZAR_TIPOLOGIA',
+          url: '/api/incidentes/a0000000-0000-4000-8000-000000000099/tipologia',
+          metodo: 'PATCH',
+          payload: {
+            misionId: '60000000-0000-4000-8000-000000000099',
+            tipoIncidenteId: '40000000-0000-4000-8000-000000000001',
+            justificacion: 'Desborde de cauce verificado en terreno',
+          },
+          timestamp: '2026-10-30T04:15:00Z',
+          intentos: 0,
+        },
+      ]);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'OK',
+          data: [
+            {
+              id: '60000000-0000-4000-8000-000000000099',
+              codigo: 'MIS-2026-00999',
+              titulo: 'Caída de árbol',
+              descripcion: 'Av. Ramón Picarte 2000',
+              tipoMision: 'VERIFICACION',
+              estado: 'EN_CURSO',
+              prioridad: 'ALTA',
+              incidenteId: 'a0000000-0000-4000-8000-000000000099',
+              incidenteCodigo: 'INC-2026-00999',
+              fechaInicio: '2026-10-30T04:10:00Z',
+              creadoEn: '2026-10-30T04:00:00Z',
+              actualizadoEn: '2026-10-30T04:10:00Z',
+            },
+          ],
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+
+      const resultado = await sincronizarMisiones({ tipoMision: 'VERIFICACION' });
+
+      expect(offlineQueue.limpiarMisionesLocales).not.toHaveBeenCalled();
+      expect(offlineQueue.guardarMisionesLocales).toHaveBeenCalledWith([
+        expect.objectContaining({
+          id: '60000000-0000-4000-8000-000000000099',
+          tipologia: 'Inundación',
+          estado: 'EN_CURSO',
+          sincronizacionPendiente: true,
+          datosAdicionales: expect.objectContaining({
+            tipologiaEvaluada: true,
+          }),
+        }),
+      ]);
+      expect(resultado[0].tipologia).toBe('Inundación');
+      expect(resultado[0].sincronizacionPendiente).toBe(true);
+      expect(resultado[0].datosAdicionales?.tipologiaEvaluada).toBe(true);
+    });
   });
 
   describe('obtenerDetalleMision', () => {
@@ -201,6 +286,362 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
 
       expect(detalle).toEqual(mockLocal);
       expect(offlineQueue.obtenerMisionLocalPorId).toHaveBeenCalledWith('mis-fallback');
+    });
+
+    it('preserva tipología reclasificada offline en obtenerDetalleMision cuando la misión ya está EN_CURSO y hay ACTUALIZAR_TIPOLOGIA en outbox (BUG-H37-PWA-03)', async () => {
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        id: '60000000-0000-4000-8000-000000000088',
+        incidenteId: 'a0000000-0000-4000-8000-000000000088',
+        codigoIncidente: 'INC-2026-00888',
+        tipologia: 'Inundación',
+        direccion: 'Costanera 420',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-10-30T04:00:00Z',
+        fechaInicio: '2026-10-30T04:05:00Z',
+        sincronizacionPendiente: true,
+        datosAdicionales: {
+          tipologiaEvaluada: true,
+          tipoIncidenteId: '40000000-0000-4000-8000-000000000001',
+          justificacionTipologia: 'Anegamiento mayor constatado',
+        },
+        actualizadoEn: '2026-10-30T04:20:00Z',
+      });
+
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'outbox-tip-detalle',
+          tipo: 'ACTUALIZAR_TIPOLOGIA',
+          url: '/api/incidentes/a0000000-0000-4000-8000-000000000088/tipologia',
+          metodo: 'PATCH',
+          payload: {
+            misionId: '60000000-0000-4000-8000-000000000088',
+            tipoIncidenteId: '40000000-0000-4000-8000-000000000001',
+            justificacion: 'Anegamiento mayor constatado',
+          },
+          timestamp: '2026-10-30T04:20:00Z',
+          intentos: 0,
+        },
+      ]);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'OK',
+          data: {
+            id: '60000000-0000-4000-8000-000000000088',
+            codigo: 'MIS-2026-00888',
+            titulo: 'Caída de árbol',
+            descripcion: 'Verificar emergencia',
+            tipoMision: 'VERIFICACION',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            justificacionRechazo: null,
+            fechaInicio: '2026-10-30T04:05:00Z',
+            fechaCierre: null,
+            creadoEn: '2026-10-30T04:00:00Z',
+            actualizadoEn: '2026-10-30T04:05:00Z',
+            creadoPor: null,
+            encargado: null,
+            incidente: {
+              id: 'a0000000-0000-4000-8000-000000000088',
+              codigo: 'INC-2026-00888',
+              codigoSeguimiento: 'SEG-888',
+              tipoAfectacion: 'CAIDA_ARBOL',
+              descripcion: 'Árbol en vía pública',
+              direccion: 'Costanera 420',
+              latitud: -39.8123,
+              longitud: -73.2467,
+              estado: 'VERIFICANDO',
+              prioridad: 'ALTA',
+              requiereAsistenciaSocial: false,
+              delegacionNombre: 'Norte',
+            },
+            prevencion: null,
+            cuadrilla: null,
+            patrulla: null,
+            bitacoraTiempos: [],
+            reportesTerreno: [],
+          },
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+
+      const detalle = await obtenerDetalleMision('60000000-0000-4000-8000-000000000088');
+
+      expect(detalle?.estado).toBe('EN_CURSO');
+      expect(detalle?.tipologia).toBe('Inundación');
+      expect(detalle?.sincronizacionPendiente).toBe(true);
+      expect(detalle?.datosAdicionales?.tipologiaEvaluada).toBe(true);
+      expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: '60000000-0000-4000-8000-000000000088',
+          tipologia: 'Inundación',
+          sincronizacionPendiente: true,
+        })
+      );
+    });
+
+    it('preserva estado optimista COMPLETADA mientras exista ENVIAR_REPORTE pendiente en outbox (BUG-H39-PWA-03)', async () => {
+      const misionId = '60000000-0000-4000-8000-000000000099';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: misionId,
+        incidenteId: 'a0000000-0000-4000-8000-000000000099',
+        codigoIncidente: 'INC-2026-0099',
+        tipologia: 'Inundación',
+        direccion: 'Costanera 420',
+        prioridad: 'ALTA',
+        estado: 'COMPLETADA',
+        fechaDespacho: '2026-10-30T04:00:00Z',
+        sincronizacionPendiente: true,
+        datosAdicionales: {
+          reporteVerificacionEnviado: true,
+          dictamenVerificacion: 'REQUIERE_CUADRILLA',
+        },
+        actualizadoEn: '2026-10-30T04:10:00Z',
+      });
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValue([
+        {
+          id: 'outbox-rep-99',
+          tipo: 'ENVIAR_REPORTE',
+          url: `/api/misiones/${misionId}/reporte`,
+          metodo: 'POST',
+          payload: {},
+          timestamp: '2026-10-30T04:10:00Z',
+          intentos: 0,
+        },
+      ]);
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'OK',
+          data: {
+            id: misionId,
+            codigo: 'MIS-2026-0099',
+            titulo: 'Inundación',
+            descripcion: 'Verificar',
+            tipoMision: 'VERIFICACION',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            justificacionRechazo: null,
+            fechaInicio: '2026-10-30T04:05:00Z',
+            fechaCierre: null,
+            creadoEn: '2026-10-30T04:00:00Z',
+            actualizadoEn: '2026-10-30T04:05:00Z',
+            creadoPor: null,
+            encargado: null,
+            incidente: {
+              id: 'a0000000-0000-4000-8000-000000000099',
+              codigo: 'INC-2026-0099',
+              codigoSeguimiento: 'SEG-099',
+              tipoAfectacion: 'INUNDACION',
+              descripcion: 'Agua en calzada',
+              direccion: 'Costanera 420',
+              latitud: -39.8123,
+              longitud: -73.2467,
+              estado: 'VERIFICANDO',
+              prioridad: 'ALTA',
+              requiereAsistenciaSocial: false,
+              delegacionNombre: 'Norte',
+            },
+            prevencion: null,
+            cuadrilla: null,
+            patrulla: null,
+            bitacoraTiempos: [],
+            reportesTerreno: [],
+          },
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+
+      const detalle = await obtenerDetalleMision(misionId);
+
+      expect(detalle?.estado).toBe('COMPLETADA');
+      expect(detalle?.sincronizacionPendiente).toBe(true);
+    });
+  });
+
+  describe('rechazarMision (H41, H69 — Regla Crítica §3.3)', () => {
+    it('debe arrojar error de validación si la justificación tiene menos de 5 caracteres', async () => {
+      await expect(
+        rechazarMision('mis-001', {
+          justificacion_rechazo: '   ', // vacío tras trim
+        })
+      ).rejects.toThrow('al menos 5 caracteres');
+
+      await expect(
+        rechazarMision('mis-001', {
+          justificacion_rechazo: ' abc ', // 3 caracteres tras trim
+        })
+      ).rejects.toThrow('al menos 5 caracteres');
+    });
+
+    it('debe enviar POST a /api/misiones/{id}/rechazar cuando hay conexión', async () => {
+      const mockApiResponse = {
+        data: {
+          message: 'Misión rechazada exitosamente.',
+          data: {
+            mision: {
+              id: 'mis-001',
+              codigo: 'MIS-2026-8341',
+              estado: 'RECHAZADA',
+              justificacionRechazo: 'Desperfecto mecánico en vehículo',
+              actualizadoEn: '2026-11-03T18:45:00.000Z',
+            },
+            patrulla: {
+              id: 'pat-001',
+              nombre: 'Patrulla 1',
+              estado: 'DISPONIBLE',
+            },
+            incidente: {
+              id: 'inc-001',
+              codigo: 'INC-2026-1042',
+              estado: 'REPORTADO',
+            },
+            hito: {
+              id: 'hit-001',
+              hito: 'RECHAZADA',
+              descripcion: 'Misión rechazada por patrulla',
+              creadoEn: '2026-11-03T18:45:00.000Z',
+            },
+          },
+        },
+        error: null,
+        response: { ok: true, status: 200 } as Response,
+      };
+
+      vi.mocked(apiClient.POST).mockResolvedValue(mockApiResponse as never);
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: 'mis-001',
+        incidenteId: 'inc-001',
+        codigoIncidente: 'INC-2026-1042',
+        tipologia: 'Caída de árbol',
+        direccion: 'Av. Ramón Picarte',
+        prioridad: 'ALTA',
+        estado: 'DESPACHADA',
+        fechaDespacho: '2026-11-03T18:00:00.000Z',
+        actualizadoEn: '2026-11-03T18:00:00.000Z',
+      });
+
+      const res = await rechazarMision('mis-001', {
+        justificacion_rechazo: 'Desperfecto mecánico en vehículo',
+        latitud: -39.8142,
+        longitud: -73.2458,
+      });
+
+      expect(res.exito).toBe(true);
+      expect(apiClient.POST).toHaveBeenCalledWith(
+        '/api/misiones/{id}/rechazar',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            path: { id: 'mis-001' },
+          }),
+          body: {
+            justificacion_rechazo: 'Desperfecto mecánico en vehículo',
+            latitud: -39.8142,
+            longitud: -73.2458,
+          },
+        })
+      );
+      expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'mis-001',
+          estado: 'RECHAZADA',
+        })
+      );
+    });
+
+    it('debe arrojar error cuando el backend retorna 400 Bad Request o 409 Conflict', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: null,
+        error: { message: 'La misión no se encuentra en estado DESPACHADA.' },
+        response: { ok: false, status: 409 } as Response,
+      } as never);
+
+      await expect(
+        rechazarMision('mis-001', {
+          justificacion_rechazo: 'Emergencia prioritaria en otro sector',
+        })
+      ).rejects.toThrow('La misión no se encuentra en estado DESPACHADA.');
+    });
+
+    it('debe encolar en outbox y actualizar estado local cuando el dispositivo está offline', async () => {
+      const originalOnLine = navigator.onLine;
+      Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: 'mis-001',
+        incidenteId: 'inc-001',
+        codigoIncidente: 'INC-2026-1042',
+        tipologia: 'Caída de árbol',
+        direccion: 'Av. Ramón Picarte',
+        prioridad: 'ALTA',
+        estado: 'DESPACHADA',
+        fechaDespacho: '2026-11-03T18:00:00.000Z',
+        actualizadoEn: '2026-11-03T18:00:00.000Z',
+      });
+
+      const res = await rechazarMision('mis-001', {
+        justificacion_rechazo: 'Corte de ruta total por derrumbe',
+      });
+
+      expect(res.exito).toBe(true);
+      expect(res.modoOffline).toBe(true);
+      expect(offlineQueue.encolarAccionOutbox).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tipo: 'RECHAZAR_MISION',
+          url: '/api/misiones/mis-001/rechazar',
+          metodo: 'POST',
+          payload: {
+            justificacion_rechazo: 'Corte de ruta total por derrumbe',
+            latitud: undefined,
+            longitud: undefined,
+          },
+        })
+      );
+      expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'mis-001',
+          estado: 'RECHAZADA',
+        })
+      );
+
+      Object.defineProperty(navigator, 'onLine', { value: originalOnLine, configurable: true });
+    });
+
+    it('debe encolar en outbox cuando fetch arroja TypeError Load failed (Safari/WebKit)', async () => {
+      vi.mocked(apiClient.POST).mockRejectedValue(new TypeError('Load failed'));
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: 'mis-webkit',
+        incidenteId: 'inc-001',
+        codigoIncidente: 'INC-2026-1042',
+        tipologia: 'Caída de árbol',
+        direccion: 'Av. Ramón Picarte',
+        prioridad: 'ALTA',
+        estado: 'DESPACHADA',
+        fechaDespacho: '2026-11-03T18:00:00.000Z',
+        actualizadoEn: '2026-11-03T18:00:00.000Z',
+      });
+
+      const res = await rechazarMision('mis-webkit', {
+        justificacion_rechazo: 'Falla de transmisión celular en terreno',
+      });
+
+      expect(res.exito).toBe(true);
+      expect(res.modoOffline).toBe(true);
+      expect(offlineQueue.encolarAccionOutbox).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tipo: 'RECHAZAR_MISION',
+          url: '/api/misiones/mis-webkit/rechazar',
+        })
+      );
+      expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'mis-webkit',
+          estado: 'RECHAZADA',
+          sincronizacionPendiente: true,
+        })
+      );
     });
   });
 
@@ -480,6 +921,7 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
 
   describe('Sincronización de tipología y estado de evaluaciones desde backend', () => {
     it('usa incidenteTipoAfectacion en sincronizarMisiones y deriva tipologiaEvaluada/prioridadEvaluada en obtenerDetalleMision', async () => {
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue(undefined);
       vi.mocked(apiClient.GET).mockResolvedValueOnce({
         data: {
           message: 'OK',
@@ -771,6 +1213,530 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
         email: 'patrulla@valdivia.cl',
         rut: null,
       });
+    });
+
+    it('preserva prioridad optimista y estado RECHAZADA en sincronizarMisiones y obtenerDetalleMision cuando existen AJUSTAR_PRIORIDAD o RECHAZAR_MISION en outbox (BUG-INT-PWA-09)', async () => {
+      const misionPrioridadLocal = {
+        id: '60000000-0000-4000-8000-000000000808',
+        incidenteId: 'a0000000-0000-4000-8000-000000000808',
+        codigoIncidente: 'INC-2026-0808',
+        tipologia: 'Inundación',
+        direccion: 'Av. Picarte 808',
+        prioridad: 'CRITICA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-11-24T10:00:00Z',
+        fechaInicio: '2026-11-24T10:05:00Z',
+        sincronizacionPendiente: false,
+        datosAdicionales: {
+          prioridadEvaluada: true,
+          versionReportePrioridad: 1,
+        },
+        actualizadoEn: '2026-11-24T10:15:00Z',
+      };
+
+      const misionRechazoLocal = {
+        id: '60000000-0000-4000-8000-000000000809',
+        incidenteId: 'a0000000-0000-4000-8000-000000000809',
+        codigoIncidente: 'INC-2026-0809',
+        tipologia: 'Caída de árbol',
+        direccion: 'Calle Bueras 100',
+        prioridad: 'ALTA',
+        estado: 'RECHAZADA',
+        fechaDespacho: '2026-11-24T10:00:00Z',
+        sincronizacionPendiente: false,
+        datosAdicionales: {
+          justificacionRechazo: 'Falla mecánica en móvil',
+        },
+        actualizadoEn: '2026-11-24T10:12:00Z',
+      };
+
+      vi.mocked(offlineQueue.obtenerMisionesLocales)
+        .mockResolvedValueOnce([misionPrioridadLocal, misionRechazoLocal])
+        .mockResolvedValueOnce([]);
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'outbox-prio-808',
+          tipo: 'AJUSTAR_PRIORIDAD',
+          url: '/api/incidentes/a0000000-0000-4000-8000-000000000808/prioridad',
+          metodo: 'PATCH',
+          payload: {
+            misionId: misionPrioridadLocal.id,
+            prioridad: 'CRITICA',
+          },
+          timestamp: '2026-11-24T10:15:00Z',
+          intentos: 0,
+        },
+        {
+          id: 'outbox-rech-809',
+          tipo: 'RECHAZAR_MISION',
+          url: `/api/misiones/${misionRechazoLocal.id}/rechazar`,
+          metodo: 'POST',
+          payload: {
+            justificacion_rechazo: 'Falla mecánica en móvil',
+          },
+          timestamp: '2026-11-24T10:12:00Z',
+          intentos: 0,
+        },
+      ]);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'OK',
+          data: [
+            {
+              id: misionPrioridadLocal.id,
+              codigo: 'MIS-2026-0808',
+              titulo: 'Verificación: Inundación',
+              descripcion: 'Av. Picarte 808',
+              tipoMision: 'VERIFICACION',
+              estado: 'EN_CURSO',
+              prioridad: 'MEDIA',
+              incidenteId: misionPrioridadLocal.incidenteId,
+              incidenteCodigo: 'INC-2026-0808',
+              fechaInicio: '2026-11-24T10:05:00Z',
+              creadoEn: '2026-11-24T10:00:00Z',
+              actualizadoEn: '2026-11-24T10:05:00Z',
+            },
+            {
+              id: misionRechazoLocal.id,
+              codigo: 'MIS-2026-0809',
+              titulo: 'Verificación: Caída de árbol',
+              descripcion: 'Calle Bueras 100',
+              tipoMision: 'VERIFICACION',
+              estado: 'DESPACHADA',
+              prioridad: 'ALTA',
+              incidenteId: misionRechazoLocal.incidenteId,
+              incidenteCodigo: 'INC-2026-0809',
+              fechaInicio: null,
+              creadoEn: '2026-11-24T10:00:00Z',
+              actualizadoEn: '2026-11-24T10:00:00Z',
+            },
+          ],
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+
+      const lista = await sincronizarMisiones({ tipoMision: 'VERIFICACION' });
+      expect(lista[0].prioridad).toBe('CRITICA');
+      expect(lista[0].sincronizacionPendiente).toBe(true);
+      expect(lista[1].estado).toBe('RECHAZADA');
+      expect(lista[1].sincronizacionPendiente).toBe(true);
+
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce(misionPrioridadLocal);
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'outbox-prio-808',
+          tipo: 'AJUSTAR_PRIORIDAD',
+          url: '/api/incidentes/a0000000-0000-4000-8000-000000000808/prioridad',
+          metodo: 'PATCH',
+          payload: {
+            misionId: misionPrioridadLocal.id,
+            prioridad: 'CRITICA',
+          },
+          timestamp: '2026-11-24T10:15:00Z',
+          intentos: 0,
+        },
+      ]);
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'OK',
+          data: {
+            id: misionPrioridadLocal.id,
+            codigo: 'MIS-2026-0808',
+            titulo: 'Verificación: Inundación',
+            descripcion: 'Av. Picarte 808',
+            tipoMision: 'VERIFICACION',
+            estado: 'EN_CURSO',
+            prioridad: 'MEDIA',
+            justificacionRechazo: null,
+            fechaInicio: '2026-11-24T10:05:00Z',
+            fechaCierre: null,
+            creadoEn: '2026-11-24T10:00:00Z',
+            actualizadoEn: '2026-11-24T10:05:00Z',
+            creadoPor: null,
+            encargado: null,
+            incidente: {
+              id: misionPrioridadLocal.incidenteId,
+              codigo: 'INC-2026-0808',
+              codigoSeguimiento: 'SEG-808',
+              tipoAfectacion: 'Inundación',
+              descripcion: 'Agua en calzada',
+              direccion: 'Av. Picarte 808',
+              latitud: -39.81,
+              longitud: -73.24,
+              estado: 'VERIFICANDO',
+              prioridad: 'MEDIA',
+              requiereAsistenciaSocial: false,
+              delegacionNombre: 'Centro',
+            },
+            prevencion: null,
+            cuadrilla: null,
+            patrulla: null,
+            bitacoraTiempos: [],
+            reportesTerreno: [],
+          },
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+
+      const detalle = await obtenerDetalleMision(misionPrioridadLocal.id);
+      expect(detalle?.prioridad).toBe('CRITICA');
+      expect(detalle?.sincronizacionPendiente).toBe(true);
+    });
+
+    it('limpia sincronizacionPendiente en sincronizarMisiones cuando el servidor confirma estado terminal COMPLETADA sin pendientes en outbox (BUG-INT-PWA-15)', async () => {
+      const misionLocalPendiente = {
+        id: '60000000-0000-4000-8000-000000000915',
+        incidenteId: 'a0000000-0000-4000-8000-000000000915',
+        codigoIncidente: 'INC-2026-0915',
+        tipologia: 'Inundación',
+        direccion: 'Av. Picarte 915',
+        prioridad: 'ALTA',
+        estado: 'COMPLETADA',
+        fechaDespacho: '2026-11-26T10:00:00Z',
+        sincronizacionPendiente: true,
+        actualizadoEn: '2026-11-26T10:15:00Z',
+      };
+
+      vi.mocked(offlineQueue.obtenerMisionesLocales)
+        .mockResolvedValueOnce([misionLocalPendiente])
+        .mockResolvedValueOnce([]);
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([]);
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'OK',
+          data: [
+            {
+              id: misionLocalPendiente.id,
+              codigo: 'MIS-2026-0915',
+              titulo: 'Verificación: Inundación',
+              descripcion: 'Av. Picarte 915',
+              tipoMision: 'VERIFICACION',
+              estado: 'COMPLETADA',
+              prioridad: 'ALTA',
+              incidenteId: misionLocalPendiente.incidenteId,
+              incidenteCodigo: 'INC-2026-0915',
+              fechaInicio: '2026-11-26T10:05:00Z',
+              creadoEn: '2026-11-26T10:00:00Z',
+              actualizadoEn: '2026-11-26T10:20:00Z',
+            },
+          ],
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+
+      const lista = await sincronizarMisiones({ tipoMision: 'VERIFICACION' });
+      expect(lista[0].estado).toBe('COMPLETADA');
+      expect(lista[0].sincronizacionPendiente).toBe(false);
+    });
+
+  });
+
+  describe('rechazarMision (H41, H69)', () => {
+    it('rechaza localmente con Zod si la justificación tiene menos de 5 caracteres', async () => {
+      await expect(
+        rechazarMision('70000000-0000-4000-8000-000000000001', {
+          justificacion_rechazo: '  abc ',
+        })
+      ).rejects.toThrow();
+
+      expect(apiClient.POST).not.toHaveBeenCalled();
+      expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
+    });
+
+    it('envía POST /api/misiones/{id}/rechazar y actualiza IndexedDB cuando responde 200 OK', async () => {
+      const misionId = '70000000-0000-4000-8000-000000000001';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: misionId,
+        incidenteId: '30000000-0000-4000-8000-000000000001',
+        codigoIncidente: 'INC-2026-0001',
+        tipologia: 'Árbol caído',
+        direccion: 'Av. Picarte 1100',
+        prioridad: 'ALTA',
+        estado: 'DESPACHADA',
+        fechaDespacho: '2026-11-16T22:00:00.000Z',
+        actualizadoEn: '2026-11-16T22:00:00.000Z',
+      });
+
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: {
+          message: 'Misión rechazada exitosamente.',
+          data: {
+            mision: {
+              id: misionId,
+              codigo: 'MIS-2026-0005',
+              tipoMision: 'ATENCION_CUADRILLA',
+              estado: 'RECHAZADA',
+              justificacionRechazo: 'Camión tolva presenta falla hidráulica.',
+              fechaCierre: '2026-11-16T23:15:00.000Z',
+              actualizadoEn: '2026-11-16T23:15:00.000Z',
+            },
+          },
+        },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      } as never);
+
+      const res = await rechazarMision(misionId, {
+        justificacion_rechazo: 'Camión tolva presenta falla hidráulica.',
+        latitud: -39.81422,
+        longitud: -73.24589,
+      });
+
+      expect(apiClient.POST).toHaveBeenCalledWith('/api/misiones/{id}/rechazar', {
+        params: { path: { id: misionId } },
+        body: {
+          justificacion_rechazo: 'Camión tolva presenta falla hidráulica.',
+          latitud: -39.81422,
+          longitud: -73.24589,
+        },
+      });
+      expect(res.exito).toBe(true);
+      expect(res.modoOffline).toBeUndefined();
+      expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: misionId,
+          estado: 'RECHAZADA',
+          sincronizacionPendiente: false,
+        })
+      );
+      expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
+    });
+
+    it('lanza MisionServiceError en 400/403/409 sin encolar en outbox', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: undefined,
+        error: { message: 'La misión no se encuentra en estado DESPACHADA.' },
+        response: new Response(null, { status: 409 }),
+      } as never);
+
+      await expect(
+        rechazarMision('70000000-0000-4000-8000-000000000001', {
+          justificacion_rechazo: 'Falla mecánica en ruta',
+        })
+      ).rejects.toThrow(MisionServiceError);
+
+      expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
+    });
+
+    it('encola RECHAZAR_MISION en outbox y actualiza caché local ante falla de red', async () => {
+      const misionId = '70000000-0000-4000-8000-000000000001';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: misionId,
+        incidenteId: '30000000-0000-4000-8000-000000000001',
+        codigoIncidente: 'INC-2026-0001',
+        tipologia: 'Árbol caído',
+        direccion: 'Av. Picarte 1100',
+        prioridad: 'ALTA',
+        estado: 'DESPACHADA',
+        fechaDespacho: '2026-11-16T22:00:00.000Z',
+        actualizadoEn: '2026-11-16T22:00:00.000Z',
+      });
+      vi.mocked(apiClient.POST).mockRejectedValue(new TypeError('Failed to fetch'));
+
+      const res = await rechazarMision(misionId, {
+        justificacion_rechazo: 'Desperfecto eléctrico en camión',
+      });
+
+      expect(res.exito).toBe(true);
+      expect(res.modoOffline).toBe(true);
+      expect(offlineQueue.encolarAccionOutbox).toHaveBeenCalledWith({
+        tipo: 'RECHAZAR_MISION',
+        url: `/api/misiones/${misionId}/rechazar`,
+        metodo: 'POST',
+        payload: {
+          justificacion_rechazo: 'Desperfecto eléctrico en camión',
+        },
+      });
+      expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: misionId,
+          estado: 'RECHAZADA',
+          sincronizacionPendiente: true,
+        })
+      );
+    });
+
+    it('crea respaldo local en IndexedDB cuando no existía registro previo en persistirRechazoLocal (BUG-H41-PWA-03)', async () => {
+      const misionId = '70000000-0000-4000-8000-000000000099';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue(undefined);
+      vi.mocked(apiClient.POST).mockRejectedValue(new TypeError('Failed to fetch'));
+
+      const res = await rechazarMision(misionId, {
+        justificacion_rechazo: 'Sin caché previa en IndexedDB',
+      });
+
+      expect(res.exito).toBe(true);
+      expect(res.modoOffline).toBe(true);
+      expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: misionId,
+          estado: 'RECHAZADA',
+          sincronizacionPendiente: true,
+          datosAdicionales: expect.objectContaining({
+            justificacionRechazo: 'Sin caché previa en IndexedDB',
+          }),
+        })
+      );
+    });
+
+    it('obtenerDetalleMision mapea justificacionRechazo y omite estadoPatrulla si patrulla es null (BUG-H41-PWA-03)', async () => {
+      const misionId = '70000000-0000-4000-8000-000000000088';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue(undefined);
+      vi.mocked(apiClient.GET).mockResolvedValue({
+        data: {
+          message: 'OK',
+          data: {
+            id: misionId,
+            codigo: 'MIS-2026-0088',
+            titulo: 'Atención cuadrilla',
+            descripcion: 'Despeje',
+            tipoMision: 'ATENCION_CUADRILLA',
+            estado: 'RECHAZADA',
+            prioridad: 'ALTA',
+            justificacionRechazo: 'Motivo persistido en servidor',
+            patrulla: null,
+            cuadrilla: { id: 'c1', nombre: 'Cuadrilla 1', estado: 'DISPONIBLE' },
+            incidente: {
+              id: 'inc-1',
+              codigo: 'INC-2026-0088',
+              tipoAfectacion: 'Árbol caído',
+              direccion: 'Valdivia',
+              estado: 'VERIFICANDO',
+              latitud: -39.81,
+              longitud: -73.24,
+            },
+            bitacoraTiempos: [],
+            reportesTerreno: [],
+            fechaInicio: null,
+            creadoEn: '2026-11-16T22:00:00Z',
+            actualizadoEn: '2026-11-16T23:00:00Z',
+          },
+        },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      } as never);
+
+      const detalle = await obtenerDetalleMision(misionId);
+
+      expect(detalle?.datosAdicionales?.justificacionRechazo).toBe(
+        'Motivo persistido en servidor'
+      );
+      expect(detalle?.datosAdicionales?.estadoPatrulla).toBeUndefined();
+      expect(detalle?.datosAdicionales?.estadoCuadrilla).toBe('DISPONIBLE');
+    });
+
+    it('obtenerDetalleMision consolida d.adjuntos y reportesTerreno[].adjuntos sin duplicados y conserva errores/locales previos (BUG-H43-PWA-01)', async () => {
+      const misionId = '70000000-0000-4000-8000-000000000099';
+      const adjDirecto = {
+        id: 'adj-directo-1',
+        nombreArchivo: 'incidente-directo.jpg',
+        url: '/uploads/evidencia/incidente-directo.jpg',
+        tipoMime: 'image/jpeg',
+        tamanoBytes: 1400,
+        creadoEn: '2026-11-16T22:10:00Z',
+      };
+      const adjReporte = {
+        id: 'adj-rep-1',
+        nombreArchivo: 'reporte.pdf',
+        url: '/uploads/evidencia/reporte.pdf',
+        tipoMime: 'application/pdf',
+        tamanoBytes: 2200,
+        creadoEn: '2026-11-16T22:20:00Z',
+      };
+      const adjConError = {
+        id: 'local-err-1',
+        nombreArchivo: 'fallido.png',
+        url: 'data:image/png;base64,abc',
+        tipoMime: 'image/png',
+        tamanoBytes: 500,
+        creadoEn: '2026-11-16T22:05:00Z',
+        sincronizacionPendiente: false,
+        errorSincronizacion: 'Archivo inválido en servidor.',
+      };
+      const adjPendiente = {
+        id: 'local-pend-1',
+        nombreArchivo: 'cola.jpg',
+        url: 'data:image/jpeg;base64,def',
+        tipoMime: 'image/jpeg',
+        tamanoBytes: 800,
+        creadoEn: '2026-11-16T22:06:00Z',
+        sincronizacionPendiente: true,
+      };
+
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: misionId,
+        incidenteId: 'inc-99',
+        codigoIncidente: 'INC-2026-0099',
+        tipologia: 'Inundación',
+        direccion: 'Valdivia',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-11-16T22:00:00Z',
+        actualizadoEn: '2026-11-16T22:06:00Z',
+        datosAdicionales: {
+          adjuntos: [adjConError, adjPendiente],
+        },
+      });
+
+      vi.mocked(apiClient.GET).mockResolvedValue({
+        data: {
+          message: 'OK',
+          data: {
+            id: misionId,
+            codigo: 'MIS-2026-0099',
+            titulo: 'Bombeo preventivo',
+            descripcion: 'Sector bajo',
+            tipoMision: 'ATENCION_CUADRILLA',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            patrulla: null,
+            cuadrilla: { id: 'c1', nombre: 'Cuadrilla 1', estado: 'EN_MISION' },
+            incidente: {
+              id: 'inc-99',
+              codigo: 'INC-2026-0099',
+              tipoAfectacion: 'Inundación',
+              direccion: 'Valdivia',
+              estado: 'EN_ATENCION',
+              latitud: -39.81,
+              longitud: -73.24,
+            },
+            adjuntos: [adjDirecto, adjReporte],
+            bitacoraTiempos: [],
+            reportesTerreno: [
+              {
+                id: 'rep-99',
+                tipoReporte: 'EVALUACION_PRIORIDAD',
+                adjuntos: [adjReporte],
+              },
+            ],
+            fechaInicio: '2026-11-16T22:01:00Z',
+            creadoEn: '2026-11-16T22:00:00Z',
+            actualizadoEn: '2026-11-16T22:30:00Z',
+          },
+        },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      } as never);
+
+      const detalle = await obtenerDetalleMision(misionId);
+      const adjuntos = (detalle?.datosAdicionales?.adjuntos ?? []) as Array<{
+        id: string;
+        errorSincronizacion?: string;
+      }>;
+
+      expect(adjuntos.map((a) => a.id)).toEqual([
+        'local-err-1',
+        'local-pend-1',
+        'adj-directo-1',
+        'adj-rep-1',
+      ]);
+      expect(adjuntos.find((a) => a.id === 'local-err-1')?.errorSincronizacion).toBe(
+        'Archivo inválido en servidor.'
+      );
     });
   });
 });

@@ -4,6 +4,7 @@ import {
   obtenerMisionesLocales,
   obtenerMisionLocalPorId,
   guardarMisionLocal,
+  limpiarMisionesLocales,
   limpiarAlmacenamientoOffline,
   obtenerEvaluacionMisionCache,
   guardarCatalogoLocal,
@@ -13,6 +14,7 @@ import {
   eliminarAccionOutbox,
   contarAccionesPendientes,
   sincronizarColaOutbox,
+  revertirCierreCuadrillaOptimista,
 } from '../offlineQueue';
 import type { MisionLocal } from '@/types/offline';
 
@@ -137,6 +139,72 @@ describe('offlineQueue (IndexedDB Offline Store)', () => {
     });
   });
 
+  it('respeta el orden causal por misión en sincronizarColaOutbox si una acción previa falla', async () => {
+    const misionId = 'mision-causal-01';
+    const aceptar = await encolarAccionOutbox({
+      tipo: 'ACEPTAR_MISION',
+      url: `/api/misiones/${misionId}/aceptar`,
+      metodo: 'POST',
+      payload: { misionId },
+    });
+    const tipificar = await encolarAccionOutbox({
+      tipo: 'ACTUALIZAR_TIPOLOGIA',
+      url: '/api/incidentes/inc-causal-01/tipologia',
+      metodo: 'PATCH',
+      payload: {
+        misionId,
+        tipoIncidenteId: '40000000-0000-4000-8000-000000000001',
+        justificacion: 'Cambio tras llegada',
+      },
+    });
+
+    const ejecutadas: string[] = [];
+    await sincronizarColaOutbox(async (accion) => {
+      ejecutadas.push(accion.id);
+      return accion.id !== aceptar.id;
+    });
+
+    expect(ejecutadas).toContain(aceptar.id);
+    expect(ejecutadas).not.toContain(tipificar.id);
+
+    await eliminarAccionOutbox(aceptar.id);
+    await eliminarAccionOutbox(tipificar.id);
+  });
+
+  it('preserva cambios locales pendientes en guardarMisionesLocales si hay acciones en outbox', async () => {
+    const misionLocalPendiente: MisionLocal = {
+      ...misionEjemplo,
+      id: 'mision-pendiente-01',
+      incidenteId: 'inc-pendiente-01',
+      tipologia: 'Inundación',
+      sincronizacionPendiente: true,
+      datosAdicionales: { tipologiaEvaluada: true },
+    };
+    await guardarMisionesLocales([misionLocalPendiente]);
+    const accion = await encolarAccionOutbox({
+      tipo: 'ACTUALIZAR_TIPOLOGIA',
+      url: '/api/incidentes/inc-pendiente-01/tipologia',
+      metodo: 'PATCH',
+      payload: { misionId: 'mision-pendiente-01' },
+    });
+
+    await guardarMisionesLocales([
+      {
+        ...misionLocalPendiente,
+        tipologia: 'Caída de árbol',
+        sincronizacionPendiente: false,
+        datosAdicionales: { trabajo: 'Remoto' },
+      },
+    ]);
+
+    const recuperada = await obtenerMisionLocalPorId('mision-pendiente-01');
+    expect(recuperada?.tipologia).toBe('Inundación');
+    expect(recuperada?.sincronizacionPendiente).toBe(true);
+    expect(recuperada?.datosAdicionales?.tipologiaEvaluada).toBe(true);
+
+    await eliminarAccionOutbox(accion.id);
+  });
+
   it('deduplica acciones en outbox con mismo tipo y url (BUG-H36-PWA-04)', async () => {
     const primera = await encolarAccionOutbox({
       tipo: 'ACEPTAR_MISION',
@@ -160,5 +228,281 @@ describe('offlineQueue (IndexedDB Offline Store)', () => {
     expect(accionesMismoTipoUrl[0].payload).toEqual({ latitud: -39.82, longitud: -73.25 });
 
     await eliminarAccionOutbox(primera.id);
+  });
+
+  it('preserva misión EN_CURSO con ACTUALIZAR_TIPOLOGIA en outbox y elimina obsoletas sin pendientes en guardarMisionesLocales (BUG-H37-PWA-03)', async () => {
+    const misionObsoleta: MisionLocal = {
+      ...misionEjemplo,
+      id: 'mision-obsoleta-01',
+      incidenteId: 'inc-obsoleto-01',
+      estado: 'FINALIZADA',
+      sincronizacionPendiente: false,
+    };
+    const misionEnCursoPendiente: MisionLocal = {
+      ...misionEjemplo,
+      id: 'mision-en-curso-tip-01',
+      incidenteId: 'inc-en-curso-tip-01',
+      estado: 'EN_CURSO',
+      tipologia: 'Inundación',
+      sincronizacionPendiente: true,
+      datosAdicionales: { tipologiaEvaluada: true },
+    };
+
+    await guardarMisionesLocales([misionObsoleta, misionEnCursoPendiente]);
+    const accion = await encolarAccionOutbox({
+      tipo: 'ACTUALIZAR_TIPOLOGIA',
+      url: '/api/incidentes/inc-en-curso-tip-01/tipologia',
+      metodo: 'PATCH',
+      payload: {
+        misionId: 'mision-en-curso-tip-01',
+        tipoIncidenteId: '40000000-0000-4000-8000-000000000001',
+        justificacion: 'Inundación constatada en terreno',
+      },
+    });
+
+    // Sincronización trae versión remota desactualizada y ya no incluye misionObsoleta
+    await guardarMisionesLocales([
+      {
+        ...misionEnCursoPendiente,
+        tipologia: 'Caída de árbol',
+        sincronizacionPendiente: false,
+        datosAdicionales: { trabajo: 'Remoto' },
+      },
+    ]);
+
+    const obsoleta = await obtenerMisionLocalPorId('mision-obsoleta-01');
+    const preservada = await obtenerMisionLocalPorId('mision-en-curso-tip-01');
+
+    expect(obsoleta).toBeUndefined();
+    expect(preservada?.estado).toBe('EN_CURSO');
+    expect(preservada?.tipologia).toBe('Inundación');
+    expect(preservada?.sincronizacionPendiente).toBe(true);
+    expect(preservada?.datosAdicionales?.tipologiaEvaluada).toBe(true);
+
+    await eliminarAccionOutbox(accion.id);
+  });
+  it('limpia almacenamiento offline y misiones locales correctamente', async () => {
+    await guardarMisionesLocales([misionEjemplo]);
+    await encolarAccionOutbox({
+      tipo: 'RECHAZAR_MISION',
+      url: '/api/misiones/mision-01/rechazar',
+      metodo: 'POST',
+      payload: { justificacion_rechazo: 'Falla mecánica' },
+    });
+
+    await limpiarMisionesLocales();
+    const misiones = await obtenerMisionesLocales();
+    expect(misiones.length).toBe(0);
+
+    await limpiarAlmacenamientoOffline();
+    const pendientes = await contarAccionesPendientes();
+    expect(pendientes).toBe(0);
+  });
+
+  it('preserva prioridad optimista y reportes locales en guardarMisionesLocales si existe AJUSTAR_PRIORIDAD en outbox (BUG-INT-PWA-09)', async () => {
+    const misionPrioridadPendiente: MisionLocal = {
+      ...misionEjemplo,
+      id: 'mision-prio-pendiente-01',
+      incidenteId: 'inc-prio-pendiente-01',
+      estado: 'EN_CURSO',
+      prioridad: 'CRITICA',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        prioridadEvaluada: true,
+        versionReportePrioridad: 1,
+        reportesPrioridad: [{ versionReporte: 1, prioridadAsignada: 'CRITICA', sincronizado: false }],
+      },
+    };
+
+    await guardarMisionesLocales([misionPrioridadPendiente]);
+    const accion = await encolarAccionOutbox({
+      tipo: 'AJUSTAR_PRIORIDAD',
+      url: '/api/incidentes/inc-prio-pendiente-01/prioridad',
+      metodo: 'PATCH',
+      payload: {
+        misionId: 'mision-prio-pendiente-01',
+        prioridad: 'CRITICA',
+      },
+    });
+
+    await guardarMisionesLocales([
+      {
+        ...misionPrioridadPendiente,
+        prioridad: 'MEDIA',
+        sincronizacionPendiente: false,
+        datosAdicionales: { trabajo: 'Remoto desactualizado' },
+      },
+    ]);
+
+    const recuperada = await obtenerMisionLocalPorId('mision-prio-pendiente-01');
+    expect(recuperada?.prioridad).toBe('CRITICA');
+    expect(recuperada?.sincronizacionPendiente).toBe(true);
+    expect(recuperada?.datosAdicionales?.prioridadEvaluada).toBe(true);
+
+    await eliminarAccionOutbox(accion.id);
+  });
+
+  it('garantiza orden causal FIFO determinista en outbox aunque se encolen múltiples mutaciones en el mismo milisegundo (BUG-INT-PWA-12)', async () => {
+    const misionId = 'mision-fifo-01';
+    const a1 = await encolarAccionOutbox({
+      tipo: 'ACEPTAR_MISION',
+      url: `/api/misiones/${misionId}/aceptar`,
+      metodo: 'POST',
+      payload: { misionId },
+    });
+    const a2 = await encolarAccionOutbox({
+      tipo: 'ACTUALIZAR_TIPOLOGIA',
+      url: '/api/incidentes/inc-fifo-01/tipologia',
+      metodo: 'PATCH',
+      payload: { misionId },
+    });
+    const a3 = await encolarAccionOutbox({
+      tipo: 'AJUSTAR_PRIORIDAD',
+      url: '/api/incidentes/inc-fifo-01/prioridad',
+      metodo: 'PATCH',
+      payload: { misionId, prioridad: 'CRITICA' },
+    });
+
+    const ordenadas = (await obtenerAccionesOutbox()).filter((a) =>
+      [a1.id, a2.id, a3.id].includes(a.id)
+    );
+    expect(ordenadas.map((a) => a.tipo)).toEqual([
+      'ACEPTAR_MISION',
+      'ACTUALIZAR_TIPOLOGIA',
+      'AJUSTAR_PRIORIDAD',
+    ]);
+    expect(Date.parse(a1.timestamp)).toBeLessThan(Date.parse(a2.timestamp));
+    expect(Date.parse(a2.timestamp)).toBeLessThan(Date.parse(a3.timestamp));
+
+    await eliminarAccionOutbox(a1.id);
+    await eliminarAccionOutbox(a2.id);
+    await eliminarAccionOutbox(a3.id);
+  });
+
+  it('bloquea acciones posteriores de la misma misión si falla SUBIR_EVIDENCIA por orden causal (BUG-H43-PWA-04)', async () => {
+    const misionId = 'mision-causal-ev-01';
+    const aEv = await encolarAccionOutbox({
+      tipo: 'SUBIR_EVIDENCIA',
+      url: '/api/evidencia/adjuntos',
+      metodo: 'POST',
+      payload: {
+        adjuntoLocalId: 'local-ev-1',
+        misionId,
+        nombreArchivo: 'foto.jpg',
+        tipoMime: 'image/jpeg',
+        tamanoBytes: 1200,
+        dataUrl: 'data:image/jpeg;base64,abcd',
+      },
+    });
+    const aRep = await encolarAccionOutbox({
+      tipo: 'ENVIAR_REPORTE',
+      url: `/api/misiones/${misionId}/reporte`,
+      metodo: 'POST',
+      payload: {
+        misionId,
+        dictamen: 'REQUIERE_CUADRILLA',
+        resumen_tecnico: 'Evaluación técnica completa en terreno',
+      },
+    });
+
+    const ejecutadas: string[] = [];
+    const res = await sincronizarColaOutbox(async (accion) => {
+      ejecutadas.push(accion.tipo);
+      return accion.tipo !== 'SUBIR_EVIDENCIA';
+    });
+
+    expect(ejecutadas).toEqual(['SUBIR_EVIDENCIA']);
+    expect(res.fallidas).toBeGreaterThanOrEqual(2);
+
+    await eliminarAccionOutbox(aEv.id);
+    await eliminarAccionOutbox(aRep.id);
+  });
+
+  it('preserva timestamp causal original al deduplicar una acción previa para no desplazarla detrás de ENVIAR_REPORTE (BUG-INT-PWA-14)', async () => {
+    const misionId = 'mision-dedup-causal-01';
+    const tipificar = await encolarAccionOutbox({
+      tipo: 'ACTUALIZAR_TIPOLOGIA',
+      url: '/api/incidentes/inc-dedup-01/tipologia',
+      metodo: 'PATCH',
+      payload: { misionId, tipoIncidenteId: 'tipo-1' },
+    });
+    const cerrar = await encolarAccionOutbox({
+      tipo: 'ENVIAR_REPORTE',
+      url: `/api/misiones/${misionId}/reporte`,
+      metodo: 'POST',
+      payload: { dictamen: 'REQUIERE_CUADRILLA' },
+    });
+
+    const tipificarActualizada = await encolarAccionOutbox({
+      tipo: 'ACTUALIZAR_TIPOLOGIA',
+      url: '/api/incidentes/inc-dedup-01/tipologia',
+      metodo: 'PATCH',
+      payload: { misionId, tipoIncidenteId: 'tipo-2' },
+    });
+
+    expect(tipificarActualizada.id).toBe(tipificar.id);
+    expect(tipificarActualizada.timestamp).toBe(tipificar.timestamp);
+
+    const ordenadas = (await obtenerAccionesOutbox()).filter((a) =>
+      [tipificar.id, cerrar.id].includes(a.id)
+    );
+    expect(ordenadas.map((a) => a.tipo)).toEqual([
+      'ACTUALIZAR_TIPOLOGIA',
+      'ENVIAR_REPORTE',
+    ]);
+
+    await eliminarAccionOutbox(tipificar.id);
+    await eliminarAccionOutbox(cerrar.id);
+  });
+
+  it('BUG-H68-PWA-01: revertirCierreCuadrillaOptimista purga IndexedDB y localStorage (sgrai_evaluaciones_mision_v1)', async () => {
+    const misionId = 'mision-rollback-cierre-01';
+    await guardarMisionLocal({
+      id: misionId,
+      incidenteId: 'inc-rb-01',
+      codigoIncidente: 'INC-2026-0099',
+      tipologia: 'Inundación',
+      direccion: 'Valdivia',
+      prioridad: 'ALTA',
+      estado: 'COMPLETADA',
+      fechaDespacho: '2026-11-18T10:00:00Z',
+      actualizadoEn: '2026-11-18T12:00:00Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        trabajo: 'Contención',
+        reporteCuadrillaEnviado: true,
+        reporteCuadrillaEnviadoEn: '2026-11-18T12:00:00Z',
+        reporteCuadrilla: { id: 'rep-cuadrilla-1', sincronizado: false },
+        fechaCierre: '2026-11-18T12:00:00Z',
+        estadoCuadrilla: 'DISPONIBLE',
+        reporteTerrenoId: 'rep-cuadrilla-1',
+        reportesTerreno: [
+          { id: 'rep-cuadrilla-1', tipoReporte: 'REPORTE_CUADRILLA' },
+          { id: 'rep-patrulla-1', tipoReporte: 'VERIFICACION_CIERRE' },
+        ],
+      },
+    });
+
+    expect(obtenerEvaluacionMisionCache(misionId)?.reporteCuadrillaEnviado).toBe(true);
+
+    await revertirCierreCuadrillaOptimista(misionId);
+
+    const recuperada = await obtenerMisionLocalPorId(misionId);
+    expect(recuperada?.estado).toBe('EN_CURSO');
+    expect(recuperada?.sincronizacionPendiente).toBe(false);
+    expect(recuperada?.datosAdicionales?.reporteCuadrillaEnviado).toBeUndefined();
+    expect(recuperada?.datosAdicionales?.reporteCuadrilla).toBeUndefined();
+    expect(recuperada?.datosAdicionales?.fechaCierre).toBeUndefined();
+    expect(recuperada?.datosAdicionales?.reportesTerreno).toEqual([
+      { id: 'rep-patrulla-1', tipoReporte: 'VERIFICACION_CIERRE' },
+    ]);
+
+    const cacheTrasRollback = obtenerEvaluacionMisionCache(misionId);
+    expect(cacheTrasRollback?.reporteCuadrillaEnviado).toBeUndefined();
+    expect(cacheTrasRollback?.reporteCuadrilla).toBeUndefined();
+    expect(cacheTrasRollback?.fechaCierre).toBeUndefined();
+    expect(cacheTrasRollback?.reportesTerreno).toEqual([
+      { id: 'rep-patrulla-1', tipoReporte: 'VERIFICACION_CIERRE' },
+    ]);
   });
 });

@@ -122,7 +122,7 @@ describe('PatrullaMisionDetailPage — Misión de Recuperación (H75)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('recuperacion-en-curso-resumen')).toBeInTheDocument();
+      expect(screen.getByTestId('recuperacion-estado-card')).toBeInTheDocument();
       expect(
         screen.queryByTestId('formularios-reporte-tecnico')
       ).not.toBeInTheDocument();

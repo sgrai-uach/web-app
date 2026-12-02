@@ -2,7 +2,7 @@
 
 Este documento detalla los contratos HTTP y WebSocket consumidos por la aplicación de terreno (`sgrai-pwa`) desde el backend `sgrai-api`.
 
-Todos los tipos TypeScript de estos endpoints se derivan estrictamente de [src/types/api-generated.d.ts](file:///home/zetastormy/Development/SGRAI/web-app/src/types/api-generated.d.ts).
+Todos los tipos TypeScript de estos endpoints se derivan estrictamente de [`src/types/api-generated.d.ts`](../../src/types/api-generated.d.ts).
 
 ---
 
@@ -143,7 +143,45 @@ Retorna la entidad `UsuarioSesion` descrita en el login.
 
 ---
 
-### 2.2 Evaluar Terreno y Asignar/Modificar Prioridad del Incidente (H38)
+### 2.2 Adjuntar Evidencia Multimedia en Terreno (H43)
+- **Historia:** H43
+- **Método:** `POST`
+- **Ruta:** `/api/evidencia/adjuntos`
+- **Permiso RBAC requerido:** `reportes:crear`
+- **Headers:** `Authorization: Bearer <token>`, `Content-Type: multipart/form-data`
+
+#### Request Body (`multipart/form-data`)
+- `file` *(binary, obligatorio)*: Archivo de imagen (`image/jpeg`, `image/png`, `image/webp`), video (`video/mp4`, `video/webm`, `video/quicktime`) o documento (`application/pdf`), con peso máximo de `10 MB`.
+- `incidente_id` *(string UUID, opcional)*: Identificador del incidente asociado.
+- `reporte_terreno_id` *(string UUID, opcional)*: Identificador del reporte de terreno asociado.
+> Al menos uno de `incidente_id` o `reporte_terreno_id` debe enviarse.
+
+#### Response Exitosa (`201 Created`)
+```json
+{
+  "id": "33333333-3333-4333-8333-333333333333",
+  "nombreArchivo": "foto_terreno.webp",
+  "url": "/uploads/evidencia/9f86d081884c7d659a2feaa0c55ad015.webp",
+  "tipoMime": "image/webp",
+  "tamanoBytes": 148200,
+  "incidenteId": "22222222-2222-4222-8222-222222222222",
+  "reporteTerrenoId": null,
+  "creadoEn": "2026-11-17T19:00:00.000Z"
+}
+```
+> El servidor optimiza imágenes a WebP y transcodifica videos a MP4 (720p, `faststart`), devolviendo `url`, `tipoMime` y `tamanoBytes` definitivos. El cliente actualiza el adjunto local con estos valores y consume `/uploads/evidencia/[filename]` con soporte `Accept-Ranges: bytes` (`206 Partial Content`).
+
+#### Códigos de Error y Manejo Offline
+- `400`: Faltan `incidente_id` / `reporte_terreno_id` o formato UUID inválido.
+- `403`: Usuario sin permiso `reportes:crear`.
+- `404`: Incidente o reporte de terreno no encontrado.
+- `413`: Archivo supera los `10 MB`.
+- `415`: Tipo MIME o firma binaria (*magic bytes*) no autorizada.
+- Sin conexión o falla de red (`5xx`): La PWA valida con Zod, comprime imágenes en cliente ($\le 1280\text{px}$), encola `SUBIR_EVIDENCIA` en IndexedDB y sincroniza automáticamente vía `FormData` al recuperar conectividad.
+
+---
+
+### 2.3 Evaluar Terreno y Asignar/Modificar Prioridad del Incidente (H38)
 - **Historia:** H38
 - **Método:** `PATCH`
 - **Ruta:** `/api/incidentes/{id}/prioridad` (y cálculo auxiliar en `POST /api/incidentes/{id}/prioridad/calcular`)
@@ -185,7 +223,7 @@ Retorna la entidad `UsuarioSesion` descrita en el login.
 
 ---
 
-### 2.3 Enviar Informe Técnico de Verificación y Cerrar Misión (H39 / H86)
+### 2.4 Enviar Informe Técnico de Verificación y Cerrar Misión (H39 / H86)
 - **Historia:** H39 (fusión H39 / H86)
 - **Método:** `POST`
 - **Ruta:** `/api/misiones/{id}/reporte`
@@ -221,6 +259,141 @@ Retorna la entidad `UsuarioSesion` descrita en el login.
 
 ---
 
+### 2.5 Rechazo Motivado de Misión en Terreno (H41, H69)
+- **Historia:** H41, H69
+- **Método:** `POST`
+- **Ruta:** `/api/misiones/{id}/rechazar`
+- **Permiso RBAC requerido:** `misiones:terreno:verificar` (Patrulla Verificadora) / `misiones:terreno:ejecutar` (Delegado de Cuadrilla)
+- **Headers:** `Authorization: Bearer <token>`, `Content-Type: application/json`
+
+#### Request Body
+```json
+{
+  "justificacion_rechazo": "Desperfecto mecánico severo en vehículo de traslado.",
+  "latitud": -39.819588,
+  "longitud": -73.245209
+}
+```
+
+> **Regla de Negocio Crítica §3.3:** La justificación es obligatoria y debe contar con un mínimo de **5 caracteres** útiles (y máximo **1000** tras remover espacios en blanco circundantes). Las coordenadas GPS son opcionales y no bloqueantes, pero si se informan deben incluir paridad (`latitud` y `longitud`).
+
+#### Response Exitosa (200 OK)
+```json
+{
+  "message": "Misión rechazada exitosamente. La cuadrilla ha vuelto a estado DISPONIBLE y el incidente ha retornado a VERIFICANDO para su reasignación.",
+  "data": {
+    "mision": {
+      "id": "60000000-0000-4000-8000-000000000001",
+      "codigo": "MIS-2026-0001",
+      "tipoMision": "ATENCION_CUADRILLA",
+      "estado": "RECHAZADA",
+      "justificacionRechazo": "Desperfecto mecánico severo en vehículo de traslado.",
+      "fechaCierre": "2026-11-01T21:05:00.000Z",
+      "actualizadoEn": "2026-11-01T21:05:00.000Z"
+    },
+    "cuadrilla": {
+      "id": "50000000-0000-4000-8000-000000000001",
+      "nombre": "Cuadrilla Vías y Canales 1",
+      "estado": "DISPONIBLE"
+    },
+    "incidente": {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "codigo": "INC-2026-0001",
+      "estado": "VERIFICANDO",
+      "prioridad": "ALTA"
+    }
+  }
+}
+```
+
+#### Códigos de Error HTTP
+- `400 Bad Request`: Formato de carga inválido, body vacío, justificación menor a 5 caracteres o coordenadas GPS sin paridad (`VALIDATION_ERROR`).
+- `401 Unauthorized`: Token de sesión ausente, inválido o expirado.
+- `403 Forbidden`: Operador sin rol o sin permiso (`misiones:terreno:verificar` para patrulla o `misiones:terreno:ejecutar` para cuadrilla), o sin pertenencia a la unidad asignada.
+- `404 Not Found`: Identificador de misión no registrado en el sistema.
+- `409 Conflict`: La misión ya no se encuentra en estado `DESPACHADA`, el incidente asociado ya está en estado terminal (`RESUELTO` / `NO_ABORDABLE`) o no posee unidad compatible.
+
+#### Efectos Colaterales en Tiempo Real (Socket.io)
+Al procesar exitosamente el rechazo, el backend emite el evento `mision:rechazada` hacia `encargado`, `sala:encargados`, `supervisor` y la sala de la unidad (`cuadrilla:{id}` o `patrulla:{id}`):
+```json
+{
+  "misionId": "60000000-0000-4000-8000-000000000001",
+  "codigo": "MIS-2026-0001",
+  "tipoMision": "ATENCION_CUADRILLA",
+  "motivo": "Desperfecto mecánico severo en vehículo de traslado.",
+  "justificacionRechazo": "Desperfecto mecánico severo en vehículo de traslado.",
+  "cuadrillaId": "50000000-0000-4000-8000-000000000001",
+  "cuadrillaNombre": "Cuadrilla Vías y Canales 1",
+  "patrullaId": null,
+  "patrullaNombre": null,
+  "incidenteId": "30000000-0000-4000-8000-000000000001",
+  "incidenteCodigo": "INC-2026-0001",
+  "rechazadoPorId": "d0000000-0000-4000-8000-000000000001",
+  "rechazadoEn": "2026-11-01T21:05:00.000Z"
+}
+```
+Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para reasignar la misión a otra unidad disponible.
+
+#### Comportamiento Offline-First
+- En caso de pérdida de señal o error de red, la PWA valida localmente con Zod (`rechazoMisionSchema`), persiste el estado `RECHAZADA` con `sincronizacionPendiente: true` en IndexedDB y almacena la mutación `RECHAZAR_MISION` en `outbox`.
+- El badge de conectividad refleja de inmediato `1 pendiente` y el worker/hook `useConnectivity` reintenta la mutación al recuperar la conexión.
+
+---
+
+### 2.6 Cierre de Misión e Informe Técnico Final de Cuadrilla (H68)
+- **Endpoint:** `POST /api/misiones/{id}/cerrar`
+- **Permiso RBAC requerido:** `misiones:terreno:ejecutar` (y pertenencia operativa a la cuadrilla asignada, salvo rol Administrador).
+- **Precondición de estado:** La misión debe encontrarse en estado `EN_CURSO`.
+- **Nota de alcance:** No incluye campos ni derivación de Ficha FIBE (propia de la Patrulla Verificadora). Al completar el cierre, el incidente permanece en `EN_ATENCION` a la espera de resolución final en Centro de Mando (H86).
+
+#### Request Body
+```json
+{
+  "resumen_faenas": "Despeje integral de alcantarilla obstruida e instalación de barrera de contención.",
+  "horas_hombre": 6.5,
+  "estado_terreno": "CONTROLADO",
+  "materiales_consumidos": [
+    {
+      "recurso_id": "b0000000-0000-4000-8000-000000000010",
+      "cantidad": 15,
+      "unidad": "sacos",
+      "observacion": "Muro de contención sector sur"
+    }
+  ],
+  "observaciones": "Calzada habilitada al tránsito.",
+  "danos_estimados": "Solera poniente con desgaste superficial.",
+  "requiere_apoyo_adicional": false,
+  "adjunto_ids": ["f0000000-0000-4000-8000-000000000001"],
+  "adjuntos": [],
+  "latitud": -39.819588,
+  "longitud": -73.245209
+}
+```
+- **Reglas de validación:**
+  - `resumen_faenas`: obligatorio, mínimo 15 caracteres útiles (`trim()`).
+  - `horas_hombre`: obligatorio, finito, mínimo efectivo `0.01` y máximo `1000`.
+  - `estado_terreno`: `FINALIZADO | CONTROLADO | ESTABLE | REQUIERE_SEGUIMIENTO | CRITICO | INACCESIBLE`.
+  - `materiales_consumidos`: opcional (máx. 50 ítems), `cantidad` entero `>= 1`, sin `recurso_id` duplicados (normalizado case-insensitive). Solo acepta insumos consumibles (no recursos individuales ni en `EN_MANTENCION`).
+
+#### Response Exitosa (`201 Created`)
+- Ejecuta transacción atómica en `sgrai-api`: crea `reporte_terreno` (`tipo_reporte = 'REPORTE_CUADRILLA'`), descuenta stock en `recurso` y `cuadrilla_recurso`, vincula `adjunto`, transiciona `mision.estado = 'COMPLETADA'` con `fecha_cierre`, libera `cuadrilla.estado = 'DISPONIBLE'` (si no tiene otra misión activa) y registra hito `MISION_COMPLETADA`.
+- Retorna `{ message, data: { reporteTerreno, mision, cuadrilla, incidente, recursosActualizados, hito } }`.
+
+#### Códigos de Error HTTP
+- `400 Bad Request`: Error de validación Zod o intento de descontar recurso individual.
+- `401 Unauthorized`: Token JWT ausente o expirado.
+- `403 Forbidden`: Sin permiso `misiones:terreno:ejecutar`, cuadrilla ajena o adjunto de otro incidente.
+- `404 Not Found`: Misión, recurso o adjunto inexistente.
+- `409 Conflict`: Misión no está `EN_CURSO`, stock insuficiente, recurso en `EN_MANTENCION` o adjunto ya vinculado.
+- `422 Unprocessable Entity`: Error semántico no encolable en flujo offline.
+
+#### Comportamiento Offline-First
+- Sin red o ante fallos `5xx`, `cierreCuadrillaService` encola `CERRAR_FAENA` en IndexedDB (`outbox`) con `_adjuntosPendientesLocalIds`, actualiza la misión localmente como `COMPLETADA` (`sincronizacionPendiente: true`) y guarda `reporteCuadrilla`.
+- Al recuperar conectividad, `useConnectivity` resuelve primero las mutaciones `SUBIR_EVIDENCIA` precedentes; si alguna falla transitoriamente, pospone `CERRAR_FAENA` sin perder evidencias.
+- Ante rechazo terminal (`400/403/404/409/422`), `useConnectivity` ejecuta `revertirCierreCuadrillaOptimista` (limpiando IndexedDB y `sgrai_evaluaciones_mision_v1`), reconcilia con `obtenerDetalleMision` y emite `sgrai:sync-error`.
+
+---
+
 ## 3. Protocolo WebSocket en Tiempo Real
 
 - **Librería cliente:** `socket.io-client`
@@ -250,17 +423,30 @@ Retorna la entidad `UsuarioSesion` descrita en el login.
    - **Evento emitido `telemetria:posicion` (H70):**
      ```json
      {
-       "unidadId": "unidad-01",
+       "unidadId": "f1000000-0000-4000-8000-000000000050",
        "tipoUnidad": "PATRULLA", // o "CUADRILLA"
        "lat": -39.81422,
        "lng": -73.24589,
-       "precisionMetros": 8.5,
-       "velocidad": 12.3,
-       "timestamp": "2026-10-27T16:05:00Z"
+       "timestamp": "2026-10-27T16:05:00.000Z",
+       "rumbo": 180,
+       "precision": 8.5,
+       "velocidad": 12.3
      }
      ```
 
-3. **Conclusión de Operativo de Recuperación (H75):**
+3. **Actualización de Estado de Cuadrilla (`cuadrilla:actualizada`, H41 / H68):**
+   - **Sala escuchada:** `cuadrilla:{cuadrillaId}` (y salas de monitoreo `encargado`, `sala:encargados`, `supervisor`, `mapa`).
+   - **Payload recibido:**
+     ```json
+     {
+       "id": "50000000-0000-4000-8000-000000000001",
+       "nombre": "Cuadrilla Vías y Canales 1",
+       "estado": "DISPONIBLE"
+     }
+     ```
+   - **Efecto en PWA:** `useTerrenoSocket` actualiza la caché local y despacha `sgrai:mision-sincronizada` para refrescar la disponibilidad de la unidad tras cierre o rechazo de misión.
+
+4. **Conclusión de Operativo de Recuperación (H75):**
    - Cuando el Encargado decreta el cierre (`POST /api/eventos-atp/recuperacion/{id}/cerrar` desde `sgrai-web`), `sgrai-api` emite hacia la sala `patrulla:{patrullaId}`:
      - `mision:actualizada` con estado `COMPLETADA`.
      - `patrulla:actualizada` con estado `DISPONIBLE`.
