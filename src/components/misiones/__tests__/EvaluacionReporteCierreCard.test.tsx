@@ -345,4 +345,79 @@ describe('EvaluacionReporteCierreCard (H39)', () => {
     rerender(<EvaluacionReporteCierreCard misionActual={misionYaEnviada} />);
     expect(screen.getByAltText('Miniatura de miniatura-cierre.jpg')).toBeInTheDocument();
   });
+
+  it('BUG-H31-PWA-03 y 05: sincroniza familias desde H38, deriva personas_afectadas solo lectura, corrige 2da familia al activar FIBE y no duplica alertas', () => {
+    const { rerender } = render(
+      <EvaluacionReporteCierreCard misionActual={misionConPrioridadMock} />
+    );
+
+    const misionConFamiliasActualizadas: MisionLocal = {
+      ...misionConPrioridadMock,
+      datosAdicionales: {
+        ...misionConPrioridadMock.datosAdicionales,
+        reportesTerreno: [
+          {
+            tipoReporte: 'EVALUACION_PRIORIDAD',
+            personasAfectadas: 4,
+            evaluacion: {
+              familias: [
+                {
+                  id: 'fam-a',
+                  referencia: 'Familia A',
+                  nucleoFamiliarTotal: 4,
+                  cantidadNinos: 1,
+                  cantidadAdultosMayores: 0,
+                  personasDiscapacitadas: 0,
+                  personasElectrodependientes: 0,
+                  mascotasAfectadas: 0,
+                  nivelCompromisoVivienda: 'MODERADO',
+                  contactoNombre: 'Ana',
+                  contactoTelefono: '+56911111111',
+                },
+                {
+                  id: 'fam-b',
+                  referencia: 'Familia B',
+                  nucleoFamiliarTotal: 0,
+                  cantidadNinos: 0,
+                  cantidadAdultosMayores: 0,
+                  personasDiscapacitadas: 0,
+                  personasElectrodependientes: 0,
+                  mascotasAfectadas: 0,
+                  nivelCompromisoVivienda: 'SIN_DANO',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+
+    rerender(<EvaluacionReporteCierreCard misionActual={misionConFamiliasActualizadas} />);
+
+    // personas_afectadas sincronizado y en modo solo lectura
+    const personasInput = screen.getByLabelText(/Personas damnificadas \/ afectadas/i) as HTMLInputElement;
+    expect(personasInput.value).toBe('4');
+    expect(personasInput.readOnly).toBe(true);
+
+    // Activar switch FIBE -> debe corregir Familia B de 0 a 1 (total 5)
+    fireEvent.click(
+      screen.getByRole('switch', {
+        name: /Requiere Asistencia Social \(Levantamiento Ficha FIBE\)/i,
+      })
+    );
+    expect(personasInput.value).toBe('5');
+
+    // Completar resumen técnico válido pero dejar contacto de Familia B vacío -> única alerta de error
+    fireEvent.change(screen.getByLabelText(/Resumen técnico del siniestro/i), {
+      target: { value: 'Evaluación técnica completa con afectación de dos familias.' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Enviar Reporte y Cerrar Tarea/i })
+    );
+
+    const alertasFamilia = screen
+      .getAllByRole('alert')
+      .filter((el) => el.textContent?.includes('Familia #2'));
+    expect(alertasFamilia).toHaveLength(1);
+  });
 });

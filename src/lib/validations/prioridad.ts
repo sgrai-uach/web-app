@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { validarRutChileno } from './rut';
+import { formatearRut, validarRutChileno } from './rut';
 import type {
   EvaluacionTerrenoPrioridadForm,
   FamiliaAfectadaItem,
@@ -57,6 +57,12 @@ const contadorEnteroSchema = z
   .int({ message: 'Debe ser un número entero.' })
   .min(0, { message: 'El valor no puede ser negativo.' })
   .max(999, { message: 'El valor excede el límite permitido.' });
+
+const contadorElectrodependientesSchema = z
+  .number({ message: 'Debe ser un número válido.' })
+  .int({ message: 'Debe ser un número entero.' })
+  .min(0, { message: 'El valor no puede ser negativo.' })
+  .max(500, { message: 'La cantidad de electrodependientes no puede superar 500.' });
 
 export interface ContadoresFamiliaLimites {
   nucleoFamiliarTotal: number;
@@ -124,7 +130,7 @@ export const familiaAfectadaSchema = z
     cantidadNinos: contadorEnteroSchema,
     cantidadAdultosMayores: contadorEnteroSchema,
     personasDiscapacitadas: contadorEnteroSchema,
-    personasElectrodependientes: contadorEnteroSchema,
+    personasElectrodependientes: contadorElectrodependientesSchema,
     mascotasAfectadas: contadorEnteroSchema,
     nivelCompromisoVivienda: z.enum(NIVELES_COMPROMISO_VIVIENDA),
     contactoNombre: z
@@ -144,7 +150,8 @@ export const familiaAfectadaSchema = z
       .trim()
       .max(20, 'El RUT de contacto no puede superar 20 caracteres.')
       .optional()
-      .default(''),
+      .default('')
+      .transform((val) => (val && validarRutChileno(val) ? formatearRut(val, false) : val)),
   })
   .superRefine((data, ctx) => {
     validarLimitesNucleoFamiliar(data, ctx);
@@ -173,7 +180,10 @@ export function validarCoherenciaFamiliaTerreno(
     errores.personasDiscapacitadas =
       'Las personas con discapacidad no pueden superar el total de integrantes.';
   }
-  if (fam.personasElectrodependientes > fam.nucleoFamiliarTotal) {
+  if (fam.personasElectrodependientes > 500) {
+    errores.personasElectrodependientes =
+      'Las personas electrodependientes no pueden superar 500.';
+  } else if (fam.personasElectrodependientes > fam.nucleoFamiliarTotal) {
     errores.personasElectrodependientes =
       'Las personas electrodependientes no pueden superar el total de integrantes.';
   }

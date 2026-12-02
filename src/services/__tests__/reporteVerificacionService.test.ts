@@ -269,6 +269,23 @@ describe('reporteVerificacionService (H39)', () => {
                 email: 'p1@valdivia.cl',
                 rut: '11.111.111-1',
               },
+              detallesEvaluacion: {
+                familias: [
+                  {
+                    id: 'fam-1',
+                    referencia: 'Casa 1',
+                    nucleoFamiliarTotal: 3,
+                    cantidadNinos: 1,
+                    cantidadAdultosMayores: 0,
+                    personasDiscapacitadas: 0,
+                    personasElectrodependientes: 0,
+                    mascotasAfectadas: 0,
+                    nivelCompromisoVivienda: 'MODERADO',
+                    contactoNombre: 'Ana',
+                    contactoTelefono: '+56911111111',
+                  },
+                ],
+              },
               adjuntos: [],
               creadoEn: '2026-11-16T01:00:00Z',
             },
@@ -282,6 +299,8 @@ describe('reporteVerificacionService (H39)', () => {
       expect(cierre?.evaluador?.nombre).toBe('Personal 1');
       expect(cierre?.personas_afectadas).toBe(3);
       expect(cierre?.requiere_asistencia_social).toBe(true);
+      expect(cierre?.familias).toHaveLength(1);
+      expect(cierre?.familias?.[0]?.contactoNombre).toBe('Ana');
     });
   });
 });

@@ -26,6 +26,7 @@ import {
   PRIORIDADES_CANONICAS,
   calcularPrioridadSugerida,
   consolidarEvaluacionFamilias,
+  validarCoherenciaFamiliaTerreno,
 } from '@/lib/validations/prioridad';
 import {
   asignarPrioridadEnTerreno,
@@ -342,6 +343,24 @@ export function EvaluacionPrioridadCard({
         'La justificación técnica es obligatoria y debe contener al menos 5 caracteres al modificar la prioridad sugerida.'
       );
       return;
+    }
+
+    for (let idx = 0; idx < evaluacion.familias.length; idx++) {
+      const fam = evaluacion.familias[idx];
+      const erroresFam = validarCoherenciaFamiliaTerreno(fam, false);
+      const primerCampo = Object.keys(erroresFam)[0];
+      if (primerCampo) {
+        setErrorValidacion(`Familia #${idx + 1}: ${erroresFam[primerCampo]}`);
+        const el =
+          primerCampo === 'contactoRut'
+            ? document.getElementById(`fam-contacto-rut-${fam.id}`)
+            : null;
+        if (el) {
+          el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          el.focus?.();
+        }
+        return;
+      }
     }
 
     setModalConfirmacionAbierto(true);

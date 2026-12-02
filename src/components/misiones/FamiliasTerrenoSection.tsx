@@ -42,14 +42,15 @@ type CampoContador =
 
 function obtenerRangoContadorFamilia(
   fam: FamiliaAfectadaItem,
-  campo: CampoContador
+  campo: CampoContador,
+  contactoObligatorio = false
 ): { min: number; max: number } {
   const { totalEtarios, minimoNucleo, cupoEtarioDisponible } =
     calcularLimitesFamilia(fam);
 
   switch (campo) {
     case 'nucleoFamiliarTotal':
-      return { min: minimoNucleo, max: 999 };
+      return { min: Math.max(contactoObligatorio ? 1 : 0, minimoNucleo), max: 999 };
     case 'cantidadNinos':
       return { min: 0, max: fam.cantidadNinos + cupoEtarioDisponible };
     case 'cantidadAdultosMayores':
@@ -57,7 +58,7 @@ function obtenerRangoContadorFamilia(
     case 'personasDiscapacitadas':
       return { min: 0, max: fam.nucleoFamiliarTotal };
     case 'personasElectrodependientes':
-      return { min: 0, max: fam.nucleoFamiliarTotal };
+      return { min: 0, max: Math.min(500, fam.nucleoFamiliarTotal) };
     case 'mascotasAfectadas':
       return { min: 0, max: 999 };
     default: {
@@ -110,7 +111,7 @@ export function FamiliasTerrenoSection({
     campo: CampoContador,
     delta: number
   ) => {
-    const { min, max } = obtenerRangoContadorFamilia(fam, campo);
+    const { min, max } = obtenerRangoContadorFamilia(fam, campo, contactoObligatorio);
     const siguienteValor = Math.max(min, Math.min(max, fam[campo] + delta));
     actualizarFamilia(fam.id, { [campo]: siguienteValor });
   };
@@ -209,7 +210,11 @@ export function FamiliasTerrenoSection({
                     },
                   ].map((item) => {
                     const valorActual = fam[item.campo];
-                    const { min, max } = obtenerRangoContadorFamilia(fam, item.campo);
+                    const { min, max } = obtenerRangoContadorFamilia(
+                      fam,
+                      item.campo,
+                      contactoObligatorio
+                    );
                     return (
                       <div key={item.campo} className={styles.counterCard}>
                         <div className={styles.counterLabelGroup}>
@@ -269,6 +274,21 @@ export function FamiliasTerrenoSection({
                 {errores.nucleoFamiliarTotal && (
                   <p className={styles.errorText} role="alert">
                     {errores.nucleoFamiliarTotal}
+                  </p>
+                )}
+                {errores.cantidadNinos && (
+                  <p className={styles.errorText} role="alert">
+                    {errores.cantidadNinos}
+                  </p>
+                )}
+                {errores.personasDiscapacitadas && (
+                  <p className={styles.errorText} role="alert">
+                    {errores.personasDiscapacitadas}
+                  </p>
+                )}
+                {errores.personasElectrodependientes && (
+                  <p className={styles.errorText} role="alert">
+                    {errores.personasElectrodependientes}
                   </p>
                 )}
 

@@ -109,12 +109,23 @@ export function EvaluacionReporteCierreCard({
 
   const [personasEditadasManualmente, setPersonasEditadasManualmente] =
     useState<boolean>(false);
+  const [familiasEditadasManualmente, setFamiliasEditadasManualmente] =
+    useState<boolean>(false);
 
-  const [form, setForm] = useState<ReporteVerificacionTerrenoForm>(() => ({
-    ...VALORES_INICIALES_REPORTE_VERIFICACION,
-    personas_afectadas: infoPersonasPrevias.cantidad,
-    familias: familiasPrevias,
-  }));
+  const [form, setForm] = useState<ReporteVerificacionTerrenoForm>(() => {
+    const sumaInicial = familiasPrevias.reduce(
+      (acc, f) => acc + f.nucleoFamiliarTotal,
+      0
+    );
+    return {
+      ...VALORES_INICIALES_REPORTE_VERIFICACION,
+      personas_afectadas:
+        familiasPrevias.length > 0 && sumaInicial > 0
+          ? sumaInicial
+          : infoPersonasPrevias.cantidad,
+      familias: familiasPrevias,
+    };
+  });
 
   const [guardando, setGuardando] = useState<boolean>(false);
   const [errorValidacion, setErrorValidacion] = useState<string | null>(null);
@@ -139,15 +150,37 @@ export function EvaluacionReporteCierreCard({
     setAdjuntosEvidencia(extraerAdjuntosDeMision(misionActual));
   }, [misionActual]);
 
-  // Sincronizar personas_afectadas desde HU-38 si el usuario no ha modificado el campo manualmente
+  // Sincronizar personas_afectadas y familias desde HU-38 si el usuario no las ha modificado manualmente
   useEffect(() => {
-    if (!yaEnviado && !personasEditadasManualmente) {
-      setForm((prev) => ({
+    if (yaEnviado) return;
+    setForm((prev) => {
+      const siguienteFamilias = familiasEditadasManualmente
+        ? prev.familias || []
+        : familiasPrevias;
+      const sumaFamilias = siguienteFamilias.reduce(
+        (acc, f) => acc + f.nucleoFamiliarTotal,
+        0
+      );
+      const siguientePersonas =
+        siguienteFamilias.length > 0 && sumaFamilias > 0
+          ? sumaFamilias
+          : personasEditadasManualmente
+            ? prev.personas_afectadas
+            : infoPersonasPrevias.cantidad;
+
+      return {
         ...prev,
-        personas_afectadas: infoPersonasPrevias.cantidad,
-      }));
-    }
-  }, [infoPersonasPrevias.cantidad, yaEnviado, personasEditadasManualmente]);
+        familias: siguienteFamilias,
+        personas_afectadas: siguientePersonas,
+      };
+    });
+  }, [
+    infoPersonasPrevias.cantidad,
+    familiasPrevias,
+    yaEnviado,
+    personasEditadasManualmente,
+    familiasEditadasManualmente,
+  ]);
 
   // Cerrar modal de confirmación automáticamente si la misión se cierra o deshabilita concurrentemente
   useEffect(() => {
@@ -212,7 +245,50 @@ export function EvaluacionReporteCierreCard({
 
   const resumenValido = resumenLimpio.length >= RESUMEN_TECNICO_MIN;
   const motivoValido = !esNoAbordable || motivoLimpio.length >= MOTIVO_NO_ABORDABLE_MIN;
-  const formularioValido = resumenValido && motivoValido && form.personas_afectadas >= 0;
+  const sumaIntegrantesFamilias = (form.familias || []).reduce(
+    (acc, f) => acc + f.nucleoFamiliarTotal,
+    0
+  );
+  const tieneFamiliasDeclaradas =
+    (form.familias?.length ?? 0) > 0 && sumaIntegrantesFamilias > 0;
+
+  const errorFamiliasValidacion: { mensaje: string; fieldId?: string } | null = (() => {
+    const familiasActuales = form.familias || [];
+    if (form.requiere_asistencia_social && familiasActuales.length === 0) {
+      return {
+        mensaje:
+          'Cuando se requiere asistencia social (posterior FIBE), debe declarar al menos una familia afectada con sus datos de contacto preliminares.',
+      };
+    }
+
+    for (let i = 0; i < familiasActuales.length; i++) {
+      const fam = familiasActuales[i];
+      const erroresFam = validarCoherenciaFamiliaTerreno(
+        fam,
+        form.requiere_asistencia_social
+      );
+      const primerCampo = Object.keys(erroresFam)[0];
+      if (primerCampo) {
+        const mapaFieldId: Record<string, string> = {
+          contactoNombre: `fam-contacto-nombre-${fam.id}`,
+          contactoTelefono: `fam-contacto-telefono-${fam.id}`,
+          contactoRut: `fam-contacto-rut-${fam.id}`,
+        };
+        return {
+          mensaje: `Familia #${i + 1}: ${erroresFam[primerCampo]}`,
+          fieldId: mapaFieldId[primerCampo],
+        };
+      }
+    }
+
+    return null;
+  })();
+
+  const formularioValido =
+    resumenValido &&
+    motivoValido &&
+    form.personas_afectadas >= 0 &&
+    !errorFamiliasValidacion;
 
   const ajustarPersonas = (delta: number) => {
     setPersonasEditadasManualmente(true);
@@ -272,31 +348,16 @@ export function EvaluacionReporteCierreCard({
       return;
     }
 
-    const familiasActuales = form.familias || [];
-    if (form.requiere_asistencia_social) {
-      if (familiasActuales.length === 0) {
-        setErrorValidacion(
-          'Cuando se requiere asistencia social (posterior FIBE), debe declarar al menos una familia afectada con sus datos de contacto preliminares.'
-        );
-        return;
-      }
-      for (let i = 0; i < familiasActuales.length; i++) {
-        const erroresFam = validarCoherenciaFamiliaTerreno(familiasActuales[i], true);
-        const primerError = Object.values(erroresFam)[0];
-        if (primerError) {
-          setErrorValidacion(`Familia #${i + 1}: ${primerError}`);
-          return;
+    if (errorFamiliasValidacion) {
+      setErrorValidacion(errorFamiliasValidacion.mensaje);
+      if (typeof document !== 'undefined' && errorFamiliasValidacion.fieldId) {
+        const el = document.getElementById(errorFamiliasValidacion.fieldId);
+        if (el) {
+          el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          el.focus?.();
         }
       }
-    } else if (familiasActuales.length > 0) {
-      for (let i = 0; i < familiasActuales.length; i++) {
-        const erroresFam = validarCoherenciaFamiliaTerreno(familiasActuales[i], false);
-        const primerError = Object.values(erroresFam)[0];
-        if (primerError) {
-          setErrorValidacion(`Familia #${i + 1}: ${primerError}`);
-          return;
-        }
-      }
+      return;
     }
 
     setModalConfirmacionAbierto(true);
@@ -411,6 +472,31 @@ export function EvaluacionReporteCierreCard({
                     : 'No requiere asistencia social'
                 }
               />
+
+              {Array.isArray(reporteExistente.familias) &&
+                reporteExistente.familias.length > 0 && (
+                  <CampoResumenReporte
+                    label="Catastro Preliminar por Familia"
+                    valor={
+                      <ul
+                        data-testid="resumen-familias-cierre"
+                        style={{ margin: 0, paddingLeft: '18px' }}
+                      >
+                        {reporteExistente.familias.map((fam, idx) => (
+                          <li key={fam.id || idx}>
+                            Familia #{idx + 1}
+                            {fam.referencia ? ` (${fam.referencia})` : ''}:{' '}
+                            {fam.nucleoFamiliarTotal} integrante(s)
+                            {fam.contactoNombre
+                              ? ` · Contacto: ${fam.contactoNombre}${fam.contactoTelefono ? ` (${fam.contactoTelefono})` : ''}`
+                              : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    }
+                    esBloqueTexto
+                  />
+                )}
 
               {reporteExistente.danos_estimados && (
                 <CampoResumenReporte
@@ -614,12 +700,13 @@ export function EvaluacionReporteCierreCard({
               </label>
 
               <NotaInformativaReporte testId="nota-personas-previas">
-                Rescatado de la evaluación de prioridad previa; puede modificarlo
-                si constató un número distinto
-                {infoPersonasPrevias.evaluadorNombre
-                  ? ` (evaluación previa registrada por ${infoPersonasPrevias.evaluadorNombre})`
-                  : ''}
-                .
+                {tieneFamiliasDeclaradas
+                  ? `Calculado automáticamente como la suma de integrantes de las ${form.familias?.length} familia(s) declarada(s) en el catastro preliminar.`
+                  : `Rescatado de la evaluación de prioridad previa; puede modificarlo si constató un número distinto${
+                      infoPersonasPrevias.evaluadorNombre
+                        ? ` (evaluación previa registrada por ${infoPersonasPrevias.evaluadorNombre})`
+                        : ''
+                    }.`}
               </NotaInformativaReporte>
 
               <div className={styles.personasControlRow}>
@@ -627,7 +714,12 @@ export function EvaluacionReporteCierreCard({
                   type="button"
                   className={styles.counterBtn}
                   onClick={() => ajustarPersonas(-1)}
-                  disabled={deshabilitado || guardando || form.personas_afectadas <= 0}
+                  disabled={
+                    deshabilitado ||
+                    guardando ||
+                    tieneFamiliasDeclaradas ||
+                    form.personas_afectadas <= 0
+                  }
                   aria-label="Disminuir personas damnificadas"
                 >
                   <Minus size={18} aria-hidden="true" />
@@ -642,7 +734,8 @@ export function EvaluacionReporteCierreCard({
                   inputMode="numeric"
                   className={styles.personasNumberInput}
                   value={form.personas_afectadas}
-                  disabled={deshabilitado || guardando}
+                  readOnly={tieneFamiliasDeclaradas}
+                  disabled={deshabilitado || guardando || tieneFamiliasDeclaradas}
                   onChange={(e) => handleCambioPersonasInput(e.target.value)}
                 />
 
@@ -650,7 +743,12 @@ export function EvaluacionReporteCierreCard({
                   type="button"
                   className={styles.counterBtn}
                   onClick={() => ajustarPersonas(1)}
-                  disabled={deshabilitado || guardando || form.personas_afectadas >= 5000}
+                  disabled={
+                    deshabilitado ||
+                    guardando ||
+                    tieneFamiliasDeclaradas ||
+                    form.personas_afectadas >= 5000
+                  }
                   aria-label="Aumentar personas damnificadas"
                 >
                   <Plus size={18} aria-hidden="true" />
@@ -707,7 +805,9 @@ export function EvaluacionReporteCierreCard({
               etiqueta="Requiere Asistencia Social (Levantamiento Ficha FIBE)"
               textoActivo="Sí"
               textoInactivo="No"
-              onChange={(siguienteEstado) =>
+              onChange={(siguienteEstado) => {
+                setFamiliasEditadasManualmente(true);
+                setErrorValidacion(null);
                 setForm((prev) => {
                   const familiasActuales = prev.familias || [];
                   let familiasActualizadas = familiasActuales;
@@ -731,7 +831,7 @@ export function EvaluacionReporteCierreCard({
                   } else if (
                     siguienteEstado &&
                     familiasActuales.length === 1 &&
-                    familiasActuales[0].nucleoFamiliarTotal === 0
+                    familiasActuales[0].nucleoFamiliarTotal < 1
                   ) {
                     familiasActualizadas = [
                       {
@@ -739,14 +839,27 @@ export function EvaluacionReporteCierreCard({
                         nucleoFamiliarTotal: Math.max(1, prev.personas_afectadas),
                       },
                     ];
+                  } else if (siguienteEstado && familiasActuales.length > 1) {
+                    familiasActualizadas = familiasActuales.map((fam) =>
+                      fam.nucleoFamiliarTotal < 1
+                        ? { ...fam, nucleoFamiliarTotal: 1 }
+                        : fam
+                    );
                   }
+                  const sumaFamilias = familiasActualizadas.reduce(
+                    (acc, f) => acc + f.nucleoFamiliarTotal,
+                    0
+                  );
                   return {
                     ...prev,
                     requiere_asistencia_social: siguienteEstado,
                     familias: familiasActualizadas,
+                    ...(familiasActualizadas.length > 0
+                      ? { personas_afectadas: sumaFamilias }
+                      : {}),
                   };
-                })
-              }
+                });
+              }}
             />
 
             <FamiliasTerrenoSection
@@ -760,6 +873,7 @@ export function EvaluacionReporteCierreCard({
               permitirListaVacia={!form.requiere_asistencia_social}
               disabled={deshabilitado || guardando}
               onChange={(familiasActualizadas) => {
+                setFamiliasEditadasManualmente(true);
                 const totalFamilias = familiasActualizadas.reduce(
                   (acc, f) => acc + f.nucleoFamiliarTotal,
                   0
@@ -767,9 +881,10 @@ export function EvaluacionReporteCierreCard({
                 setForm((prev) => ({
                   ...prev,
                   familias: familiasActualizadas,
-                  ...(familiasActualizadas.length > 0
-                    ? { personas_afectadas: totalFamilias }
-                    : {}),
+                  personas_afectadas:
+                    familiasActualizadas.length > 0
+                      ? totalFamilias
+                      : infoPersonasPrevias.cantidad,
                 }));
                 setErrorValidacion(null);
               }}
@@ -827,25 +942,11 @@ export function EvaluacionReporteCierreCard({
               Para enviar el reporte falta completar:{' '}
               {!resumenValido
                 ? `resumen técnico (${resumenLimpio.length}/${RESUMEN_TECNICO_MIN} caracteres mínimos)`
-                : `motivo de no abordabilidad (${motivoLimpio.length}/${MOTIVO_NO_ABORDABLE_MIN} caracteres mínimos)`}
+                : !motivoValido
+                  ? `motivo de no abordabilidad (${motivoLimpio.length}/${MOTIVO_NO_ABORDABLE_MIN} caracteres mínimos)`
+                  : errorFamiliasValidacion?.mensaje || 'datos de familias afectadas'}
               .
             </p>
-          )}
-
-          {errorValidacion && (
-            <div
-              role="alert"
-              style={{
-                padding: '10px 12px',
-                backgroundColor: 'var(--color-danger-bg, #FFEBEE)',
-                border: '1px solid var(--color-danger, #D32F2F)',
-                color: 'var(--color-danger, #D32F2F)',
-                fontSize: '0.8125rem',
-                fontWeight: 500,
-              }}
-            >
-              {errorValidacion}
-            </div>
           )}
 
           <Button

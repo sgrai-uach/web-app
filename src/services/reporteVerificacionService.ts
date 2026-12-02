@@ -4,6 +4,7 @@ import {
   guardarMisionLocal,
 } from '@/services/offlineQueue';
 import { obtenerCoordenadasOpcionales } from '@/services/misionesService';
+import { formatearRut, validarRutChileno } from '@/lib/validations/rut';
 import {
   crearReporteVerificacionSchema,
   DICTAMENES_ATENCION,
@@ -16,6 +17,7 @@ import type {
   DictamenAtencion,
   EstadoTerrenoVerificacion,
   EvaluadorReporteTerreno,
+  FamiliaAfectadaItem,
   MisionLocal,
   ReporteVerificacionTerrenoLocal,
 } from '@/types/offline';
@@ -106,6 +108,29 @@ export function obtenerReporteVerificacionMision(
           typeof adj.tamanoBytes === 'number' ? adj.tamanoBytes : undefined,
       }));
 
+      const detallesEval =
+        cierreRemoto.detallesEvaluacion &&
+        typeof cierreRemoto.detallesEvaluacion === 'object'
+          ? (cierreRemoto.detallesEvaluacion as Record<string, unknown>)
+          : undefined;
+      const evalObj =
+        cierreRemoto.evaluacion && typeof cierreRemoto.evaluacion === 'object'
+          ? (cierreRemoto.evaluacion as Record<string, unknown>)
+          : undefined;
+      const familiasRemotas = Array.isArray(detallesEval?.familias)
+        ? (detallesEval.familias as FamiliaAfectadaItem[])
+        : Array.isArray(cierreRemoto.familias)
+          ? (cierreRemoto.familias as FamiliaAfectadaItem[])
+          : Array.isArray(evalObj?.familias)
+            ? (evalObj.familias as FamiliaAfectadaItem[])
+            : Array.isArray(
+                  (mision.datosAdicionales.reporteVerificacion as Record<string, unknown> | undefined)
+                    ?.familias
+                )
+              ? ((mision.datosAdicionales.reporteVerificacion as Record<string, unknown>)
+                  .familias as FamiliaAfectadaItem[])
+              : undefined;
+
       return {
         id: typeof cierreRemoto.id === 'string' ? cierreRemoto.id : undefined,
         misionId: mision.id,
@@ -134,6 +159,7 @@ export function obtenerReporteVerificacionMision(
         requiere_asistencia_social: Boolean(
           cierreRemoto.requiereAsistenciaSocial
         ),
+        ...(familiasRemotas ? { familias: familiasRemotas } : {}),
         adjuntoIds: adjuntos
           .map((a) => a.id)
           .filter((id): id is string => typeof id === 'string'),
@@ -217,6 +243,16 @@ export async function enviarReporteVerificacionTerreno(
       : null;
   const danosLimpio = validado.danos_estimados?.trim() || null;
   const observacionesLimpio = validado.observaciones?.trim() || null;
+  const familiasNormalizadas = (validado.familias || []).map((fam) => {
+    const rutLimpio = fam.contactoRut?.trim() || '';
+    return {
+      ...fam,
+      contactoRut:
+        rutLimpio && validarRutChileno(rutLimpio)
+          ? formatearRut(rutLimpio, false)
+          : rutLimpio,
+    };
+  });
 
   const payloadMutacion: CrearReporteVerificacionPayload = {
     dictamen: validado.dictamen,
@@ -229,8 +265,8 @@ export async function enviarReporteVerificacionTerreno(
     requiere_asistencia_social: validado.requiere_asistencia_social,
     adjuntoIds: validado.adjuntoIds || [],
     adjuntos: validado.adjuntos || [],
-    ...(validado.familias && validado.familias.length > 0
-      ? { familias: validado.familias }
+    ...(familiasNormalizadas.length > 0
+      ? { familias: familiasNormalizadas }
       : {}),
     ...(typeof latitud === 'number' && typeof longitud === 'number'
       ? { latitud, longitud }
@@ -258,7 +294,7 @@ export async function enviarReporteVerificacionTerreno(
       danos_estimados: danosLimpio || '',
       observaciones: observacionesLimpio || '',
       requiere_asistencia_social: validado.requiere_asistencia_social,
-      familias: validado.familias || [],
+      familias: familiasNormalizadas,
       adjuntoIds: validado.adjuntoIds || [],
       adjuntos: validado.adjuntos || [],
       ...(evaluadorFinal ? { evaluador: evaluadorFinal } : {}),
@@ -292,6 +328,12 @@ export async function enviarReporteVerificacionTerreno(
       personasAfectadas: reporte.personas_afectadas,
       danosEstimados: reporte.danos_estimados || null,
       observaciones: reporte.observaciones || null,
+      ...(reporte.familias && reporte.familias.length > 0
+        ? {
+            familias: reporte.familias,
+            detallesEvaluacion: { familias: reporte.familias },
+          }
+        : {}),
       adjuntos: reporte.adjuntos,
       ...(reporte.evaluador ? { evaluador: reporte.evaluador } : {}),
       creadoEn: reporte.creadoEn,

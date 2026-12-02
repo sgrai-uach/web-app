@@ -4,7 +4,9 @@ import {
   asignarPrioridadSchema,
   calcularPrioridadSugerida,
   familiaAfectadaSchema,
+  validarCoherenciaFamiliaTerreno,
 } from '../prioridad';
+import { validarRutChileno, formatearRut } from '../rut';
 
 describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
   describe('calcularPrioridadSugerida', () => {
@@ -193,6 +195,65 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
         personasElectrodependientes: 4,
       });
       expect(resElectro.success).toBe(false);
+    });
+
+    it('BUG-H31-PWA-04: rechaza RUT con prefijos basura como "RUT: 12.345.678-5", normaliza con formatearRut y limita electrodependientes a 500', () => {
+      expect(validarRutChileno('RUT: 12.345.678-5')).toBe(false);
+      expect(validarRutChileno('12.345.678-5')).toBe(true);
+      expect(formatearRut('12.345.678-k', false)).toBe('12345678-K');
+
+      const resBasura = familiaAfectadaSchema.safeParse({
+        nucleoFamiliarTotal: 2,
+        cantidadNinos: 0,
+        cantidadAdultosMayores: 0,
+        personasDiscapacitadas: 0,
+        personasElectrodependientes: 0,
+        mascotasAfectadas: 0,
+        nivelCompromisoVivienda: 'SIN_DANO',
+        contactoRut: 'RUT: 12.345.678-5',
+      });
+      expect(resBasura.success).toBe(false);
+
+      const resNormalizado = familiaAfectadaSchema.safeParse({
+        nucleoFamiliarTotal: 2,
+        cantidadNinos: 0,
+        cantidadAdultosMayores: 0,
+        personasDiscapacitadas: 0,
+        personasElectrodependientes: 0,
+        mascotasAfectadas: 0,
+        nivelCompromisoVivienda: 'SIN_DANO',
+        contactoRut: '12.345.678-5',
+      });
+      expect(resNormalizado.success).toBe(true);
+      if (resNormalizado.success) {
+        expect(resNormalizado.data.contactoRut).toBe('12345678-5');
+      }
+
+      const resElectro501 = familiaAfectadaSchema.safeParse({
+        nucleoFamiliarTotal: 600,
+        cantidadNinos: 0,
+        cantidadAdultosMayores: 0,
+        personasDiscapacitadas: 0,
+        personasElectrodependientes: 501,
+        mascotasAfectadas: 0,
+        nivelCompromisoVivienda: 'SIN_DANO',
+      });
+      expect(resElectro501.success).toBe(false);
+
+      const errCoherencia = validarCoherenciaFamiliaTerreno(
+        {
+          id: 'f1',
+          nucleoFamiliarTotal: 600,
+          cantidadNinos: 0,
+          cantidadAdultosMayores: 0,
+          personasDiscapacitadas: 0,
+          personasElectrodependientes: 501,
+          mascotasAfectadas: 0,
+          nivelCompromisoVivienda: 'SIN_DANO',
+        },
+        false
+      );
+      expect(errCoherencia.personasElectrodependientes).toContain('500');
     });
   });
 });
