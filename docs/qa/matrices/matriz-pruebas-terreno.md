@@ -24,19 +24,20 @@
 | **TC-11** | H40 | `cuadrilla/misiones/[id]` | Online / Offline | Presionar "Aceptar Asignación" como Delegado de Cuadrilla. | Misión transiciona a `EN_CURSO` (`EN_MISION` / `EN_ATENCION`), emite Toast homologado y habilita H42. Si offline, encola `ACEPTAR_MISION` en `outbox`. | APROBADO |
 | **TC-12** | H41 | `RechazoMisionModal` | Online / Offline | Rechazo motivado de cuadrilla con justificación $\ge 5$ caracteres. | Encola rechazo en `outbox`, remueve de bandeja de faenas activas. | APROBADO |
 | **TC-13** | H42 | `cuadrilla/misiones/[id]` | Online / Offline | Presionar "Llegada a Terreno" tras aceptar la asignación (`EN_CURSO`). | Captura coordenadas GPS (o contingencia), estampa `LLEGADA_TERRENO`, emite Toast y muestra panel "En Trabajos de Terreno". | APROBADO |
-| **TC-14** | H43 | `CargaEvidenciaCard` | Online / Offline | Capturar foto (4 MB), grabar video (MP4/WebM/MOV $\le 10$ MB) o adjuntar PDF; probar rechazo $> 10$ MB o MIME inválido. | Comprime fotos en cliente a JPEG $\le 1280$px; videos/PDF pasan íntegros; valida MIME/10 MB; encola `SUBIR_EVIDENCIA` en `outbox` si offline y sincroniza vía `FormData` (`file`, `incidente_id`, `reporte_terreno_id`). | APROBADO |
+| **TC-14** | H43 | `CargaEvidenciaCard` | Online / Offline | Capturar foto (4 MB), grabar video (MP4/WebM/MOV $\le 10$ MB) o adjuntar PDF; probar rechazo $> 10$ MB o MIME inválido. | Comprime fotos en cliente a JPEG $\le 1280$px; videos/PDF pasan íntegros; valida MIME/10 MB; encola `SUBIR_EVIDENCIA` en `outbox` si offline y sincroniza vía `FormData` (`file`, `incidente_id`, `reporte_terreno_id`). *(Re-Test QA H43 aprobado el 26/11/2026 tras resolver BUG-H43-PWA-01..06)*. | APROBADO |
 | **TC-15** | H44 | `SolicitudApoyoModal` | Online / Offline | Solicitar maquinaria pesada con motivo de 10 caracteres. | Modal valida $\ge 5$ caracteres, encola solicitud estructurada (`POST /misiones/{id}/apoyo`). | APROBADO |
 | **TC-16** | H68 | `CierreFaenaForm` | Online / Offline | Registrar observaciones y rendir 2 materiales consumidos (combustible, sacos). | Encola cierre en `outbox`, transiciona a `FINALIZADA` y libera cuadrilla. | APROBADO |
-| **TC-17** | H70 | `useTelemetry` | Online | Misión activa en curso. | Activa `watchPosition` de alta precisión, transmite coordenadas cada 15 segundos. | APROBADO |
+| **TC-17** | H70 | `useTelemetry` | Online / Offline | Misión activa `EN_CURSO` en patrulla o cuadrilla. | Activa sondeo controlado `getCurrentPosition` de alta precisión (`enableHighAccuracy: true`, `timeout: 10000`, `maximumAge: 30000`), emite `telemetria:posicion` cada 30 segundos y retransmite silenciosamente al reconectar. | APROBADO |
 | **TC-18** | Core | `offlineQueue` / `useConnectivity` | Transición Offline $\to$ Online | Desconectar red celular, ejecutar acciones, reconectar red. | Badge muestra pendientes en gris carbón; al volver señal, sincroniza cola y cambia a verde sage. | APROBADO |
+| **TC-19** | H33 | `PrevencionMisionCard` / `PatrullaMisionDetailPage` / `notificacionesService` | Online / Offline | Recibir evento `prevencion:actualizada`, abrir misión `PREVENCION` sin incidente (§3.4), verificar recursos trazados por `mision_id` y aceptar misión. | Banner muestra código de evento y recursos; detalle muestra punto crítico y materiales separados por tipo sin desplegar formularios H37/H38/H39; patrulla adopta `EN_PREVENCION` y perfil muestra `En prevención`. | APROBADO |
 
 ---
 
 ## 2. Resumen de Ejecución Automatizada
 
-- **Total de Suites de Prueba (Test Files):** 62
-- **Total de Pruebas Unitarias e Integración:** 348
-- **Tasa de Aprobación:** 100% (348 aprobadas, 0 fallidas)
+- **Total de Suites de Prueba (Test Files):** 73
+- **Total de Pruebas Unitarias e Integración:** 485
+- **Tasa de Aprobación:** 100% (485 aprobadas, 0 fallidas)
 - **Cobertura de Requerimientos y Reglas de Negocio:**
   - Prohibición de emojis en UI / uso exclusivo de `lucide-react`: Cumplido.
   - Esquinas rectas en botones, modales e inputs (`--radius-none: 0px`): Cumplido.

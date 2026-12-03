@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  AlertCircle,
   MapPin,
   MapPinCheck,
   Map,
@@ -13,6 +14,7 @@ import {
   CheckCircle2,
   WifiOff,
   Archive,
+  ShieldCheck,
   XCircle,
   History,
   Send,
@@ -23,12 +25,15 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { EstadoBadge } from '@/components/misiones/EstadoBadge';
 import {
   ConnectionStatusBadge,
   type ConnectionStatus,
 } from '@/components/common/ConnectionStatusBadge';
+import { obtenerVarianteChipPrioridad } from '@/lib/utils/chipVariants';
 import {
+  esMisionDePrevencion,
   formatearPrioridad,
   formatearFechaHora24h,
   formatearTipologia,
@@ -45,8 +50,8 @@ export interface MisionDetalleTopBarProps {
 }
 
 /**
- * Barra superior estandarizada compartida entre las vistas de detalle de
- * Patrulla Verificadora y Delegado de Cuadrilla.
+ * Barra superior estandarizada (teal oscuro #14505A) compartida entre las vistas
+ * de detalle de Patrulla Verificadora y Cuadrilla Operativa.
  */
 export function MisionDetalleTopBar({
   backHref,
@@ -80,7 +85,7 @@ export interface MisionDetalleHeaderCardProps {
 }
 
 /**
- * Ficha principal de identificación de misión con borde lateral teal institucional,
+ * Ficha principal de identificación de misión con borde superior mint institucional,
  * tipología formateada, ubicación con acceso al mapa, trabajo y fechas operativas.
  */
 export function MisionDetalleHeaderCard({
@@ -91,29 +96,43 @@ export function MisionDetalleHeaderCard({
   fechaCierre,
   onVerMapa,
 }: MisionDetalleHeaderCardProps) {
-  const normPrioridad = mision.prioridad?.toUpperCase() || '';
-  let prioridadClase = styles.priorityNeutro;
-  if (normPrioridad === 'CRITICA') {
-    prioridadClase = styles.priorityCritica;
-  } else if (normPrioridad === 'ALTA') {
-    prioridadClase = styles.priorityAlta;
-  }
+  const esPrevencion = esMisionDePrevencion(mision);
 
   return (
     <div className={styles.missionHeader}>
       <div className={styles.headerRow}>
         <div className={styles.codeArea}>
+          {esPrevencion ? (
+            <ShieldCheck
+              size={20}
+              color="var(--color-primary-teal-dark, #14505A)"
+              aria-hidden="true"
+            />
+          ) : (
+            <AlertCircle
+              size={20}
+              color="var(--color-primary-teal, #1B6F7D)"
+              aria-hidden="true"
+            />
+          )}
           <span className={styles.code}>{mision.codigoIncidente}</span>
-          <span className={`${styles.priorityChip} ${prioridadClase}`}>
+          <Chip variant={obtenerVarianteChipPrioridad(mision.prioridad)} size="md">
             {formatearPrioridad(mision.prioridad)}
-          </span>
+          </Chip>
+          {esPrevencion && (
+            <Chip variant="teal" size="md">
+              Prevención territorial
+            </Chip>
+          )}
         </div>
-        <EstadoBadge estado={mision.estado} />
+        <EstadoBadge estado={mision.estado} size="md" />
       </div>
 
       <div className={styles.detailGrid}>
         <div className={styles.sectionBlock}>
-          <span className={styles.itemLabel}>Tipo</span>
+          <span className={styles.itemLabel}>
+            {esPrevencion ? 'Operación preventiva' : 'Tipo'}
+          </span>
           <span className={`${styles.itemValue} ${styles.itemValueBold}`}>
             {formatearTipologia(mision.tipologia)}
           </span>
@@ -193,6 +212,8 @@ export interface MisionEstadoActivoCardProps {
   mensajeOffline: string;
   mensajeConfirmacion?: string | null;
   estadosCanonicos: EstadoCanonicoItem[];
+  indicadorEstado?: React.ReactNode;
+  avisoAdicional?: React.ReactNode;
 }
 
 /**
@@ -207,6 +228,8 @@ export function MisionEstadoActivoCard({
   mensajeOffline,
   mensajeConfirmacion,
   estadosCanonicos,
+  indicadorEstado,
+  avisoAdicional,
 }: MisionEstadoActivoCardProps) {
   return (
     <section className={styles.enTrayectoCard} aria-label={ariaLabel}>
@@ -215,10 +238,23 @@ export function MisionEstadoActivoCard({
           {icono}
           <h2 className={styles.enTrayectoTitle}>{titulo}</h2>
         </div>
-        <span className={styles.activeStatusChip}>Misión activa</span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          {indicadorEstado}
+          <Chip variant="success" size="sm">
+            Misión activa
+          </Chip>
+        </div>
       </div>
 
       <div className={styles.enTrayectoContent}>
+        {avisoAdicional}
         {sincronizacionPendiente ? (
           <div className={styles.offlineQueueBanner} role="status">
             <WifiOff size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
@@ -256,6 +292,7 @@ export interface MisionNoEncontradaCardProps {
   pendingCount: number;
   onRetry: () => void;
   descripcion: string;
+  ctaLabel?: string;
 }
 
 /**
@@ -268,6 +305,7 @@ export function MisionNoEncontradaCard({
   pendingCount,
   onRetry,
   descripcion,
+  ctaLabel = 'Volver a la bandeja',
 }: MisionNoEncontradaCardProps) {
   return (
     <div className={styles.container}>
@@ -281,9 +319,26 @@ export function MisionNoEncontradaCard({
       <div className={styles.notFoundCard} role="alert">
         <p className={styles.notFoundTitle}>Misión no encontrada</p>
         <p className={styles.notFoundDescription}>{descripcion}</p>
-        <Link href={backHref} className={styles.notFoundBackLink}>
-          Volver a la bandeja
-        </Link>
+        {ctaLabel && (
+          <Link
+            href={backHref}
+            style={{
+              display: 'inline-block',
+              marginTop: 'var(--space-4)',
+              padding: 'var(--space-2) var(--space-4)',
+              background: 'var(--color-primary-teal)',
+              color: 'var(--color-white)',
+              textDecoration: 'none',
+              fontWeight: 600,
+              fontSize: '0.875rem',
+              borderRadius: 0,
+              minHeight: '48px',
+              lineHeight: '48px',
+            }}
+          >
+            {ctaLabel}
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -372,7 +427,6 @@ export function MisionDespachoActionsCard({
     </section>
   );
 }
-
 /**
  * Pie informativo estandarizado cuando la misión o la unidad están en modo solo lectura.
  */
@@ -386,7 +440,6 @@ export function MisionSoloLecturaNotice() {
     </div>
   );
 }
-
 export interface MisionRechazoBannerProps {
   titulo: string;
   justificacion?: string | null;

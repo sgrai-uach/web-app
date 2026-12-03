@@ -6,10 +6,13 @@ import { ChevronRight, CheckCircle, Clock } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { sincronizarMisiones } from '@/services/misionesService';
 import { EstadoBadge } from '@/components/misiones/EstadoBadge';
+import { Chip } from '@/components/ui/Chip';
 import {
   formatearPrioridad,
   formatearFechaHora24h,
   ordenarMisionesPorPrioridadYFecha,
+  esMisionDePrevencion,
+  formatearTipologia,
 } from '@/lib/utils/formatters';
 import type { MisionLocal } from '@/types/offline';
 import styles from './TerrenoSiguienteMision.module.css';
@@ -32,7 +35,7 @@ export function TerrenoSiguienteMision() {
         }
 
         const misiones = await sincronizarMisiones({
-          tipoMision: esCuadrilla ? 'ATENCION_CUADRILLA' : 'VERIFICACION',
+          ...(esCuadrilla ? { tipoMision: 'ATENCION_CUADRILLA' as const } : {}),
           patrullaId: !esCuadrilla ? usuario?.unidadId || undefined : undefined,
           cuadrillaId: esCuadrilla ? usuario?.unidadId || undefined : undefined,
         });
@@ -60,11 +63,17 @@ export function TerrenoSiguienteMision() {
 
     window.addEventListener('sgrai:mision_asignada', handleActualizar);
     window.addEventListener('sgrai:mision_actualizada', handleActualizar);
+    window.addEventListener('sgrai:mision-sincronizada', handleActualizar);
+    window.addEventListener('sgrai:mision-rechazada', handleActualizar);
+    window.addEventListener('sgrai:outbox-synced', handleActualizar);
 
     return () => {
       cancelado = true;
       window.removeEventListener('sgrai:mision_asignada', handleActualizar);
       window.removeEventListener('sgrai:mision_actualizada', handleActualizar);
+      window.removeEventListener('sgrai:mision-sincronizada', handleActualizar);
+      window.removeEventListener('sgrai:mision-rechazada', handleActualizar);
+      window.removeEventListener('sgrai:outbox-synced', handleActualizar);
     };
   }, [esCuadrilla, tieneUnidadAsignada, usuario?.unidadId]);
 
@@ -132,9 +141,14 @@ export function TerrenoSiguienteMision() {
                   <span className={`${styles.priorityChip} ${prioridadClase}`}>
                     {formatearPrioridad(mision.prioridad)}
                   </span>
+                  {esMisionDePrevencion(mision) && (
+                    <Chip variant="teal" size="sm">
+                      Prevención
+                    </Chip>
+                  )}
                   <EstadoBadge estado={mision.estado} />
                 </div>
-                <div className={styles.typology}>{mision.tipologia}</div>
+                <div className={styles.typology}>{formatearTipologia(mision.tipologia)}</div>
                 <div className={styles.timestampRow}>
                   <Clock size={12} aria-hidden="true" />
                   <span>

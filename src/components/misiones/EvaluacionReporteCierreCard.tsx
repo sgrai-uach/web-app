@@ -9,24 +9,28 @@ import {
   Users,
   Plus,
   Minus,
-  Info,
   HeartHandshake,
   FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { CargaEvidenciaCard } from './CargaEvidenciaCard';
 import { ModalConfirmacionReporteCierre } from './ModalConfirmacionReporteCierre';
 import {
   AlertaFeedbackReporte,
   CampoResumenReporte,
+  ContadorCaracteresReporte,
+  NotaInformativaReporte,
   ResumenReporteTerreno,
+  SwitchReporteTerreno,
   formatearAutorReporte,
   type FeedbackReporteState,
 } from './ReporteTerrenoBase';
 import {
   DICTAMENES_ATENCION,
+  ESTADOS_TERRENO_VERIFICACION,
   MOTIVO_NO_ABORDABLE_MIN,
   RESUMEN_TECNICO_MIN,
   VALORES_INICIALES_REPORTE_VERIFICACION,
@@ -37,17 +41,27 @@ import {
   obtenerReporteVerificacionMision,
   type ResultadoEnvioReporteVerificacion,
 } from '@/services/reporteVerificacionService';
-import { formatearDictamenAtencion } from '@/lib/utils/formatters';
+import {
+  formatearDictamenAtencion,
+  formatearEstadoTerreno,
+} from '@/lib/utils/formatters';
 import { extraerAdjuntosDeMision } from '@/services/offlineQueue';
 import type {
   AdjuntoLocal,
   DictamenAtencion,
+  EstadoTerrenoVerificacion,
   MisionLocal,
   ReporteVerificacionTerrenoForm,
 } from '@/types/offline';
 import styles from './EvaluacionReporteCierreCard.module.css';
 
 const TEXTAREA_MAX = 2000;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function esUuidValido(val?: string | null): val is string {
+  return typeof val === 'string' && UUID_REGEX.test(val.trim());
+}
 
 export interface EvaluacionReporteCierreCardProps {
   misionActual: MisionLocal;
@@ -63,6 +77,7 @@ export function EvaluacionReporteCierreCard({
 }: EvaluacionReporteCierreCardProps) {
   const motivoId = useId();
   const resumenId = useId();
+  const estadoTerrenoId = useId();
   const personasId = useId();
   const danosId = useId();
   const observacionesId = useId();
@@ -97,10 +112,20 @@ export function EvaluacionReporteCierreCard({
     extraerAdjuntosDeMision(misionActual)
   );
   const reporteTerrenoIdActual =
-    typeof misionActual.datosAdicionales?.reporteTerrenoId === 'string'
-      ? misionActual.datosAdicionales.reporteTerrenoId
+    typeof misionActual.datosAdicionales?.reporteTerrenoId === 'string' &&
+    misionActual.datosAdicionales.reporteTerrenoId.trim().length > 0
+      ? misionActual.datosAdicionales.reporteTerrenoId.trim()
+      : undefined;
+  const incidenteIdActual =
+    typeof misionActual.incidenteId === 'string' &&
+    misionActual.incidenteId.trim().length > 0
+      ? misionActual.incidenteId.trim()
       : undefined;
   const [feedback, setFeedback] = useState<FeedbackReporteState | null>(null);
+
+  useEffect(() => {
+    setAdjuntosEvidencia(extraerAdjuntosDeMision(misionActual));
+  }, [misionActual]);
 
   // Sincronizar personas_afectadas desde HU-38 si el usuario no ha modificado el campo manualmente
   useEffect(() => {
@@ -111,6 +136,13 @@ export function EvaluacionReporteCierreCard({
       }));
     }
   }, [infoPersonasPrevias.cantidad, yaEnviado, personasEditadasManualmente]);
+
+  // Cerrar modal de confirmación automáticamente si la misión se cierra o deshabilita concurrentemente
+  useEffect(() => {
+    if ((yaEnviado || deshabilitado) && modalConfirmacionAbierto) {
+      setModalConfirmacionAbierto(false);
+    }
+  }, [yaEnviado, deshabilitado, modalConfirmacionAbierto]);
 
   const fechaReporteCierre =
     reporteExistente?.creadoEn ||
@@ -123,6 +155,44 @@ export function EvaluacionReporteCierreCard({
     String(
       misionActual?.datosAdicionales?.dictamenVerificacion || 'REQUIERE_CUADRILLA'
     );
+
+  const adjuntosResumenCierre = useMemo<AdjuntoLocal[]>(() => {
+    const mapa = new Map<string, AdjuntoLocal>();
+    const existentesReporte = Array.isArray(reporteExistente?.adjuntos)
+      ? reporteExistente.adjuntos
+      : [];
+
+    existentesReporte.forEach((a, idx) => {
+      const id = a.id || `rep-adj-${idx}`;
+      if (!mapa.has(id)) {
+        mapa.set(id, {
+          id,
+          nombreArchivo: a.nombreArchivo || `Adjunto #${idx + 1}`,
+          url: typeof a.url === 'string' ? a.url : '',
+          tipoMime:
+            typeof a.tipoMime === 'string'
+              ? a.tipoMime
+              : 'application/octet-stream',
+          tamanoBytes: typeof a.tamanoBytes === 'number' ? a.tamanoBytes : 0,
+          creadoEn: fechaReporteCierre || misionActual.actualizadoEn,
+          sincronizacionPendiente: false,
+        });
+      }
+    });
+
+    for (const adj of adjuntosEvidencia) {
+      if (adj.id && !mapa.has(adj.id)) {
+        mapa.set(adj.id, adj);
+      }
+    }
+
+    return Array.from(mapa.values());
+  }, [
+    adjuntosEvidencia,
+    fechaReporteCierre,
+    misionActual.actualizadoEn,
+    reporteExistente,
+  ]);
 
   const esNoAbordable = form.dictamen === 'NO_ABORDABLE';
   const resumenLimpio = form.resumen_tecnico.trim();
@@ -231,20 +301,6 @@ export function EvaluacionReporteCierreCard({
     }
   };
 
-  const contadorResumenClase =
-    resumenLimpio.length === 0
-      ? ''
-      : resumenValido
-        ? styles.counterValid
-        : styles.counterInvalid;
-
-  const contadorMotivoClase =
-    motivoLimpio.length === 0
-      ? ''
-      : motivoValido
-        ? styles.counterValid
-        : styles.counterInvalid;
-
   return (
     <div
       className={styles.container}
@@ -296,6 +352,13 @@ export function EvaluacionReporteCierreCard({
                 esBloqueTexto
               />
 
+              {reporteExistente.estado_terreno && (
+                <CampoResumenReporte
+                  label="Estado del Terreno"
+                  valor={formatearEstadoTerreno(reporteExistente.estado_terreno)}
+                />
+              )}
+
               <CampoResumenReporte
                 label="Personas Damnificadas"
                 valor={reporteExistente.personas_afectadas}
@@ -324,6 +387,18 @@ export function EvaluacionReporteCierreCard({
                   valor={reporteExistente.observaciones}
                   esBloqueTexto
                 />
+              )}
+
+              {adjuntosResumenCierre.length > 0 && (
+                <div style={{ marginTop: 'var(--space-2, 8px)' }}>
+                  <CargaEvidenciaCard
+                    misionId={misionActual.id}
+                    incidenteId={incidenteIdActual}
+                    reporteTerrenoId={reporteExistente?.id || reporteTerrenoIdActual}
+                    adjuntos={adjuntosResumenCierre}
+                    soloLectura
+                  />
+                </div>
               )}
             </>
           )}
@@ -419,12 +494,12 @@ export function EvaluacionReporteCierreCard({
                     aria-describedby={`${motivoId}-counter`}
                     className={styles.textareaField}
                   />
-                  <div id={`${motivoId}-counter`} className={styles.counterRow}>
-                    <span>Mínimo {MOTIVO_NO_ABORDABLE_MIN} caracteres</span>
-                    <span className={contadorMotivoClase || undefined}>
-                      {motivoLimpio.length} / {TEXTAREA_MAX}
-                    </span>
-                  </div>
+                  <ContadorCaracteresReporte
+                    id={`${motivoId}-counter`}
+                    actual={motivoLimpio.length}
+                    minimo={MOTIVO_NO_ABORDABLE_MIN}
+                    maximo={TEXTAREA_MAX}
+                  />
                 </div>
               </div>
             )}
@@ -457,12 +532,33 @@ export function EvaluacionReporteCierreCard({
                 aria-describedby={`${resumenId}-counter`}
                 className={styles.textareaField}
               />
-              <div id={`${resumenId}-counter`} className={styles.counterRow}>
-                <span>Mínimo {RESUMEN_TECNICO_MIN} caracteres</span>
-                <span className={contadorResumenClase || undefined}>
-                  {resumenLimpio.length} / {TEXTAREA_MAX}
-                </span>
-              </div>
+              <ContadorCaracteresReporte
+                id={`${resumenId}-counter`}
+                actual={resumenLimpio.length}
+                minimo={RESUMEN_TECNICO_MIN}
+                maximo={TEXTAREA_MAX}
+              />
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <Select
+                id={estadoTerrenoId}
+                label="Estado del terreno"
+                requiredIndicator
+                value={form.estado_terreno ?? 'ESTABLE'}
+                disabled={deshabilitado || guardando}
+                onChange={(e) => {
+                  setForm((prev) => ({
+                    ...prev,
+                    estado_terreno: e.target.value as EstadoTerrenoVerificacion,
+                  }));
+                  setErrorValidacion(null);
+                }}
+                options={ESTADOS_TERRENO_VERIFICACION.map((opcion) => ({
+                  value: opcion,
+                  label: formatearEstadoTerreno(opcion),
+                }))}
+              />
             </div>
           </div>
 
@@ -478,21 +574,14 @@ export function EvaluacionReporteCierreCard({
                 Personas damnificadas / afectadas <span className={styles.requiredMark}>*</span>
               </label>
 
-              <div className={styles.infoNote} role="note" data-testid="nota-personas-previas">
-                <Info
-                  size={16}
-                  aria-hidden="true"
-                  style={{ flexShrink: 0, marginTop: '2px' }}
-                />
-                <span>
-                  Rescatado de la evaluación de prioridad previa; puede modificarlo
-                  si constató un número distinto
-                  {infoPersonasPrevias.evaluadorNombre
-                    ? ` (evaluación previa registrada por ${infoPersonasPrevias.evaluadorNombre})`
-                    : ''}
-                  .
-                </span>
-              </div>
+              <NotaInformativaReporte testId="nota-personas-previas">
+                Rescatado de la evaluación de prioridad previa; puede modificarlo
+                si constató un número distinto
+                {infoPersonasPrevias.evaluadorNombre
+                  ? ` (evaluación previa registrada por ${infoPersonasPrevias.evaluadorNombre})`
+                  : ''}
+                .
+              </NotaInformativaReporte>
 
               <div className={styles.personasControlRow}>
                 <button
@@ -572,33 +661,25 @@ export function EvaluacionReporteCierreCard({
               <span>4. Derivación Social y Evidencia</span>
             </h4>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.requiere_asistencia_social}
+            <SwitchReporteTerreno
+              activo={form.requiere_asistencia_social}
               disabled={deshabilitado || guardando}
-              onClick={() =>
+              icono={<HeartHandshake size={18} aria-hidden="true" />}
+              etiqueta="Requiere Asistencia Social (Levantamiento Ficha FIBE)"
+              textoActivo="Sí"
+              textoInactivo="No"
+              onChange={(activo) =>
                 setForm((prev) => ({
                   ...prev,
-                  requiere_asistencia_social: !prev.requiere_asistencia_social,
+                  requiere_asistencia_social: activo,
                 }))
               }
-              className={`${styles.fibeSwitchBtn} ${
-                form.requiere_asistencia_social ? styles.fibeSwitchActive : ''
-              }`}
-            >
-              <span className={styles.fibeSwitchLabelGroup}>
-                <HeartHandshake size={18} aria-hidden="true" />
-                <span>Requiere Asistencia Social (Levantamiento Ficha FIBE)</span>
-              </span>
-              <span className={styles.switchStateTag}>
-                {form.requiere_asistencia_social ? 'Sí' : 'No'}
-              </span>
-            </button>
+            />
 
             <CargaEvidenciaCard
+              embebida
               misionId={misionActual.id}
-              incidenteId={misionActual.incidenteId}
+              incidenteId={incidenteIdActual}
               reporteTerrenoId={reporteTerrenoIdActual}
               adjuntos={adjuntosEvidencia}
               soloLectura={deshabilitado || guardando}
@@ -607,22 +688,29 @@ export function EvaluacionReporteCierreCard({
                   adjunto,
                   ...prev.filter((item) => item.id !== adjunto.id),
                 ]);
-                setForm((prev) => ({
-                  ...prev,
-                  adjuntoIds: prev.adjuntoIds?.includes(adjunto.id)
-                    ? prev.adjuntoIds
-                    : [...(prev.adjuntoIds ?? []), adjunto.id],
-                  adjuntos: [
-                    ...(prev.adjuntos ?? []).filter((item) => item.id !== adjunto.id),
-                    {
-                      id: adjunto.id,
-                      nombreArchivo: adjunto.nombreArchivo,
-                      url: adjunto.url,
-                      tipoMime: adjunto.tipoMime,
-                      tamanoBytes: adjunto.tamanoBytes,
-                    },
-                  ],
-                }));
+                if (
+                  !adjunto.sincronizacionPendiente &&
+                  esUuidValido(adjunto.id) &&
+                  !adjunto.url.startsWith('data:') &&
+                  !adjunto.url.startsWith('blob:')
+                ) {
+                  setForm((prev) => ({
+                    ...prev,
+                    adjuntoIds: prev.adjuntoIds?.includes(adjunto.id)
+                      ? prev.adjuntoIds
+                      : [...(prev.adjuntoIds ?? []), adjunto.id],
+                    adjuntos: [
+                      ...(prev.adjuntos ?? []).filter((item) => item.id !== adjunto.id),
+                      {
+                        id: adjunto.id,
+                        nombreArchivo: adjunto.nombreArchivo,
+                        url: adjunto.url,
+                        tipoMime: adjunto.tipoMime,
+                        tamanoBytes: adjunto.tamanoBytes,
+                      },
+                    ],
+                  }));
+                }
               }}
             />
           </div>
@@ -680,6 +768,7 @@ export function EvaluacionReporteCierreCard({
         abierto={modalConfirmacionAbierto}
         dictamen={form.dictamen}
         motivoNoAbordable={esNoAbordable ? motivoLimpio : undefined}
+        estadoTerreno={form.estado_terreno ?? 'ESTABLE'}
         resumenTecnico={resumenLimpio}
         personasAfectadas={form.personas_afectadas}
         requiereAsistenciaSocial={form.requiere_asistencia_social}
