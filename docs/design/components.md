@@ -79,12 +79,23 @@ Catálogo dinámico de módulos y funcionalidades habilitadas en terreno filtrad
 
 ## 6. `<ToastProvider />` y `useToast`
 
-Sistema universal de alertas flotantes montado en la raíz (`layout.tsx`).
-
+Sistema universal de alertas flotantes montado en la raíz (`layout.tsx`). Soporta `dedupKey` opcional (ventana de deduplicación de 3 segundos) vía `useToastOptional()` para evitar duplicados en terreno al confirmar o sincronizar acciones.
 
 ---
 
-## Componentes de Prevención Territorial (HU-33)
+## 7. Componentes Compartidos de Detalle de Misión (`src/components/misiones/MisionDetalleShared.tsx`)
+
+Primitivas visuales homologadas bajo Flat UI (`border-radius: 0px`, `MisionDetailLayout.module.css`, iconografía `lucide-react`) compartidas entre **Patrulla Verificadora** (`/patrulla/misiones/[id]`) y **Delegado de Cuadrilla** (`/cuadrilla/misiones/[id]`):
+
+- **`<MisionDetalleTopBar />`:** Barra superior con retorno a bandeja y `<ConnectionStatusBadge />`.
+- **`<MisionDetalleHeaderCard />`:** Ficha superior con código de incidente, chip de prioridad, `<EstadoBadge />`, tipología formateada, ubicación con acceso al mapa, trabajo y fecha operativa dinámica.
+- **`<MisionDespachoActionsCard />`:** Tarjeta de acciones de despacho configurable para aceptación (`Aceptar Misión` / `Aceptar Asignación`) y/o rechazo motivado.
+- **`<MisionEstadoActivoCard />`:** Tarjeta de estado activo (*En Trayecto / Evaluación* o *Faena en Curso*) con indicador de sincronización offline y grilla de 3 estados canónicos.
+- **`<MisionNoEncontradaCard />` y `<MisionSoloLecturaNotice />`:** Estado vacío estandarizado y pie informativo de solo lectura.
+
+---
+
+## 8. Componentes de Prevención Territorial (HU-33)
 
 - **`PrevencionMisionCard` (`src/components/misiones/PrevencionMisionCard.tsx`):** Reutiliza `BloqueFormularioReporte`, `CampoResumenReporte`, `NotaInformativaReporte`, `Chip` y `Button` bajo diseño plano (`border-radius: 0px`) e iconos `lucide-react` (`ShieldCheck`, `Package`, `Wrench`, `Map`). Presenta el evento preventivo, punto crítico monitoreado, acceso directo al mapa y listado de activos individuales e insumos a granel vinculados a `mision_id`.
 - **Indicadores en Cabeceras y Alertas:** `MisionAsignadaBanner`, `MisionCard`, `MisionDetalleHeaderCard` (`MisionDetalleShared.tsx`), `TerrenoSiguienteMision` y `/perfil` muestran las insignias semánticas `Prevención territorial`, `Prevención` y `En prevención` cuando corresponde.

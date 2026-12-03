@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
-import { ToastProvider, useToast } from '../Toast';
+import { ToastProvider, useToast, useToastOptional } from '../Toast';
 
 function TestConsumer() {
   const { showSuccess, showWarning } = useToast();
@@ -10,8 +10,8 @@ function TestConsumer() {
       <button
         type="button"
         onClick={() =>
-          showSuccess('Misión rechazada exitosamente.', 'Misión rechazada', {
-            dedupKey: 'rechazo-mis-1',
+          showSuccess('Misión aceptada exitosamente.', 'Asignación aceptada', {
+            dedupKey: 'aceptar-mis-1',
           })
         }
       >
@@ -27,6 +27,11 @@ function TestConsumer() {
       </button>
     </div>
   );
+}
+
+function OptionalConsumer() {
+  const toast = useToastOptional();
+  return <span data-testid="toast-optional">{toast ? 'presente' : 'nulo'}</span>;
 }
 
 describe('ToastProvider deduplication (sgrai-pwa)', () => {
@@ -50,9 +55,13 @@ describe('ToastProvider deduplication (sgrai-pwa)', () => {
       btnAviso.click();
     });
 
-    expect(screen.getAllByText('Misión rechazada exitosamente.')).toHaveLength(1);
+    expect(screen.getAllByText('Misión aceptada exitosamente.')).toHaveLength(1);
     expect(screen.getAllByText('Guardado en cola offline.')).toHaveLength(1);
 
     vi.useRealTimers();
+  });
+  it('useToastOptional retorna null fuera de ToastProvider sin lanzar error', () => {
+    render(<OptionalConsumer />);
+    expect(screen.getByTestId('toast-optional')).toHaveTextContent('nulo');
   });
 });

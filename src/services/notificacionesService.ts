@@ -58,6 +58,7 @@ export async function esNotificacionDuplicada(notificacionId: string): Promise<b
  * Convierte una orden de misión a la estructura MisionLocal para su persistencia en terreno.
  */
 export function mapearAlertaAMisionLocal(alerta: MisionAsignadaAlerta): MisionLocal {
+  const esCuadrilla = alerta.tipoMision === 'ATENCION_CUADRILLA';
   const esPrevencion = alerta.tipoMision?.toUpperCase() === 'PREVENCION';
   const eventoResumen: EventoPrevencionResumenLocal | undefined =
     alerta.eventoPrevencionId || alerta.eventoPrevencionNombre
@@ -80,7 +81,11 @@ export function mapearAlertaAMisionLocal(alerta: MisionAsignadaAlerta): MisionLo
     tipologia:
       alerta.tipoAfectacion ||
       alerta.eventoPrevencionNombre ||
-      (esPrevencion ? 'Prevención territorial' : 'Verificación de Incidente'),
+      (esCuadrilla
+        ? 'Atención de Cuadrilla'
+        : esPrevencion
+          ? 'Prevención territorial'
+          : 'Verificación de Incidente'),
     direccion: alerta.direccion || 'Comuna de Valdivia',
     prioridad: alerta.prioridad,
     estado: 'DESPACHADA',
@@ -95,7 +100,8 @@ export function mapearAlertaAMisionLocal(alerta: MisionAsignadaAlerta): MisionLo
       incidenteFolio: alerta.incidenteFolio,
       notificacionId: alerta.notificacionId,
       tipoMision: alerta.tipoMision,
-      patrullaId: alerta.patrullaId,
+      patrullaId: alerta.patrullaId ?? null,
+      cuadrillaId: alerta.cuadrillaId ?? null,
       ...(esPrevencion ? { estadoPatrulla: 'EN_PREVENCION' } : {}),
       ...(alerta.eventoPrevencionId
         ? { eventoPrevencionId: alerta.eventoPrevencionId }

@@ -14,6 +14,8 @@ import {
   conectarSocket,
   unirseASalaPatrulla,
   salirDeSalaPatrulla,
+  unirseASalaCuadrilla,
+  salirDeSalaCuadrilla,
   onMisionAsignada,
   onPrevencionActualizada,
   onSocketConnect,
@@ -59,7 +61,7 @@ export function NotificacionesTerrenoProvider({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const { usuario, token, esPatrulla } = useAuth();
+  const { usuario, token, esPatrulla, esCuadrilla } = useAuth();
   const [alertaActiva, setAlertaActiva] = useState<MisionAsignadaAlerta | null>(null);
   const [historialAlertas, setHistorialAlertas] = useState<MisionAsignadaAlerta[]>([]);
 
@@ -68,9 +70,17 @@ export function NotificacionesTerrenoProvider({
   /**
    * Reconcilia las órdenes de misión pendientes cuando se recupera conectividad
    * o tras eventos de reconexión WebSocket (HU-35 §3.5).
+   * Nota: `/api/terreno/misiones/pendientes` es exclusivo para patrullas (`misiones:terreno:verificar`);
+   * para cuadrillas se dispara `sgrai:mision_actualizada` para sincronizar la bandeja operativa.
    */
   const reconciliarMisiones = useCallback(async () => {
-    if (reconciliandoRef.current) return;
+    if (esCuadrilla) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
+      }
+      return;
+    }
+    if (!esPatrulla || reconciliandoRef.current) return;
     reconciliandoRef.current = true;
 
     try {
@@ -84,6 +94,7 @@ export function NotificacionesTerrenoProvider({
           codigo: item.codigoMision,
           tipoMision: item.tipoMision,
           patrullaId: item.patrullaId,
+          cuadrillaId: null,
           incidenteId: item.incidenteId,
           incidenteCodigo: item.incidenteCodigo,
           incidenteFolio: item.incidenteFolio,
@@ -103,10 +114,10 @@ export function NotificacionesTerrenoProvider({
     } finally {
       reconciliandoRef.current = false;
     }
-  }, [usuario?.unidadId]);
+  }, [esCuadrilla, esPatrulla, usuario?.unidadId]);
 
   /**
-   * Manejador de evento WebSocket `mision:asignada` (HU-35 §3.1, §3.2, §3.3).
+   * Manejador de evento WebSocket `mision:asignada` (HU-35 / H40).
    */
   const handleMisionAsignada = useCallback(
     async (payload: MisionAsignadaPayload) => {
@@ -114,12 +125,20 @@ export function NotificacionesTerrenoProvider({
         payload.notificacionId ||
         `notif-${payload.misionId}-${Date.now()}`;
 
+      const esAsignacionCuadrilla =
+        esCuadrilla ||
+        payload.tipoMision === 'ATENCION_CUADRILLA' ||
+        Boolean(payload.cuadrillaId);
+
       const alerta: MisionAsignadaAlerta = {
         notificacionId,
         misionId: payload.misionId,
         codigo: payload.codigo,
         tipoMision: payload.tipoMision,
-        patrullaId: payload.patrullaId || usuario?.unidadId || '',
+        patrullaId:
+          payload.patrullaId ?? (!esAsignacionCuadrilla ? usuario?.unidadId || '' : null),
+        cuadrillaId:
+          payload.cuadrillaId ?? (esAsignacionCuadrilla ? usuario?.unidadId || '' : null),
         incidenteId: payload.incidenteId,
         incidenteCodigo: payload.incidenteCodigo,
         incidenteFolio: payload.incidenteFolio,
@@ -137,7 +156,7 @@ export function NotificacionesTerrenoProvider({
         setHistorialAlertas((prev) => [alerta, ...prev]);
       }
     },
-    [usuario?.unidadId]
+    [esCuadrilla, usuario?.unidadId]
   );
 
   const unidadIdPatrulla = usuario?.unidadId;
@@ -190,8 +209,8 @@ export function NotificacionesTerrenoProvider({
   /**
    * Acción del operador al pulsar "Ver Misión":
    * 1. Emite ACK LEIDA.
-   * 2. Navega a la vista de detalle de la misión.
-   * 3. Cierra el banner emergente (HU-35 §3.4).
+   * 2. Navega a la vista de detalle de la misión según el rol/tipo.
+   * 3. Cierra el banner emergente (HU-35 §3.4 / H40).
    */
   const verMision = useCallback(
     async (alerta: MisionAsignadaAlerta) => {
@@ -202,20 +221,29 @@ export function NotificacionesTerrenoProvider({
       ) {
         void emitirAckLectura(alerta.notificacionId, alerta.misionId);
       }
-      router.push(`/patrulla/misiones/${alerta.misionId}`);
+      const esDestinoCuadrilla =
+        esCuadrilla || alerta.tipoMision === 'ATENCION_CUADRILLA';
+      const rutaDestino = esDestinoCuadrilla
+        ? `/cuadrilla/misiones/${alerta.misionId}`
+        : `/patrulla/misiones/${alerta.misionId}`;
+      router.push(rutaDestino);
     },
-    [router]
+    [esCuadrilla, router]
   );
 
   // Efecto principal para suscripción y eventos de red / socket
   useEffect(() => {
-    if (!esPatrulla || !usuario?.unidadId) {
+    if ((!esPatrulla && !esCuadrilla) || !usuario?.unidadId) {
       return;
     }
 
-    const patrullaId = usuario.unidadId;
+    const unidadId = usuario.unidadId;
     conectarSocket(token || undefined);
-    unirseASalaPatrulla(patrullaId);
+    if (esCuadrilla) {
+      unirseASalaCuadrilla(unidadId);
+    } else {
+      unirseASalaPatrulla(unidadId);
+    }
 
     // Escucha de misiones asignadas y despachos preventivos (HU-33)
     const unsuscribeMision = onMisionAsignada(handleMisionAsignada);
@@ -245,9 +273,9 @@ export function NotificacionesTerrenoProvider({
         notificacionId: crypto.randomUUID(),
         misionId: '60000000-0000-4000-8000-000000000001',
         codigo: 'MIS-2026-0042',
-        tipoMision: 'VERIFICACION',
-        patrullaId: usuario?.unidadId || 'patrulla-demo-01',
-        cuadrillaId: null,
+        tipoMision: esCuadrilla ? 'ATENCION_CUADRILLA' : 'VERIFICACION',
+        patrullaId: esCuadrilla ? null : usuario?.unidadId || 'patrulla-demo-01',
+        cuadrillaId: esCuadrilla ? usuario?.unidadId || 'cuadrilla-demo-01' : null,
         incidenteId: 'a0000000-0000-4000-8000-000000000001',
         incidenteCodigo: 'INC-2026-0089',
         incidenteFolio: 'FOL-1042',
@@ -283,10 +311,15 @@ export function NotificacionesTerrenoProvider({
       if (typeof window !== 'undefined') {
         window.removeEventListener('sgrai:simular-mision', handleSimularMision);
       }
-      salirDeSalaPatrulla(patrullaId);
+      if (esCuadrilla) {
+        salirDeSalaCuadrilla(unidadId);
+      } else {
+        salirDeSalaPatrulla(unidadId);
+      }
     };
   }, [
     esPatrulla,
+    esCuadrilla,
     usuario?.unidadId,
     token,
     handleMisionAsignada,

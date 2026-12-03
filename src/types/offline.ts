@@ -23,6 +23,15 @@ export type AceptarMisionPayload = NonNullable<
   paths['/api/misiones/{id}/aceptar']['post']['requestBody']
 >['content']['application/json'];
 
+/**
+ * Payload para el endpoint de reporte de llegada en terreno (H42),
+ * tipado estrictamente contra el contrato OpenAPI generado.
+ */
+export type ReportarLlegadaPayload = NonNullable<
+  paths['/api/misiones/{id}/llegada']['post']['requestBody']
+>['content']['application/json'];
+export type ReportarLlegadaResponseData = paths['/api/misiones/{id}/llegada']['post']['responses'][201]['content']['application/json'];
+
 export type RechazarMisionPayload = NonNullable<
   paths['/api/misiones/{id}/rechazar']['post']['requestBody']
 >['content']['application/json'];
@@ -60,6 +69,19 @@ export interface AccionOutbox {
   errorUltimoIntento?: string;
 }
 
+export interface MisionBitacoraHitoLocal {
+  id?: string;
+  hito: string;
+  codigoHito?: string;
+  descripcion?: string;
+  fecha: string;
+  hora: string;
+  timestamp?: string;
+  latitud?: number | null;
+  longitud?: number | null;
+  registradoPorNombre?: string | null;
+}
+
 export interface MisionLocal {
   id: string;
   incidenteId: string;
@@ -75,7 +97,9 @@ export interface MisionLocal {
   estado: string;
   fechaDespacho: string;
   fechaInicio?: string | null;
+  fechaLlegada?: string | null;
   sincronizacionPendiente?: boolean;
+  bitacoraTiempos?: MisionBitacoraHitoLocal[];
   datosAdicionales?: Record<string, unknown>;
   actualizadoEn: string;
 }

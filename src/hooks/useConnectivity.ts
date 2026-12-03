@@ -281,11 +281,15 @@ export function useConnectivity() {
         let esConflictoTerminal = false;
 
         if (res.status === 409) {
-          if (accion.tipo === 'ACEPTAR_MISION') {
+          if (accion.tipo === 'ACEPTAR_MISION' || accion.tipo === 'REPORTAR_LLEGADA') {
             try {
               const errJson = await res.clone().json();
               const msg = typeof errJson?.message === 'string' ? errJson.message : '';
-              if (/EN_CURSO/i.test(msg)) {
+              const esIdempotente =
+                accion.tipo === 'ACEPTAR_MISION'
+                  ? /EN_CURSO/i.test(msg)
+                  : /llegada.*ya fue reportada|ya fue reportada previamente/i.test(msg);
+              if (esIdempotente) {
                 esIdempotenteEnCurso = true;
               } else {
                 esConflictoTerminal = true;
@@ -430,21 +434,55 @@ export function useConnectivity() {
                 if (local) {
                   let fechaInicioServidor =
                     local.fechaInicio || new Date().toISOString();
+                  let estadoCuadrillaServidor: string | undefined;
+                  let estadoPatrullaServidor: string | undefined;
+                  let estadoIncidenteServidor: string | undefined;
+                  let hitoAceptacionServidor: string | undefined;
                   if (esExito) {
                     try {
                       const bodyJson = await res.clone().json();
                       if (bodyJson?.data?.mision?.fechaInicio) {
                         fechaInicioServidor = bodyJson.data.mision.fechaInicio;
                       }
+                      if (typeof bodyJson?.data?.cuadrilla?.estado === 'string') {
+                        estadoCuadrillaServidor = bodyJson.data.cuadrilla.estado;
+                      }
+                      if (typeof bodyJson?.data?.patrulla?.estado === 'string') {
+                        estadoPatrullaServidor = bodyJson.data.patrulla.estado;
+                      }
+                      if (typeof bodyJson?.data?.incidente?.estado === 'string') {
+                        estadoIncidenteServidor = bodyJson.data.incidente.estado;
+                      }
+                      if (typeof bodyJson?.data?.hito?.descripcion === 'string') {
+                        hitoAceptacionServidor = bodyJson.data.hito.descripcion;
+                      }
                     } catch {
                       // Ignorar si la respuesta no contiene JSON
                     }
                   }
+                  const datosActualizados = {
+                    ...(local.datosAdicionales || {}),
+                    ...(estadoCuadrillaServidor
+                      ? { estadoCuadrilla: estadoCuadrillaServidor }
+                      : {}),
+                    ...(estadoPatrullaServidor
+                      ? { estadoPatrulla: estadoPatrullaServidor }
+                      : {}),
+                    ...(estadoIncidenteServidor
+                      ? { estadoIncidente: estadoIncidenteServidor }
+                      : {}),
+                    ...(hitoAceptacionServidor
+                      ? { hitoAceptacion: hitoAceptacionServidor }
+                      : {}),
+                  };
                   await guardarMisionLocal({
                     ...local,
                     estado: 'EN_CURSO',
                     fechaInicio: fechaInicioServidor,
                     sincronizacionPendiente: false,
+                    ...(Object.keys(datosActualizados).length > 0
+                      ? { datosAdicionales: datosActualizados }
+                      : {}),
                     actualizadoEn: new Date().toISOString(),
                   });
                 }
@@ -780,6 +818,56 @@ export function useConnectivity() {
           }
         }
 
+        if (accion.tipo === 'REPORTAR_LLEGADA') {
+          const match = accion.url.match(/\/api\/misiones\/([^/]+)\/llegada/);
+          const misionId = match?.[1];
+          if (misionId) {
+            if (esExito || esIdempotenteEnCurso) {
+              try {
+                const local = await obtenerMisionLocalPorId(misionId);
+                if (local) {
+                  let fechaRegistro =
+                    local.fechaLlegada || local.fechaInicio || new Date().toISOString();
+                  if (esExito) {
+                    try {
+                      const bodyJson = await res.clone().json();
+                      if (bodyJson?.data?.registradoEn) {
+                        fechaRegistro = bodyJson.data.registradoEn;
+                      }
+                    } catch {
+                      // Ignorar si no contiene JSON parseable
+                    }
+                  }
+                  await guardarMisionLocal({
+                    ...local,
+                    estado: 'EN_CURSO',
+                    fechaLlegada: fechaRegistro,
+                    fechaInicio: local.fechaInicio || fechaRegistro,
+                    sincronizacionPendiente: false,
+                    actualizadoEn: new Date().toISOString(),
+                  });
+                }
+              } catch {
+                // Ignorar fallo secundario de actualización IndexedDB
+              }
+            } else if (esConflictoTerminal || esErrorIrrecuperable) {
+              try {
+                const local = await obtenerMisionLocalPorId(misionId);
+                if (local) {
+                  await guardarMisionLocal({
+                    ...local,
+                    sincronizacionPendiente: false,
+                    actualizadoEn: new Date().toISOString(),
+                  });
+                }
+                await obtenerDetalleMision(misionId);
+              } catch {
+                // Ignorar fallos al refrescar estado real
+              }
+            }
+          }
+        }
+
         if (accion.tipo === 'RECHAZAR_MISION') {
           const match = accion.url.match(/\/api\/misiones\/([^/]+)\/rechazar/);
           const misionId = match?.[1];
@@ -795,7 +883,7 @@ export function useConnectivity() {
                       actualizadoServidor = bodyJson.data.mision.actualizadoEn;
                     }
                   } catch {
-                    // Ignorar si la respuesta no contiene JSON
+                    // Ignorar si no contiene JSON parseable
                   }
                   await guardarMisionLocal({
                     ...local,

@@ -3,12 +3,15 @@
 import React, { useState, useEffect, useCallback, use } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  XCircle,
+  MapPinCheck,
   CheckCircle2,
-  WifiOff,
+  AlertTriangle,
+  Clock,
+  HardHat,
+  Navigation,
   FileCheck,
   ClipboardCheck,
-  HardHat,
+  WifiOff,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
@@ -19,9 +22,12 @@ import { useToastOptional } from '@/components/ui/Toast';
 import {
   MisionDetalleTopBar,
   MisionDetalleHeaderCard,
+  MisionDespachoActionsCard,
   MisionEstadoActivoCard,
   MisionNoEncontradaCard,
   MisionSoloLecturaNotice,
+  MisionRechazoBanner,
+  MisionBitacoraTimeline,
 } from '@/components/misiones/MisionDetalleShared';
 import { UnidadInactivaBanner } from '@/components/common/UnidadInactivaBanner';
 import { SinUnidadBanner } from '@/components/common/SinUnidadBanner';
@@ -41,10 +47,18 @@ import {
   obtenerReporteCierreCuadrillaMision,
   type ResultadoCierreCuadrilla,
 } from '@/services/cierreCuadrillaService';
-import { obtenerDetalleMision, rechazarMision } from '@/services/misionesService';
+import {
+  obtenerDetalleMision,
+  aceptarMision,
+  rechazarMision,
+  reportarLlegadaCuadrilla,
+  GeolocationError,
+} from '@/services/misionesService';
 import { extraerAdjuntosDeMision } from '@/services/offlineQueue';
+import { formatearEstado, formatearFechaHora24h } from '@/lib/utils/formatters';
 import type { AdjuntoLocal, MisionLocal } from '@/types/offline';
 import styles from '@/components/misiones/MisionDetailLayout.module.css';
+import arrivalStyles from './CuadrillaDetailPage.module.css';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -71,9 +85,14 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
 
   const [mision, setMision] = useState<MisionLocal | null>(null);
   const [cargando, setCargando] = useState<boolean>(true);
+  const [aceptando, setAceptando] = useState<boolean>(false);
+  const [errorAceptacion, setErrorAceptacion] = useState<string | null>(null);
+  const [reportando, setReportando] = useState<boolean>(false);
+  const [errorGps, setErrorGps] = useState<string | null>(null);
+  const [puedeUsarContingencia, setPuedeUsarContingencia] = useState<boolean>(false);
+  const [mensajeConfirmacion, setMensajeConfirmacion] = useState<string | null>(null);
   const [mapaAbierto, setMapaAbierto] = useState<boolean>(false);
   const [modalRechazoAbierto, setModalRechazoAbierto] = useState<boolean>(false);
-  const [mensajeConfirmacion, setMensajeConfirmacion] = useState<string | null>(null);
   const [seccionCierreAbierta, setSeccionCierreAbierta] = useState<boolean>(true);
 
   const cargarDetalle = useCallback(
@@ -112,10 +131,17 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   }, [cargarDetalle]);
 
   const estadoNormalizado = mision?.estado?.toUpperCase() || '';
+  const esDespachada = estadoNormalizado === 'DESPACHADA';
   const esEnCurso =
     estadoNormalizado === 'EN_CURSO' ||
+    estadoNormalizado === 'EN_TERRENO' ||
     estadoNormalizado === 'EN_RUTA' ||
-    estadoNormalizado === 'EN_TERRENO';
+    estadoNormalizado === 'ACEPTADA';
+  const esMisionActiva = esEnCurso;
+  const esFinalizada =
+    estadoNormalizado === 'FINALIZADA' ||
+    estadoNormalizado === 'COMPLETADA' ||
+    estadoNormalizado === 'CERRADA';
   const misionActiva = Boolean(unidadActiva && esEnCurso && esCuadrilla);
 
   const { estado: estadoTelemetria, reintentar: reintentarTelemetria } = useTelemetry({
@@ -123,6 +149,109 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     tipoUnidad: esCuadrilla ? 'CUADRILLA' : null,
     activa: misionActiva,
   });
+
+  const handleAceptarAsignacion = async () => {
+    if (!mision || aceptando) return;
+    setAceptando(true);
+    setErrorAceptacion(null);
+    setMensajeConfirmacion(null);
+
+    try {
+      const resultado = await aceptarMision(mision.id, {
+        misionActual: mision,
+        tipoUnidad: 'cuadrilla',
+      });
+      setMision(resultado.mision);
+      setMensajeConfirmacion(resultado.mensaje);
+      if (toast) {
+        if (resultado.enColaOffline) {
+          toast.showWarning(resultado.mensaje, 'Guardado sin conexión', {
+            dedupKey: `aceptar-mision-offline-${mision.id}`,
+          });
+        } else if (resultado.yaAceptadaPreviamente) {
+          toast.showInfo(resultado.mensaje, 'Misión ya en curso', {
+            dedupKey: `aceptar-mision-idemp-${mision.id}`,
+          });
+        } else {
+          toast.showSuccess(resultado.mensaje, 'Asignación aceptada', {
+            dedupKey: `aceptar-mision-${mision.id}`,
+          });
+        }
+      }
+      await actualizarPendientes();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'No se pudo confirmar la aceptación de la asignación.';
+      setErrorAceptacion(msg);
+      if (toast) {
+        toast.showError(msg, 'No se pudo aceptar la asignación');
+      }
+    } finally {
+      setAceptando(false);
+    }
+  };
+
+  const handleReportarLlegada = async (usarContingencia = false) => {
+    if (!mision || reportando) return;
+    setReportando(true);
+    setErrorGps(null);
+    setMensajeConfirmacion(null);
+
+    try {
+      const resultado = await reportarLlegadaCuadrilla(mision.id, {
+        misionActual: mision,
+        usarUbicacionMision: usarContingencia,
+      });
+      setMision(resultado.mision);
+      setMensajeConfirmacion(resultado.mensaje);
+      setPuedeUsarContingencia(false);
+      if (toast) {
+        if (resultado.enColaOffline) {
+          toast.showWarning(resultado.mensaje, 'Guardado sin conexión', {
+            dedupKey: `llegada-mision-offline-${mision.id}`,
+          });
+        } else if (resultado.yaReportadaPreviamente) {
+          toast.showInfo(resultado.mensaje, 'Llegada ya registrada', {
+            dedupKey: `llegada-mision-idemp-${mision.id}`,
+          });
+        } else {
+          toast.showSuccess(resultado.mensaje, 'Llegada registrada', {
+            dedupKey: `llegada-mision-${mision.id}`,
+          });
+        }
+      }
+      await actualizarPendientes();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
+      }
+    } catch (err) {
+      if (err instanceof GeolocationError) {
+        setErrorGps(err.message);
+        if (mision.coordenadas && Boolean(mision.coordenadas.lat && mision.coordenadas.lng)) {
+          setPuedeUsarContingencia(true);
+        }
+        if (toast) {
+          toast.showWarning(err.message, 'Ubicación GPS no disponible');
+        }
+      } else {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'No fue posible reportar la llegada a terreno. Intente nuevamente.';
+        setErrorGps(msg);
+        if (toast) {
+          toast.showError(msg, 'No se pudo reportar la llegada');
+        }
+      }
+    } finally {
+      setReportando(false);
+    }
+  };
 
   if (cargando) {
     return (
@@ -140,11 +269,13 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
         status={status}
         pendingCount={pendientes}
         onRetry={sincronizar}
-        descripcion="La misión solicitada no existe o no se encuentra disponible en caché local."
+        descripcion="La misión solicitada no existe o no se encuentra asignada a su cuadrilla operativa, o no está disponible en caché local."
+        ctaLabel={estadoAsignacion === 'DESACTIVADA' ? 'Volver al Historial' : 'Volver a Faenas'}
       />
     );
   }
 
+  // Estados ya normalizados arriba junto con telemetría
   const tienePermisoEjecutar =
     typeof tienePermiso === 'function'
       ? tienePermiso('misiones:terreno:ejecutar')
@@ -152,22 +283,23 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   const tienePermisoEvidencia =
     typeof tienePermiso === 'function' ? tienePermiso('reportes:crear') : false;
 
-  const esRechazable = Boolean(
-    unidadActiva &&
-    esCuadrilla &&
-    tienePermisoEjecutar &&
-    estadoNormalizado === 'DESPACHADA'
+  // Prioridad H40: En estado DESPACHADA se muestra "Aceptar Asignación" y "Rechazar Misión" (H41)
+  const mostrarBotonAceptar = Boolean(
+    unidadActiva && esCuadrilla && tienePermisoEjecutar && esDespachada
   );
+  const esRechazable = mostrarBotonAceptar;
 
-  const esMisionActiva =
-    estadoNormalizado === 'EN_CURSO' ||
-    estadoNormalizado === 'EN_TERRENO' ||
-    estadoNormalizado === 'ACEPTADA';
-
-  const esFinalizada =
-    estadoNormalizado === 'FINALIZADA' ||
-    estadoNormalizado === 'COMPLETADA' ||
-    estadoNormalizado === 'CERRADA';
+  // H42 se habilita una vez aceptada la misión (EN_CURSO) y mientras no haya arribo registrado
+  const tieneLlegadaRegistrada = Boolean(
+    mision.fechaLlegada || mision.datosAdicionales?.hitoLlegada
+  );
+  const mostrarBotonLlegada = Boolean(
+    unidadActiva &&
+      esCuadrilla &&
+      tienePermisoEjecutar &&
+      esEnCurso &&
+      !tieneLlegadaRegistrada
+  );
 
   const adjuntosMision = extraerAdjuntosDeMision(mision);
   const incidenteIdMision =
@@ -213,15 +345,23 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     typeof mision.datosAdicionales?.justificacionRechazo === 'string'
       ? mision.datosAdicionales.justificacionRechazo
       : null;
+  const esSoloLectura =
+    !unidadActiva || esFinalizada || estadoNormalizado === 'RECHAZADA';
 
+  const estadoCuadrilla =
+    typeof mision.datosAdicionales?.estadoCuadrilla === 'string'
+      ? mision.datosAdicionales.estadoCuadrilla
+      : 'EN_MISION';
+  const estadoIncidente =
+    typeof mision.datosAdicionales?.estadoIncidente === 'string'
+      ? mision.datosAdicionales.estadoIncidente
+      : 'EN_ATENCION';
+
+  const fechaLlegadaDisplay = mision.fechaLlegada || mision.fechaInicio;
   const fechaCierreTexto =
     typeof mision.datosAdicionales?.fechaCierre === 'string'
       ? mision.datosAdicionales.fechaCierre
       : null;
-  const esSoloLectura =
-    !unidadActiva ||
-    esFinalizada ||
-    estadoNormalizado === 'RECHAZADA';
 
   const handleConfirmarRechazo = async (
     motivo: string,
@@ -248,14 +388,18 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
         : null
     );
     setMensajeConfirmacion(res.mensaje);
+    setModalRechazoAbierto(false);
     if (toast) {
       if (res.modoOffline) {
-        toast.showWarning(res.mensaje, 'Guardado sin conexión');
+        toast.showWarning(res.mensaje, 'Guardado sin conexión', {
+          dedupKey: `rechazar-mision-offline-${mision.id}`,
+        });
       } else {
-        toast.showSuccess(res.mensaje, 'Misión rechazada');
+        toast.showSuccess(res.mensaje, 'Misión rechazada', {
+          dedupKey: `rechazar-mision-${mision.id}`,
+        });
       }
     }
-    setModalRechazoAbierto(false);
     await actualizarPendientes();
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
@@ -326,8 +470,10 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
       <MisionDetalleHeaderCard
         mision={mision}
         trabajoTexto={trabajoTexto}
-        etiquetaFecha="Despachada"
-        fechaPrincipal={mision.fechaDespacho}
+        etiquetaFecha={
+          esEnCurso && mision.fechaInicio ? 'Inicio de trayecto' : 'Despachada'
+        }
+        fechaPrincipal={mision.fechaInicio || mision.fechaDespacho}
         fechaCierre={esFinalizada ? fechaCierreTexto : null}
         onVerMapa={() => setMapaAbierto(true)}
       />
@@ -350,45 +496,35 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
           </div>
         )}
 
-      {/* Acciones de Despacho (H41) */}
-      {esRechazable && (
-        <section
-          className={styles.actionCard}
-          aria-label="Acciones de despacho de cuadrilla"
-        >
-          <h2 className={styles.actionTitle}>Acciones de Despacho</h2>
-          <p className={styles.actionDescription}>
-            Si la cuadrilla presenta un impedimento técnico o de fuerza mayor para
-            atender la asignación, registre el rechazo motivado para reasignación
-            inmediata.
-          </p>
-          <div className={styles.actionsStack}>
-            <Button
-              variant="destructive"
-              size="md"
-              fullWidth
-              icon={<XCircle size={18} />}
-              onClick={() => setModalRechazoAbierto(true)}
-            >
-              Rechazar Misión
-            </Button>
-          </div>
-        </section>
+      {/* Acciones Operativas de Despacho (H40 — Aceptar / H41 — Rechazar) */}
+      {(mostrarBotonAceptar || esRechazable) && (
+        <MisionDespachoActionsCard
+          ariaLabel="Acciones operativas de despacho"
+          titulo="Acciones de Despacho"
+          descripcion="Confirme la asignación para notificar a la central que la cuadrilla inicia el desplazamiento, o registre un rechazo motivado si existe un impedimento."
+          mostrarAceptar={mostrarBotonAceptar}
+          etiquetaAceptar="Aceptar Asignación"
+          aceptando={aceptando}
+          errorAceptacion={errorAceptacion}
+          onAceptar={() => void handleAceptarAsignacion()}
+          mostrarRechazar={esRechazable}
+          etiquetaRechazar="Rechazar Misión"
+          rechazando={aceptando}
+          onRechazar={() => setModalRechazoAbierto(true)}
+        />
       )}
 
       {estadoNormalizado === 'RECHAZADA' && justificacionRegistrada && (
-        <div className={styles.rejectedInfoBox}>
-          <span className={styles.rejectedInfoLabel}>
-            Justificación de rechazo registrada
-          </span>
-          <span>{justificacionRegistrada}</span>
-        </div>
+        <MisionRechazoBanner
+          titulo="Misión Rechazada por Cuadrilla"
+          justificacion={justificacionRegistrada}
+        />
       )}
 
-      {/* Vista activa: Faena en Curso */}
-      {unidadActiva && esMisionActiva && (
+      {/* Vista activa: Faena en Curso (H40 + H70) */}
+      {unidadActiva && esEnCurso && (
         <MisionEstadoActivoCard
-          ariaLabel="Estado de faena operativa"
+          ariaLabel="Estado de faena en curso"
           icono={
             <HardHat
               size={20}
@@ -398,7 +534,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
           }
           titulo="Faena en Curso"
           sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
-          mensajeOffline="Acción registrada localmente. Pendiente de sincronizar con el Centro de Mando."
+          mensajeOffline="Pendiente de sincronizar: La acción fue guardada en la cola local del dispositivo y se enviará automáticamente al recuperar conexión."
           mensajeConfirmacion={mensajeConfirmacion}
           indicadorEstado={
             <TelemetryStatusBadge
@@ -414,10 +550,96 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
           }
           estadosCanonicos={[
             { etiqueta: 'Misión', valor: 'En curso' },
-            { etiqueta: 'Cuadrilla', valor: 'En misión' },
-            { etiqueta: 'Incidente', valor: 'En atención' },
+            { etiqueta: 'Cuadrilla', valor: formatearEstado(estadoCuadrilla) },
+            { etiqueta: 'Incidente', valor: formatearEstado(estadoIncidente) },
           ]}
         />
+      )}
+
+      {/* Confirmación de arribo a terreno (H42 — Post-aceptación) */}
+      {mostrarBotonLlegada && (
+        <section
+          className={arrivalStyles.arrivalCard}
+          aria-label="Reporte de llegada a terreno"
+        >
+          <h2 className={arrivalStyles.arrivalTitle}>
+            <MapPinCheck
+              size={20}
+              color="var(--color-primary-teal)"
+              aria-hidden="true"
+            />
+            <span>Confirmación de arribo</span>
+          </h2>
+          <p className={arrivalStyles.arrivalDescription}>
+            Presione el botón para certificar la presencia física del equipo en el
+            lugar mediante las coordenadas GPS del dispositivo móvil y notificar a la
+            central.
+          </p>
+
+          {errorGps && (
+            <div className={arrivalStyles.arrivalAlertError} role="alert">
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                <AlertTriangle size={18} aria-hidden="true" />
+                <span>{errorGps}</span>
+              </div>
+
+              {puedeUsarContingencia && (
+                <div style={{ marginTop: 'var(--space-2)' }}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={arrivalStyles.contingencyButton}
+                    icon={<Navigation size={15} />}
+                    loading={reportando}
+                    onClick={() => handleReportarLlegada(true)}
+                  >
+                    Registrar llegada con ubicación de la misión
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={reportando}
+            icon={<MapPinCheck size={20} />}
+            onClick={() => handleReportarLlegada(false)}
+            className={arrivalStyles.arrivalButton}
+          >
+            Llegada a Terreno
+          </Button>
+        </section>
+      )}
+
+      {/* Panel informativo cuando la cuadrilla ya registró arribo a terreno (H42) */}
+      {unidadActiva && esEnCurso && tieneLlegadaRegistrada && (
+        <section
+          className={arrivalStyles.activeWorkPanel}
+          aria-label="Trabajos de terreno en curso"
+        >
+          <div className={arrivalStyles.activeWorkHeader}>
+            <CheckCircle2 size={20} aria-hidden="true" />
+            <span>En Trabajos de Terreno</span>
+          </div>
+          {fechaLlegadaDisplay && (
+            <div className={arrivalStyles.activeWorkTimeRow}>
+              <Clock size={16} color="var(--color-text-muted)" aria-hidden="true" />
+              <span>
+                Arribo registrado a las{' '}
+                <span className={arrivalStyles.activeWorkTimeValue}>
+                  {formatearFechaHora24h(fechaLlegadaDisplay)}
+                </span>
+              </span>
+            </div>
+          )}
+          <p className={arrivalStyles.arrivalDescription}>
+            La cuadrilla se encuentra operando en el sitio. Proceda con las maniobras
+            de faena y el registro de evidencias multimedia.
+          </p>
+        </section>
       )}
 
       {/* Gestión Técnica de Faena y Cierre de Misión (H68) */}
@@ -495,6 +717,13 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
           </section>
         )}
 
+      {Array.isArray(mision.bitacoraTiempos) && mision.bitacoraTiempos.length > 0 && (
+        <MisionBitacoraTimeline
+          bitacora={mision.bitacoraTiempos}
+          tipoUnidad="CUADRILLA"
+          responsableFallback={usuario?.nombre}
+        />
+      )}
       {esSoloLectura && <MisionSoloLecturaNotice />}
 
       <MapaModal

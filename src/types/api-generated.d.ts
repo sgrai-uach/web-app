@@ -10607,6 +10607,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/misiones/{id}/llegada": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reportar llegada a terreno de la cuadrilla (HU-42)
+         * @description Permite al Delegado de cuadrilla reportar el arribo del equipo a terreno capturando coordenadas GPS y hora actual mediante Geolocation API.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token Bearer JWT de sesión */
+                    authorization: string;
+                    /** @description ID del usuario delegado en sesión (opcional para desarrollo) */
+                    "x-user-id"?: string;
+                };
+                path: {
+                    /** @description Identificador único UUID de la misión */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        latitud: number;
+                        longitud: number;
+                        observaciones?: string | null;
+                    };
+                };
+            };
+            responses: {
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportarLlegadaResponse"];
+                    };
+                };
+                400: { headers: { [name: string]: unknown }; content?: never };
+                401: { headers: { [name: string]: unknown }; content?: never };
+                403: { headers: { [name: string]: unknown }; content?: never };
+                404: { headers: { [name: string]: unknown }; content?: never };
+                409: { headers: { [name: string]: unknown }; content?: never };
+                500: { headers: { [name: string]: unknown }; content?: never };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/misiones/{id}/rechazar": {
         parameters: {
             query?: never;
@@ -16738,6 +16798,8 @@ export interface components {
                     incidenteId: string | null;
                     /** Format: uuid */
                     patrullaId: string | null;
+                    /** Format: uuid */
+                    cuadrillaId?: string | null;
                     /** @description Timestamp ISO 8601 fijado al momento de aceptar la misión */
                     fechaInicio: string;
                     actualizadoEn: string;
@@ -16752,6 +16814,14 @@ export interface components {
                      */
                     estado: string;
                 } | null;
+                cuadrilla?: {
+                    /** Format: uuid */
+                    id: string;
+                    nombre: string;
+                    estado: string;
+                    /** Format: uuid */
+                    delegacionId?: string | null;
+                } | null;
                 incidente: {
                     /** Format: uuid */
                     id: string;
@@ -16761,9 +16831,36 @@ export interface components {
                      * @example VERIFICANDO
                      */
                     estado: string;
+                    prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                 } | null;
                 hito: components["schemas"]["MisionHitoRegistrado"];
             };
+        };
+        ReportarLlegadaResponse: {
+            /** @example Llegada a terreno reportada exitosamente. */
+            message: string;
+            data: components["schemas"]["ReportarLlegadaResponseData"];
+        };
+        ReportarLlegadaResponseData: {
+            /** Format: uuid */
+            hitoId: string;
+            /** Format: uuid */
+            misionId: string;
+            codigoMision: string;
+            /** @enum {string} */
+            hito: "LLEGADA_TERRENO";
+            descripcion: string;
+            latitud: number;
+            longitud: number;
+            registradoEn: string;
+            registradoPor: {
+                /** Format: uuid */
+                id: string;
+                nombre: string;
+            };
+            /** @enum {string} */
+            estadoMision: "PLANIFICADA" | "DESPACHADA" | "EN_CURSO" | "COMPLETADA" | "CANCELADA" | "RECHAZADA";
+            miembrosActualizados: number;
         };
         PuntoCriticoItem: {
             /**

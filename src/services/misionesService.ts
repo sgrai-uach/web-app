@@ -5,6 +5,8 @@ import type {
   AdjuntoLocal,
   MisionLocal,
   RechazarMisionPayload,
+  ReportarLlegadaPayload,
+  ReportarLlegadaResponseData,
 } from '@/types/offline';
 import { rechazoMisionSchema, type RechazoMisionInput } from '@/lib/validations/misiones';
 import {
@@ -25,6 +27,369 @@ import {
 } from '@/lib/utils/formatters';
 import { obtenerCatalogoTiposIncidente } from '@/services/tipologiaService';
 import { getAuthCookie } from '@/lib/utils/cookieUtils';
+
+export class MisionServiceError extends Error {
+  public readonly statusCode: number;
+
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.name = 'MisionServiceError';
+    this.statusCode = statusCode;
+  }
+}
+
+export type GeoErrorCode =
+  | 'NO_SOPORTADO'
+  | 'PERMISO_DENEGADO'
+  | 'POSICION_NO_DISPONIBLE'
+  | 'TIMEOUT'
+  | 'DESCONOCIDO';
+
+export class GeolocationError extends Error {
+  public readonly code: GeoErrorCode;
+
+  constructor(code: GeoErrorCode, message: string) {
+    super(message);
+    this.name = 'GeolocationError';
+    this.code = code;
+  }
+}
+
+export interface CoordenadasGps {
+  latitud: number;
+  longitud: number;
+}
+
+export interface ResultadoReportarLlegada {
+  mision: MisionLocal;
+  enColaOffline: boolean;
+  yaReportadaPreviamente?: boolean;
+  mensaje: string;
+}
+
+export interface OpcionesReportarLlegada {
+  coordenadas?: Partial<ReportarLlegadaPayload>;
+  misionActual?: MisionLocal;
+  usarUbicacionMision?: boolean;
+  observaciones?: string;
+  timeoutGpsMs?: number;
+}
+
+/**
+ * Valida que las coordenadas y datos de llegada cumplan estrictamente
+ * con el contrato de la API antes de enviarse o encolarse en IndexedDB.
+ */
+export function validarPayloadLlegadaMision(
+  payload: Partial<ReportarLlegadaPayload>
+): ReportarLlegadaPayload {
+  const { latitud, longitud, observaciones } = payload;
+
+  if (
+    typeof latitud !== 'number' ||
+    !Number.isFinite(latitud) ||
+    latitud < -90 ||
+    latitud > 90
+  ) {
+    throw new MisionServiceError(400, 'La latitud es inválida. Debe ser un número entre -90 y 90.');
+  }
+
+  if (
+    typeof longitud !== 'number' ||
+    !Number.isFinite(longitud) ||
+    longitud < -180 ||
+    longitud > 180
+  ) {
+    throw new MisionServiceError(400, 'La longitud es inválida. Debe ser un número entre -180 y 180.');
+  }
+
+  const validado: ReportarLlegadaPayload = {
+    latitud,
+    longitud,
+  };
+
+  if (typeof observaciones === 'string' && observaciones.trim().length > 0) {
+    validado.observaciones = observaciones.trim().slice(0, 500);
+  }
+
+  return validado;
+}
+
+function solicitarPosicion(options: PositionOptions): Promise<CoordenadasGps> {
+  return new Promise<CoordenadasGps>((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({
+          latitud: pos.coords.latitude,
+          longitud: pos.coords.longitude,
+        });
+      },
+      (error) => {
+        reject(error);
+      },
+      options
+    );
+  });
+}
+
+function mapearErrorGeolocalizacion(error: unknown): GeolocationError {
+  const geoErr = error as Partial<GeolocationPositionError> | null | undefined;
+  switch (geoErr?.code) {
+    case 1: // PERMISSION_DENIED
+      return new GeolocationError(
+        'PERMISO_DENEGADO',
+        'Permiso de ubicación denegado. Active los permisos de GPS en su navegador.'
+      );
+    case 2: // POSITION_UNAVAILABLE
+      return new GeolocationError(
+        'POSICION_NO_DISPONIBLE',
+        'Señal satelital no disponible. Verifique que la ubicación de su dispositivo esté activada.'
+      );
+    case 3: // TIMEOUT
+      return new GeolocationError(
+        'TIMEOUT',
+        'Tiempo de espera agotado al obtener señal GPS. Intente a cielo abierto o use la ubicación de la misión.'
+      );
+    default:
+      return new GeolocationError(
+        'DESCONOCIDO',
+        'No fue posible obtener las coordenadas GPS del dispositivo.'
+      );
+  }
+}
+
+/**
+ * Solicita las coordenadas GPS mediante la Geolocation API del navegador.
+ * Intenta primero alta precisión (con caché reciente de hasta 15s) y, ante TIMEOUT o
+ * POSITION_UNAVAILABLE en arranque en frío, realiza fallback automático a precisión estándar (red/Wi-Fi).
+ */
+export async function obtenerCoordenadasGps(timeoutMs = 8000): Promise<CoordenadasGps> {
+  if (
+    typeof window === 'undefined' ||
+    typeof navigator === 'undefined' ||
+    !navigator.geolocation ||
+    typeof navigator.geolocation.getCurrentPosition !== 'function'
+  ) {
+    throw new GeolocationError(
+      'NO_SOPORTADO',
+      'El navegador o dispositivo no soporta geolocalización GPS.'
+    );
+  }
+
+  try {
+    return await solicitarPosicion({
+      enableHighAccuracy: true,
+      timeout: timeoutMs,
+      maximumAge: 15000,
+    });
+  } catch (error) {
+    const geoErr = error as Partial<GeolocationPositionError> | null | undefined;
+    // Solo hacer fallback si falló por TIMEOUT (3) o POSITION_UNAVAILABLE (2); nunca si el usuario denegó permiso (1)
+    if (geoErr?.code === 2 || geoErr?.code === 3) {
+      try {
+        return await solicitarPosicion({
+          enableHighAccuracy: false,
+          timeout: 6000,
+          maximumAge: 60000,
+        });
+      } catch (fallbackError) {
+        throw mapearErrorGeolocalizacion(fallbackError);
+      }
+    }
+    throw mapearErrorGeolocalizacion(error);
+  }
+}
+
+/**
+ * Reporta la llegada a terreno de la cuadrilla (H42).
+ * - Invoca POST /api/misiones/{id}/llegada con coordenadas GPS actuales.
+ * - En caso de 201 Created: actualiza el estado local a 'EN_CURSO' y fechaLlegada.
+ * - En caso de 409 Conflict: maneja la idempotencia (llegada ya reportada) fijando 'EN_CURSO'.
+ * - En caso de estar sin conexión: persiste de forma optimista en IndexedDB y encola en outbox.
+ */
+export async function reportarLlegadaCuadrilla(
+  misionId: string,
+  opciones?: OpcionesReportarLlegada
+): Promise<ResultadoReportarLlegada> {
+  const misionBase: MisionLocal =
+    opciones?.misionActual ||
+    (await obtenerMisionLocalPorId(misionId)) || {
+      id: misionId,
+      incidenteId: '',
+      codigoIncidente: misionId,
+      tipologia: 'Atención de Cuadrilla',
+      direccion: 'Valdivia',
+      prioridad: 'ALTA',
+      estado: 'DESPACHADA',
+      fechaDespacho: new Date().toISOString(),
+      actualizadoEn: new Date().toISOString(),
+    };
+
+  let coords: CoordenadasGps;
+
+  if (
+    opciones?.coordenadas &&
+    typeof opciones.coordenadas.latitud === 'number' &&
+    typeof opciones.coordenadas.longitud === 'number'
+  ) {
+    coords = {
+      latitud: opciones.coordenadas.latitud,
+      longitud: opciones.coordenadas.longitud,
+    };
+  } else if (opciones?.usarUbicacionMision && misionBase.coordenadas) {
+    coords = {
+      latitud: misionBase.coordenadas.lat,
+      longitud: misionBase.coordenadas.lng,
+    };
+  } else {
+    coords = await obtenerCoordenadasGps(opciones?.timeoutGpsMs ?? 10000);
+  }
+
+  const payload = validarPayloadLlegadaMision({
+    latitud: coords.latitud,
+    longitud: coords.longitud,
+    observaciones: opciones?.observaciones || opciones?.coordenadas?.observaciones,
+  });
+
+  const estaOffline =
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    navigator.onLine === false;
+
+  if (!estaOffline) {
+    try {
+      const token = typeof window !== 'undefined' ? getAuthCookie() : null;
+      const { data, error, response } = await apiClient.POST('/api/misiones/{id}/llegada', {
+        params: {
+          path: { id: misionId },
+          header: {
+            authorization: token ? (token.startsWith('Bearer ') ? token : `Bearer ${token}`) : '',
+          },
+        },
+        body: payload,
+      });
+
+      if (!error && data && data.data) {
+        const resData: ReportarLlegadaResponseData['data'] = data.data;
+        const misionActualizada: MisionLocal = {
+          ...misionBase,
+          id: resData.misionId || misionId,
+          codigoIncidente: resData.codigoMision || misionBase.codigoIncidente,
+          estado: resData.estadoMision || 'EN_CURSO',
+          fechaInicio: misionBase.fechaInicio || resData.registradoEn || new Date().toISOString(),
+          fechaLlegada: resData.registradoEn,
+          sincronizacionPendiente: false,
+          datosAdicionales: {
+            ...(misionBase.datosAdicionales || {}),
+            hitoLlegada: resData.descripcion,
+            miembrosActualizados: resData.miembrosActualizados,
+          },
+          actualizadoEn: resData.registradoEn || new Date().toISOString(),
+        };
+
+        await guardarMisionLocal(misionActualizada);
+
+        return {
+          mision: misionActualizada,
+          enColaOffline: false,
+          mensaje: data.message || 'Llegada a terreno reportada exitosamente.',
+        };
+      }
+
+      const status = response?.status ?? 500;
+
+      // Idempotencia: 409 Conflict solo si indica explícitamente que la llegada ya fue reportada
+      if (status === 409) {
+        const msgConflict = (error as { message?: string } | undefined)?.message || '';
+        const esLlegadaPrevia = /llegada.*ya fue reportada|ya fue reportada previamente/i.test(
+          msgConflict
+        );
+        if (!esLlegadaPrevia) {
+          try {
+            await obtenerDetalleMision(misionId);
+          } catch {
+            // Ignorar fallo secundario al sincronizar estado real
+          }
+          throw new MisionServiceError(
+            409,
+            msgConflict || 'La misión se encuentra en un estado incompatible para reportar llegada.'
+          );
+        }
+
+        const ahoraIso = new Date().toISOString();
+        const misionIdempotente: MisionLocal = {
+          ...misionBase,
+          estado: 'EN_CURSO',
+          fechaInicio: misionBase.fechaInicio || ahoraIso,
+          fechaLlegada: misionBase.fechaLlegada || ahoraIso,
+          sincronizacionPendiente: false,
+          actualizadoEn: ahoraIso,
+        };
+
+        await guardarMisionLocal(misionIdempotente);
+
+        return {
+          mision: misionIdempotente,
+          enColaOffline: false,
+          yaReportadaPreviamente: true,
+          mensaje: 'La llegada a terreno ya fue reportada previamente. Misión en curso.',
+        };
+      }
+
+      if (
+        status === 400 ||
+        status === 401 ||
+        status === 403 ||
+        status === 404 ||
+        status === 422
+      ) {
+        const msgError =
+          (error as { message?: string } | undefined)?.message ||
+          (status === 403
+            ? 'No cuenta con permisos o no es el delegado de la brigada asignada.'
+            : status === 404
+              ? 'La misión solicitada no fue encontrada.'
+              : 'No fue posible registrar la llegada a terreno.');
+        throw new MisionServiceError(status, msgError);
+      }
+    } catch (err) {
+      if (err instanceof MisionServiceError) {
+        throw err;
+      }
+      // Falla de red -> procede al flujo optimista offline
+    }
+  }
+
+  // Flujo Optimista Offline-First
+  const ahoraOffline = new Date().toISOString();
+  const misionOptimista: MisionLocal = {
+    ...misionBase,
+    estado: 'EN_CURSO',
+    fechaInicio: misionBase.fechaInicio || ahoraOffline,
+    fechaLlegada: ahoraOffline,
+    sincronizacionPendiente: true,
+    datosAdicionales: {
+      ...(misionBase.datosAdicionales || {}),
+      hitoLlegada: 'Llegada a terreno reportada (Pendiente de sincronizar)',
+    },
+    actualizadoEn: ahoraOffline,
+  };
+
+  await guardarMisionLocal(misionOptimista);
+  await encolarAccionOutbox({
+    tipo: 'REPORTAR_LLEGADA',
+    url: `/api/misiones/${misionId}/llegada`,
+    metodo: 'POST',
+    payload: payload as unknown as Record<string, unknown>,
+  });
+
+  return {
+    mision: misionOptimista,
+    enColaOffline: true,
+    mensaje:
+      'Sin conexión: Llegada registrada localmente. Se sincronizará automáticamente al recuperar cobertura celular.',
+  };
+}
+
 import {
   extraerCoordenadasGeoJson,
   filtrarRecursosDeMision,
@@ -57,16 +422,6 @@ type MisionDetalleApi =
 type AceptarMisionApiData =
   paths['/api/misiones/{id}/aceptar']['post']['responses'][200]['content']['application/json'];
 
-export class MisionServiceError extends Error {
-  public readonly statusCode: number;
-
-  constructor(statusCode: number, message: string) {
-    super(message);
-    this.name = 'MisionServiceError';
-    this.statusCode = statusCode;
-  }
-}
-
 export interface ResultadoAceptarMision {
   mision: MisionLocal;
   enColaOffline: boolean;
@@ -78,6 +433,7 @@ export interface OpcionesAceptarMision {
   coordenadas?: AceptarMisionPayload;
   misionActual?: MisionLocal;
   timeoutGpsMs?: number;
+  tipoUnidad?: 'patrulla' | 'cuadrilla';
 }
 
 /**
@@ -299,19 +655,26 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
 
       const remotas: MisionLocal[] = data.data.map((item: MisionApiItem) => {
         const previa = localesPreviasMap.get(item.id);
+        const estadoItemStr = String(item.estado).toUpperCase();
+        const esEstadoTerminal =
+          estadoItemStr === 'COMPLETADA' ||
+          estadoItemStr === 'CANCELADA' ||
+          estadoItemStr === 'RECHAZADA' ||
+          estadoItemStr === 'FINALIZADA' ||
+          estadoItemStr === 'CERRADA';
         const incidenteId = item.incidenteId || '';
         const tieneOutboxPendiente =
           misionesConOutbox.has(item.id) ||
           (Boolean(incidenteId) && incidentesConOutbox.has(incidenteId));
-        const estadoItemStr = String(item.estado);
         const estadoPermiteOptimista =
           estadoItemStr === 'DESPACHADA' ||
           estadoItemStr === 'EN_CURSO' ||
           estadoItemStr === 'EN_TERRENO';
         const mantenerOptimista = Boolean(
-          previa &&
-          (previa.sincronizacionPendiente || tieneOutboxPendiente) &&
-          estadoPermiteOptimista
+          !esEstadoTerminal &&
+            previa &&
+            (previa.sincronizacionPendiente || tieneOutboxPendiente) &&
+            estadoPermiteOptimista
         );
         const cachePrevia = leerCacheEvaluacionSegura(item.id);
         const datosPrevios: Record<string, unknown> = {
@@ -403,7 +766,15 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
             mantenerOptimista && previa
               ? (previa.fechaInicio ?? item.fechaInicio ?? null)
               : item.fechaInicio || null,
-          sincronizacionPendiente: mantenerOptimista,
+          fechaLlegada:
+            mantenerOptimista && previa
+              ? previa.fechaLlegada ?? null
+              : item.estado === 'EN_CURSO'
+                ? previa?.fechaLlegada ?? null
+                : null,
+          sincronizacionPendiente: esEstadoTerminal
+            ? false
+            : mantenerOptimista,
           datosAdicionales: {
             ...datosPrevios,
             tipoMision: item.tipoMision,
@@ -473,6 +844,9 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
     if (!error && data && data.data) {
       const d: MisionDetalleApi = data.data;
       const previa = previaLocal;
+      const hitoLlegadaRemoto = Array.isArray(d.bitacoraTiempos)
+        ? d.bitacoraTiempos.find((h) => h.hito === 'LLEGADA_TERRENO')
+        : undefined;
       const { misionesConOutbox, incidentesConOutbox } =
         await obtenerReferenciasOutboxPendientes();
       const incidenteIdRemoto = d.incidente?.id || previa?.incidenteId || '';
@@ -484,11 +858,17 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
         estadoRemotoStr === 'DESPACHADA' ||
         estadoRemotoStr === 'EN_CURSO' ||
         estadoRemotoStr === 'EN_TERRENO';
+      const tieneLlegadaLocalPendiente = Boolean(
+        previa?.sincronizacionPendiente &&
+          estadoRemotoStr === 'EN_CURSO' &&
+          previa.fechaLlegada &&
+          !hitoLlegadaRemoto
+      );
 
       const mantenerOptimista = Boolean(
         previa &&
-        (previa.sincronizacionPendiente || tieneOutboxPendiente) &&
-        estadoPermiteOptimista
+          estadoPermiteOptimista &&
+          (previa.sincronizacionPendiente || tieneOutboxPendiente || tieneLlegadaLocalPendiente)
       );
 
       const adjuntosDirectosRemotos: AdjuntoLocal[] = Array.isArray(d.adjuntos)
@@ -829,7 +1209,9 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           ? { estadoPatrulla: d.patrulla.estado }
           : esPrevencion
             ? { estadoPatrulla: 'EN_PREVENCION' }
-            : {}),
+            : !d.cuadrilla && d.tipoMision !== 'ATENCION_CUADRILLA'
+              ? { estadoPatrulla: 'EN_VERIFICACION' }
+              : {}),
         ...(d.cuadrilla?.estado ? { estadoCuadrilla: d.cuadrilla.estado } : {}),
         ...(cuadrillaRecursosMapeados !== undefined
           ? { cuadrillaRecursos: cuadrillaRecursosMapeados }
@@ -840,7 +1222,14 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
             ? (datosPrevios.fechaCierre as string | null | undefined)
             : null) ??
           null,
-        estadoIncidente: d.incidente?.estado ?? (esPrevencion ? null : 'VERIFICANDO'),
+        estadoIncidente:
+          d.incidente?.estado ??
+          (esPrevencion
+            ? null
+            : d.cuadrilla || d.tipoMision === 'ATENCION_CUADRILLA'
+              ? 'EN_ATENCION'
+              : 'VERIFICANDO'),
+        ...(hitoLlegadaRemoto ? { hitoLlegada: hitoLlegadaRemoto.descripcion } : {}),
         ...(d.justificacionRechazo
           ? { justificacionRechazo: d.justificacionRechazo }
           : {}),
@@ -896,6 +1285,10 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           null,
       };
 
+      const fechaLlegadaResuelta =
+        hitoLlegadaRemoto?.timestamp ??
+        (mantenerOptimista || d.estado === 'EN_CURSO' ? previaLocal?.fechaLlegada ?? null : null);
+
       const misionLocal: MisionLocal = {
         id: d.id,
         incidenteId: incidenteIdRemoto,
@@ -927,7 +1320,35 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           mantenerOptimista && previa
             ? (previa.fechaInicio ?? d.fechaInicio ?? null)
             : d.fechaInicio || null,
+        fechaLlegada: fechaLlegadaResuelta,
         sincronizacionPendiente: mantenerOptimista,
+        bitacoraTiempos: bitacoraRemota.map((h) => {
+          const hExtra = h as {
+            id?: string;
+            codigoHito?: string;
+            latitud?: number | null;
+            longitud?: number | null;
+            registradoPorNombre?: string | null;
+            registradoPor?: { nombre?: string | null } | null;
+          };
+          return {
+            ...(hExtra.id ? { id: hExtra.id } : {}),
+            hito: h.hito,
+            ...(hExtra.codigoHito ? { codigoHito: hExtra.codigoHito } : {}),
+            ...(h.descripcion ? { descripcion: h.descripcion } : {}),
+            fecha: h.fecha,
+            hora: h.hora,
+            ...(h.timestamp ? { timestamp: h.timestamp } : {}),
+            ...(typeof hExtra.latitud === 'number' ? { latitud: hExtra.latitud } : {}),
+            ...(typeof hExtra.longitud === 'number' ? { longitud: hExtra.longitud } : {}),
+            ...(hExtra.registradoPorNombre || hExtra.registradoPor?.nombre
+              ? {
+                  registradoPorNombre:
+                    hExtra.registradoPorNombre ?? hExtra.registradoPor?.nombre ?? null,
+                }
+              : {}),
+          };
+        }),
         datosAdicionales:
           mantenerOptimista && previa?.datosAdicionales
             ? { ...datosBaseMision, ...previa.datosAdicionales }
@@ -951,13 +1372,15 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
 }
 
 /**
- * Confirma y acepta una misión asignada a la Patrulla Verificadora (HU-36).
+ * Confirma y acepta una misión asignada desde terreno (H36 Patrulla / H40 Cuadrilla).
  * - Invoca `POST /api/misiones/{id}/aceptar` con coordenadas GPS opcionales (timeout no bloqueante de 5s).
- * - Si hay conexión (`200 OK`), actualiza el estado local a `EN_CURSO` con la `fechaInicio` del servidor.
- * - Si el servidor responde `409 Conflict` (idempotencia por doble clic o reintento), da la misión por aceptada (`EN_CURSO`) sin error bloqueante.
+ * - Si hay conexión (`200 OK`), actualiza el estado local a `EN_CURSO` con la `fechaInicio` del servidor
+ *   y los estados canónicos de patrulla o cuadrilla e incidente.
+ * - Si el servidor responde `409 Conflict` con `/EN_CURSO/i` (idempotencia por doble clic o reintento),
+ *   da la misión por aceptada (`EN_CURSO`) sin error bloqueante.
  * - Si hay corte de red / modo offline, actualiza el estado de forma optimista en IndexedDB y encola la mutación `ACEPTAR_MISION` en `outbox`.
  */
-export async function aceptarMisionPatrulla(
+export async function aceptarMision(
   misionId: string,
   opciones?: OpcionesAceptarMision
 ): Promise<ResultadoAceptarMision> {
@@ -968,19 +1391,28 @@ export async function aceptarMisionPatrulla(
 
   const payloadValidado: AceptarMisionPayload = validarPayloadAceptarMision(coordenadasRaw);
 
-  const misionBase: MisionLocal =
-    opciones?.misionActual ||
-    (await obtenerMisionLocalPorId(misionId)) || {
-      id: misionId,
-      incidenteId: '',
-      codigoIncidente: misionId,
-      tipologia: 'Verificación de terreno',
-      direccion: 'Valdivia',
-      prioridad: 'ALTA',
-      estado: 'DESPACHADA',
-      fechaDespacho: new Date().toISOString(),
-      actualizadoEn: new Date().toISOString(),
-    };
+  const misionLocalPrevia = opciones?.misionActual || (await obtenerMisionLocalPorId(misionId));
+  const esCuadrillaBase =
+    opciones?.tipoUnidad === 'cuadrilla'
+      ? true
+      : opciones?.tipoUnidad === 'patrulla'
+        ? false
+        : (typeof misionLocalPrevia?.datosAdicionales?.tipoMision === 'string' &&
+            misionLocalPrevia.datosAdicionales.tipoMision.toUpperCase() ===
+              'ATENCION_CUADRILLA') ||
+          Boolean(misionLocalPrevia?.datosAdicionales?.cuadrillaId);
+
+  const misionBase: MisionLocal = misionLocalPrevia || {
+    id: misionId,
+    incidenteId: '',
+    codigoIncidente: misionId,
+    tipologia: esCuadrillaBase ? 'Atención de cuadrilla' : 'Verificación de terreno',
+    direccion: 'Valdivia',
+    prioridad: 'ALTA',
+    estado: 'DESPACHADA',
+    fechaDespacho: new Date().toISOString(),
+    actualizadoEn: new Date().toISOString(),
+  };
 
   const esPrevencionBase = esMisionDePrevencion(misionBase);
 
@@ -1002,6 +1434,34 @@ export async function aceptarMisionPatrulla(
         const resData: AceptarMisionApiData['data'] = data.data;
         const esPrevencion =
           esPrevencionBase || resData.mision.tipoMision === 'PREVENCION';
+        const esRespuestaCuadrilla =
+          Boolean(resData.cuadrilla) ||
+          resData.mision.tipoMision === 'ATENCION_CUADRILLA' ||
+          esCuadrillaBase;
+
+        const datosActualizados: Record<string, unknown> = {
+          ...(misionBase.datosAdicionales || {}),
+          ...(resData.mision.tipoMision ? { tipoMision: resData.mision.tipoMision } : {}),
+          ...(esRespuestaCuadrilla
+            ? {
+                ...(resData.mision.cuadrillaId
+                  ? { cuadrillaId: resData.mision.cuadrillaId }
+                  : {}),
+                estadoCuadrilla: resData.cuadrilla?.estado || 'EN_MISION',
+                estadoIncidente: resData.incidente?.estado || 'EN_ATENCION',
+                hitoAceptacion:
+                  resData.hito?.descripcion || 'Asignación Aceptada por Cuadrilla',
+              }
+            : {
+                estadoPatrulla:
+                  resData.patrulla?.estado ||
+                  (esPrevencion ? 'EN_PREVENCION' : 'EN_VERIFICACION'),
+                estadoIncidente:
+                  resData.incidente?.estado ?? (esPrevencion ? null : 'VERIFICANDO'),
+                hitoAceptacion:
+                  resData.hito?.descripcion || 'Misión Aceptada por Patrulla',
+              }),
+        };
         const misionActualizada: MisionLocal = {
           ...misionBase,
           id: resData.mision.id || misionId,
@@ -1013,16 +1473,7 @@ export async function aceptarMisionPatrulla(
           fechaDespacho: resData.mision.fechaInicio || misionBase.fechaDespacho,
           fechaInicio: resData.mision.fechaInicio,
           sincronizacionPendiente: false,
-          datosAdicionales: {
-            ...(misionBase.datosAdicionales || {}),
-            ...(resData.mision.tipoMision ? { tipoMision: resData.mision.tipoMision } : {}),
-            estadoPatrulla:
-              resData.patrulla?.estado ||
-              (esPrevencion ? 'EN_PREVENCION' : 'EN_VERIFICACION'),
-            estadoIncidente:
-              resData.incidente?.estado ?? (esPrevencion ? null : 'VERIFICANDO'),
-            hitoAceptacion: resData.hito?.descripcion || 'Misión Aceptada por Patrulla',
-          },
+          datosAdicionales: datosActualizados,
           actualizadoEn: resData.mision.actualizadoEn || new Date().toISOString(),
         };
 
@@ -1033,15 +1484,17 @@ export async function aceptarMisionPatrulla(
           enColaOffline: false,
           mensaje:
             data.message ||
-            (esPrevencion
-              ? 'Misión preventiva aceptada exitosamente. La patrulla se dirige al punto crítico con los recursos asignados.'
-              : 'Misión aceptada exitosamente. La patrulla se encuentra en trayecto para iniciar la evaluación.'),
+            (esRespuestaCuadrilla
+              ? 'Asignación de misión aceptada exitosamente. La cuadrilla inicia el desplazamiento y asume la atención del incidente.'
+              : esPrevencion
+                ? 'Misión preventiva aceptada exitosamente. La patrulla se dirige al punto crítico con los recursos asignados.'
+                : 'Misión aceptada exitosamente. La patrulla se encuentra en trayecto para iniciar la evaluación.'),
         };
       }
 
       const status = response?.status ?? 500;
 
-      // Regla de idempotencia HU-36: 409 Conflict indica que la misión ya estaba EN_CURSO
+      // Regla de idempotencia H36/H40: 409 Conflict indica que la misión ya estaba EN_CURSO
       // únicamente cuando el mensaje del servidor confirma dicho estado
       if (status === 409) {
         const msgConflict = (error as { message?: string } | undefined)?.message || '';
@@ -1068,9 +1521,17 @@ export async function aceptarMisionPatrulla(
           sincronizacionPendiente: false,
           datosAdicionales: {
             ...(misionBase.datosAdicionales || {}),
-            estadoPatrulla: esPrevencionBase ? 'EN_PREVENCION' : 'EN_VERIFICACION',
-            estadoIncidente: esPrevencionBase ? null : 'VERIFICANDO',
-            hitoAceptacion: 'Misión Aceptada por Patrulla',
+            ...(esCuadrillaBase
+              ? {
+                  estadoCuadrilla: 'EN_MISION',
+                  estadoIncidente: 'EN_ATENCION',
+                  hitoAceptacion: 'Asignación Aceptada por Cuadrilla',
+                }
+              : {
+                  estadoPatrulla: esPrevencionBase ? 'EN_PREVENCION' : 'EN_VERIFICACION',
+                  estadoIncidente: esPrevencionBase ? null : 'VERIFICANDO',
+                  hitoAceptacion: 'Misión Aceptada por Patrulla',
+                }),
           },
           actualizadoEn: ahoraIso,
         };
@@ -1081,9 +1542,11 @@ export async function aceptarMisionPatrulla(
           mision: misionIdempotente,
           enColaOffline: false,
           yaAceptadaPreviamente: true,
-          mensaje: esPrevencionBase
-            ? 'La misión preventiva ya se encuentra en curso.'
-            : 'La misión ya se encuentra en curso (En Trayecto / Evaluación).',
+          mensaje: esCuadrillaBase
+            ? 'La asignación ya se encuentra en curso (Faena en Curso).'
+            : esPrevencionBase
+              ? 'La misión preventiva ya se encuentra en curso.'
+              : 'La misión ya se encuentra en curso (En Trayecto / Evaluación).',
         };
       }
 
@@ -1123,9 +1586,18 @@ export async function aceptarMisionPatrulla(
     sincronizacionPendiente: true,
     datosAdicionales: {
       ...(misionBase.datosAdicionales || {}),
-      estadoPatrulla: esPrevencionBase ? 'EN_PREVENCION' : 'EN_VERIFICACION',
-      estadoIncidente: esPrevencionBase ? null : 'VERIFICANDO',
-      hitoAceptacion: 'Misión Aceptada por Patrulla (Pendiente de sincronizar)',
+      ...(esCuadrillaBase
+        ? {
+            estadoCuadrilla: 'EN_MISION',
+            estadoIncidente: 'EN_ATENCION',
+            hitoAceptacion:
+              'Asignación Aceptada por Cuadrilla (Pendiente de sincronizar)',
+          }
+        : {
+            estadoPatrulla: esPrevencionBase ? 'EN_PREVENCION' : 'EN_VERIFICACION',
+            estadoIncidente: esPrevencionBase ? null : 'VERIFICANDO',
+            hitoAceptacion: 'Misión Aceptada por Patrulla (Pendiente de sincronizar)',
+          }),
     },
     actualizadoEn: ahoraOffline,
   };
@@ -1141,10 +1613,16 @@ export async function aceptarMisionPatrulla(
   return {
     mision: misionOptimista,
     enColaOffline: true,
-    mensaje:
-      'Sin conexión: Misión aceptada localmente y guardada en cola para sincronizar al recuperar señal.',
+    mensaje: esCuadrillaBase
+      ? 'Sin conexión: Asignación aceptada localmente y guardada en cola para sincronizar al recuperar señal.'
+      : 'Sin conexión: Misión aceptada localmente y guardada en cola para sincronizar al recuperar señal.',
   };
 }
+
+/**
+ * Alias retrocompatible para la aceptación de misiones de Patrulla Verificadora (H36).
+ */
+export const aceptarMisionPatrulla = aceptarMision;
 
 type RechazarMisionApiData =
   paths['/api/misiones/{id}/rechazar']['post']['responses'][200]['content']['application/json'];
