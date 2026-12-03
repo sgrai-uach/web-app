@@ -69,7 +69,7 @@ Retorna la entidad `UsuarioSesion` descrita en el login.
 |---|---|---|---|---|
 | `POST` | `/api/misiones/{id}/aceptar` | H36, H40 | `PATRULLA_VERIFICADORA`, `DELEGADO_CUADRILLA` | Pasa misión a estado `EN_CURSO`. |
 | `POST` | `/api/misiones/{id}/rechazar` | H41, H69 | `PATRULLA_VERIFICADORA`, `DELEGADO_CUADRILLA` | Rechazo motivado con justificación obligatoria ($\ge 5$ caracteres). |
-| `POST` | `/api/misiones/{id}/llegada` | H42 | `DELEGADO_CUADRILLA` | Registro de arribo con coordenadas GPS (`lat`, `lng`, `precision`). |
+| `POST` | `/api/misiones/{id}/llegada` | H42 | `DELEGADO_CUADRILLA` | Registro de arribo con coordenadas GPS (`latitud`, `longitud`, `observaciones?`). |
 | `PATCH` | `/api/incidentes/{id}/tipologia` | H37 | `PATRULLA_VERIFICADORA` | Reclasificación de tipología en terreno desde catálogo oficial. |
 | `PATCH` | `/api/incidentes/{id}/prioridad` | H38 | `PATRULLA_VERIFICADORA` | Ajuste fundado de prioridad con justificación ante discrepancia ($\ge 5$ caracteres). |
 | `POST` | `/api/misiones/{id}/reporte` | H39 | `PATRULLA_VERIFICADORA` | Informe técnico o dictamen `NO_ABORDABLE` ($\ge 15$ caracteres). |
@@ -269,6 +269,59 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
 #### Comportamiento Offline-First
 - En caso de pérdida de señal o error de red, la PWA valida localmente con Zod (`rechazoMisionSchema`), persiste el estado `RECHAZADA` con `sincronizacionPendiente: true` en IndexedDB y almacena la mutación `RECHAZAR_MISION` en `outbox`.
 - El badge de conectividad refleja de inmediato `1 pendiente` y el worker/hook `useConnectivity` reintenta la mutación al recuperar la conexión.
+
+---
+
+### 2.2.b Reporte de Llegada a Terreno por Delegado de Cuadrilla (H42)
+- **Historia:** H42
+- **Método:** `POST`
+- **Ruta:** `/api/misiones/{id}/llegada`
+- **Permiso RBAC requerido:** `misiones:terreno:ejecutar`
+- **Headers:** `Authorization: Bearer <token>`, `Content-Type: application/json`
+
+#### Request Body
+```json
+{
+  "latitud": -39.81422,
+  "longitud": -73.24591,
+  "observaciones": "Equipo presente en el lugar, evaluando acceso con camión aljibe."
+}
+```
+> El campo `observaciones` es opcional. Si el navegador móvil no logra obtener señal GPS (permiso denegado, timeout o fallo en frío), la PWA ofrece el flujo de contingencia usando las coordenadas originales de la misión.
+
+#### Response Exitosa (`201 Created`)
+```json
+{
+  "message": "Llegada a terreno reportada exitosamente.",
+  "data": {
+    "hitoId": "70000000-0000-4000-8000-000000000010",
+    "misionId": "70000000-0000-4000-8000-000000000001",
+    "codigoMision": "MIS-2026-001",
+    "hito": "LLEGADA_TERRENO",
+    "descripcion": "Llegada a terreno reportada.",
+    "latitud": -39.81422,
+    "longitud": -73.24591,
+    "registradoEn": "2026-11-08T19:30:00.000Z",
+    "registradoPor": {
+      "id": "d0000000-0000-4000-8000-000000000001",
+      "nombre": "Pedro Delegado"
+    },
+    "estadoMision": "EN_CURSO",
+    "miembrosActualizados": 4
+  }
+}
+```
+
+#### Códigos de Error HTTP
+- `400 Bad Request` / `422 Unprocessable Entity`: Coordenadas fuera de rango o misión sin cuadrilla asignada.
+- `401 Unauthorized`: Token de sesión ausente, inválido o expirado.
+- `403 Forbidden`: Usuario sin permiso `misiones:terreno:ejecutar` o no corresponde al delegado asignado.
+- `404 Not Found`: Misión no encontrada.
+- `409 Conflict`: Si el mensaje indica que la llegada ya fue reportada previamente, la PWA resuelve de forma idempotente; si corresponde a un estado incompatible (`COMPLETADA`, `CANCELADA`, `RECHAZADA`), sincroniza el detalle real y lanza `MisionServiceError`.
+
+#### Evento en Tiempo Real y Comportamiento Offline-First
+- Al registrarse el arribo en `sgrai-api`, se emite el evento WebSocket `mision:hito_registrado` hacia la línea de tiempo del Centro de Mando (`sgrai-web`).
+- En modo sin conexión, la PWA valida con `llegadaMisionSchema`, persiste `fechaLlegada` con `sincronizacionPendiente: true` preservando `fechaInicio`, y encola `REPORTAR_LLEGADA` en IndexedDB (`outbox`) para sincronización automática al recuperar cobertura.
 
 ---
 

@@ -9,6 +9,8 @@ import {
   aceptarMisionPatrulla,
   validarPayloadAceptarMision,
   obtenerCoordenadasOpcionales,
+  obtenerCoordenadasGps,
+  GeolocationError,
   MisionServiceError,
 } from '../misionesService';
 import apiClient from '@/lib/api/client';
@@ -380,6 +382,205 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       );
 
       onlineSpy.mockRestore();
+    });
+
+    it('debe conservar fechaInicio previa al recibir 201 Created sin sobrescribirla con registradoEn (BUG-H42-PWA-01)', async () => {
+      const misionConInicio = {
+        ...mockMisionBase,
+        estado: 'EN_CURSO',
+        fechaInicio: '2026-11-08T19:05:00.000Z',
+      };
+
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: {
+          message: 'Llegada a terreno reportada exitosamente.',
+          data: {
+            hitoId: 'hito-003',
+            misionId: 'mis-cuadrilla-01',
+            codigoMision: 'MIS-2026-001',
+            hito: 'LLEGADA_TERRENO',
+            descripcion: 'Llegada a terreno reportada.',
+            latitud: -39.81422,
+            longitud: -73.24591,
+            registradoEn: '2026-11-08T19:30:00.000Z',
+            registradoPor: { id: 'user-05', nombre: 'Pedro Delegado' },
+            estadoMision: 'EN_CURSO',
+            miembrosActualizados: 4,
+          },
+        },
+        error: undefined,
+        response: new Response('', { status: 201 }),
+      } as never);
+
+      const resultado = await reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+        misionActual: misionConInicio,
+        coordenadas: { latitud: -39.81422, longitud: -73.24591 },
+      });
+
+      expect(resultado.mision.fechaInicio).toBe('2026-11-08T19:05:00.000Z');
+      expect(resultado.mision.fechaLlegada).toBe('2026-11-08T19:30:00.000Z');
+    });
+
+    it('debe lanzar MisionServiceError(409) sin regresar a EN_CURSO cuando el 409 corresponde a estado COMPLETADA (BUG-H42-PWA-01)', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: undefined,
+        error: {
+          message:
+            'No es posible reportar llegada a terreno para una misión con estado COMPLETADA.',
+        },
+        response: new Response('', { status: 409 }),
+      } as never);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: undefined,
+        error: { message: 'No disponible' },
+      } as never);
+
+      await expect(
+        reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+          misionActual: { ...mockMisionBase, estado: 'COMPLETADA' },
+          coordenadas: { latitud: -39.81422, longitud: -73.24591 },
+        })
+      ).rejects.toThrow(MisionServiceError);
+
+      expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar MisionServiceError(422) sin encolar en outbox (BUG-H42-PWA-01)', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: undefined,
+        error: { message: 'Coordenadas fuera de rango permitido.' },
+        response: new Response('', { status: 422 }),
+      } as never);
+
+      await expect(
+        reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+          misionActual: mockMisionBase,
+          coordenadas: { latitud: -39.81422, longitud: -73.24591 },
+        })
+      ).rejects.toThrow(MisionServiceError);
+
+      expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
+    });
+
+    it('obtenerDetalleMision preserva sincronizacionPendiente cuando la llegada offline está pendiente en EN_CURSO (BUG-H42-PWA-02)', async () => {
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        ...mockMisionBase,
+        estado: 'EN_CURSO',
+        fechaInicio: '2026-11-08T19:05:00.000Z',
+        fechaLlegada: '2026-11-08T19:30:00.000Z',
+        sincronizacionPendiente: true,
+      });
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          data: {
+            id: 'mis-cuadrilla-01',
+            codigo: 'MIS-2026-001',
+            titulo: 'Atención Cuadrilla',
+            descripcion: 'Despeje',
+            tipoMision: 'ATENCION_CUADRILLA',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            fechaInicio: '2026-11-08T19:05:00.000Z',
+            creadoEn: '2026-11-08T19:00:00.000Z',
+            actualizadoEn: '2026-11-08T19:05:00.000Z',
+            incidente: {
+              id: 'inc-01',
+              codigo: 'INC-2026-001',
+              tipoAfectacion: 'Caída de árbol',
+              direccion: 'Av. Ramón Picarte 1100',
+              latitud: -39.81422,
+              longitud: -73.24591,
+              estado: 'EN_ATENCION',
+            },
+            bitacoraTiempos: [],
+            reportesTerreno: [],
+          },
+        },
+        error: undefined,
+      } as never);
+
+      const detalle = await obtenerDetalleMision('mis-cuadrilla-01');
+      expect(detalle?.sincronizacionPendiente).toBe(true);
+      expect(detalle?.fechaLlegada).toBe('2026-11-08T19:30:00.000Z');
+    });
+  });
+
+  describe('obtenerCoordenadasGps (H42 — BUG-H42-PWA-06)', () => {
+    it('debe resolver coordenadas exitosas con enableHighAccuracy: true', async () => {
+      const getCurrentPositionMock = vi.fn((success) => {
+        success({ coords: { latitude: -39.81422, longitude: -73.24591 } });
+      });
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: getCurrentPositionMock },
+        configurable: true,
+      });
+
+      const coords = await obtenerCoordenadasGps(5000);
+      expect(coords).toEqual({ latitud: -39.81422, longitud: -73.24591 });
+      expect(getCurrentPositionMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('debe lanzar GeolocationError PERMISO_DENEGADO sin intentar fallback cuando code === 1', async () => {
+      const getCurrentPositionMock = vi.fn((_success, error) => {
+        error({ code: 1, message: 'User denied Geolocation' });
+      });
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: getCurrentPositionMock },
+        configurable: true,
+      });
+
+      await expect(obtenerCoordenadasGps(5000)).rejects.toMatchObject({
+        code: 'PERMISO_DENEGADO',
+      });
+      expect(getCurrentPositionMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('debe realizar fallback automático a enableHighAccuracy: false ante TIMEOUT (code === 3)', async () => {
+      const getCurrentPositionMock = vi
+        .fn()
+        .mockImplementationOnce((_success, error) => {
+          error({ code: 3, message: 'Timeout' });
+        })
+        .mockImplementationOnce((success) => {
+          success({ coords: { latitude: -39.815, longitude: -73.246 } });
+        });
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: getCurrentPositionMock },
+        configurable: true,
+      });
+
+      const coords = await obtenerCoordenadasGps(5000);
+      expect(coords).toEqual({ latitud: -39.815, longitud: -73.246 });
+      expect(getCurrentPositionMock).toHaveBeenCalledTimes(2);
+      expect(getCurrentPositionMock.mock.calls[1][2]).toMatchObject({
+        enableHighAccuracy: false,
+      });
+    });
+
+    it('debe lanzar GeolocationError POSICION_NO_DISPONIBLE si code === 2 falla también en fallback', async () => {
+      const getCurrentPositionMock = vi.fn((_success, error) => {
+        error({ code: 2, message: 'Position unavailable' });
+      });
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: getCurrentPositionMock },
+        configurable: true,
+      });
+
+      await expect(obtenerCoordenadasGps(5000)).rejects.toMatchObject({
+        code: 'POSICION_NO_DISPONIBLE',
+      });
+      expect(getCurrentPositionMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('debe lanzar GeolocationError NO_SOPORTADO cuando navigator.geolocation no existe', async () => {
+      Object.defineProperty(navigator, 'geolocation', {
+        value: undefined,
+        configurable: true,
+      });
+
+      await expect(obtenerCoordenadasGps(5000)).rejects.toBeInstanceOf(GeolocationError);
     });
   });
 

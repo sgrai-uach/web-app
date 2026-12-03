@@ -570,6 +570,127 @@ describe('CuadrillaMisionDetailPage — Reporte de Llegada a Terreno (H42 post-H
     expect(screen.queryByRole('button', { name: /llegada a terreno/i })).not.toBeInTheDocument();
     expect(screen.getAllByText(/solo lectura/i).length).toBeGreaterThanOrEqual(1);
   });
+
+  it('oculta el botón "Llegada a Terreno" si el delegado carece del permiso misiones:terreno:ejecutar (BUG-H42-PWA-06)', async () => {
+    configurarAuthMock({ unidadActiva: true, permisoEjecutar: false });
+
+    await act(async () => {
+      render(
+        <ToastProvider>
+          <Suspense fallback={<div>Cargando...</div>}>
+            <CuadrillaMisionDetailPage
+              params={Promise.resolve({ id: mockMisionEnCursoSinLlegada.id })}
+            />
+          </Suspense>
+        </ToastProvider>
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('INC-2026-00100')).toBeInTheDocument();
+    });
+
+    expect(
+      screen.queryByRole('button', { name: /llegada a terreno/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('soporta reporte de llegada offline mostrando toast de advertencia y limpia pendiente al sincronizar outbox (BUG-H42-PWA-06)', async () => {
+    vi.mocked(useConnectivityModule.useConnectivity).mockReturnValue({
+      online: false,
+      sincronizando: false,
+      pendientes: 1,
+      status: 'offline',
+      sincronizar: vi.fn(),
+      actualizarPendientes: vi.fn().mockResolvedValue(1),
+    });
+
+    const misionConLlegadaOffline: MisionLocal = {
+      ...mockMisionEnCursoSinLlegada,
+      fechaLlegada: '2026-11-08T19:32:00.000Z',
+      sincronizacionPendiente: true,
+    };
+
+    vi.mocked(misionesService.reportarLlegadaCuadrilla).mockResolvedValueOnce({
+      mision: misionConLlegadaOffline,
+      enColaOffline: true,
+      mensaje:
+        'Sin conexión: Llegada registrada localmente. Se sincronizará automáticamente al recuperar cobertura celular.',
+    });
+
+    await act(async () => {
+      render(
+        <ToastProvider>
+          <Suspense fallback={<div>Cargando...</div>}>
+            <CuadrillaMisionDetailPage
+              params={Promise.resolve({ id: mockMisionEnCursoSinLlegada.id })}
+            />
+          </Suspense>
+        </ToastProvider>
+      );
+    });
+
+    const botonLlegada = await screen.findByRole('button', { name: /llegada a terreno/i });
+    await act(async () => {
+      fireEvent.click(botonLlegada);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Guardado sin conexión')).toBeInTheDocument();
+      expect(screen.getByText(/en trabajos de terreno/i)).toBeInTheDocument();
+      expect(screen.getByText(/pendiente de sincronizar/i)).toBeInTheDocument();
+    });
+
+    vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValueOnce({
+      ...misionConLlegadaOffline,
+      sincronizacionPendiente: false,
+    });
+
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('sgrai:outbox-synced'));
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/pendiente de sincronizar/i)
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('muestra alerta y toast de error sin transicionar cuando reportarLlegadaCuadrilla falla con 403/409 (BUG-H42-PWA-06)', async () => {
+    vi.mocked(misionesService.reportarLlegadaCuadrilla).mockRejectedValueOnce(
+      new misionesService.MisionServiceError(
+        403,
+        'No cuenta con el permiso misiones:terreno:ejecutar.'
+      )
+    );
+
+    await act(async () => {
+      render(
+        <ToastProvider>
+          <Suspense fallback={<div>Cargando...</div>}>
+            <CuadrillaMisionDetailPage
+              params={Promise.resolve({ id: mockMisionEnCursoSinLlegada.id })}
+            />
+          </Suspense>
+        </ToastProvider>
+      );
+    });
+
+    const botonLlegada = await screen.findByRole('button', { name: /llegada a terreno/i });
+    await act(async () => {
+      fireEvent.click(botonLlegada);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('No se pudo reportar la llegada')).toBeInTheDocument();
+      expect(
+        screen.getAllByText(/No cuenta con el permiso misiones:terreno:ejecutar/i).length
+      ).toBeGreaterThanOrEqual(1);
+    });
+
+    expect(screen.queryByText(/en trabajos de terreno/i)).not.toBeInTheDocument();
+  });
 });
 
 describe('CuadrillaMisionDetailPage — Rechazo Motivado (H41) y Evidencia (H43)', () => {

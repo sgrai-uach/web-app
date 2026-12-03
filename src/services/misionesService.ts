@@ -251,10 +251,14 @@ export async function reportarLlegadaCuadrilla(
 
   if (!estaOffline) {
     try {
+      const token = typeof window !== 'undefined' ? getAuthCookie() : null;
       const { data, error, response } = await apiClient.POST('/api/misiones/{id}/llegada', {
         params: {
           path: { id: misionId },
-        } as never,
+          header: {
+            authorization: token ? (token.startsWith('Bearer ') ? token : `Bearer ${token}`) : '',
+          },
+        },
         body: payload,
       });
 
@@ -265,7 +269,7 @@ export async function reportarLlegadaCuadrilla(
           id: resData.misionId || misionId,
           codigoIncidente: resData.codigoMision || misionBase.codigoIncidente,
           estado: resData.estadoMision || 'EN_CURSO',
-          fechaInicio: resData.registradoEn || misionBase.fechaInicio || new Date().toISOString(),
+          fechaInicio: misionBase.fechaInicio || resData.registradoEn || new Date().toISOString(),
           fechaLlegada: resData.registradoEn,
           sincronizacionPendiente: false,
           datosAdicionales: {
@@ -287,10 +291,13 @@ export async function reportarLlegadaCuadrilla(
 
       const status = response?.status ?? 500;
 
-      // Idempotencia: 409 Conflict indica que la llegada ya fue reportada
+      // Idempotencia: 409 Conflict solo si indica explícitamente que la llegada ya fue reportada
       if (status === 409) {
         const msgConflict = (error as { message?: string } | undefined)?.message || '';
-        if (/CANCELADA|RECHAZADA|CERRADA|FINALIZADA/i.test(msgConflict)) {
+        const esLlegadaPrevia = /llegada.*ya fue reportada|ya fue reportada previamente/i.test(
+          msgConflict
+        );
+        if (!esLlegadaPrevia) {
           try {
             await obtenerDetalleMision(misionId);
           } catch {
@@ -322,7 +329,13 @@ export async function reportarLlegadaCuadrilla(
         };
       }
 
-      if (status === 400 || status === 401 || status === 403 || status === 404) {
+      if (
+        status === 400 ||
+        status === 401 ||
+        status === 403 ||
+        status === 404 ||
+        status === 422
+      ) {
         const msgError =
           (error as { message?: string } | undefined)?.message ||
           (status === 403
@@ -570,8 +583,17 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
 
       const remotas: MisionLocal[] = data.data.map((item: MisionApiItem) => {
         const previa = localesPreviasMap.get(item.id);
+        const estadoNorm = item.estado?.toUpperCase() || '';
+        const esEstadoTerminal =
+          estadoNorm === 'COMPLETADA' ||
+          estadoNorm === 'CANCELADA' ||
+          estadoNorm === 'RECHAZADA' ||
+          estadoNorm === 'FINALIZADA' ||
+          estadoNorm === 'CERRADA';
         const mantenerOptimista = Boolean(
-          previa?.sincronizacionPendiente && item.estado === 'DESPACHADA'
+          !esEstadoTerminal &&
+            previa?.sincronizacionPendiente &&
+            item.estado === 'DESPACHADA'
         );
         const cachePrevia = leerCacheEvaluacionSegura(item.id);
         const datosPrevios: Record<string, unknown> = {
@@ -617,9 +639,11 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
               : item.estado === 'EN_CURSO'
                 ? previa?.fechaLlegada ?? null
                 : null,
-          sincronizacionPendiente: mantenerOptimista
-            ? true
-            : Boolean(previa?.sincronizacionPendiente),
+          sincronizacionPendiente: esEstadoTerminal
+            ? false
+            : mantenerOptimista
+              ? true
+              : Boolean(previa?.sincronizacionPendiente),
           datosAdicionales: {
             ...datosPrevios,
             trabajo: item.descripcion || 'Sin instrucciones adicionales especificadas.',
@@ -676,13 +700,15 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
 
     if (!error && data && data.data) {
       const d: MisionDetalleApi = data.data;
-      const mantenerOptimista = Boolean(
-        previaLocal?.sincronizacionPendiente && d.estado === 'DESPACHADA'
-      );
-
       const hitoLlegadaRemoto = Array.isArray(d.bitacoraTiempos)
         ? d.bitacoraTiempos.find((h) => h.hito === 'LLEGADA_TERRENO')
         : undefined;
+
+      const mantenerOptimista = Boolean(
+        previaLocal?.sincronizacionPendiente &&
+          (d.estado === 'DESPACHADA' ||
+            (d.estado === 'EN_CURSO' && Boolean(previaLocal.fechaLlegada) && !hitoLlegadaRemoto))
+      );
 
       const adjuntosRemotos: AdjuntoLocal[] = Array.isArray(d.reportesTerreno)
         ? d.reportesTerreno.flatMap((rep) =>

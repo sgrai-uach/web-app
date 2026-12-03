@@ -67,8 +67,16 @@ export function NotificacionesTerrenoProvider({
   /**
    * Reconcilia las órdenes de misión pendientes cuando se recupera conectividad
    * o tras eventos de reconexión WebSocket (HU-35 §3.5).
+   * Nota: `/api/terreno/misiones/pendientes` es exclusivo para patrullas (`misiones:terreno:verificar`);
+   * para cuadrillas se dispara `sgrai:mision_actualizada` para sincronizar la bandeja operativa.
    */
   const reconciliarMisiones = useCallback(async () => {
+    if (esCuadrilla) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
+      }
+      return;
+    }
     if (!esPatrulla || reconciliandoRef.current) return;
     reconciliandoRef.current = true;
 
@@ -103,7 +111,7 @@ export function NotificacionesTerrenoProvider({
     } finally {
       reconciliandoRef.current = false;
     }
-  }, [esPatrulla, usuario?.unidadId]);
+  }, [esCuadrilla, esPatrulla, usuario?.unidadId]);
 
   /**
    * Manejador de evento WebSocket `mision:asignada` (HU-35 / H40).
