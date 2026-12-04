@@ -106,4 +106,28 @@ describe('FamiliasTerrenoSection', () => {
     expect(onChange).toHaveBeenCalledTimes(2);
     expect(onChange.mock.calls[1]?.[0]).toHaveLength(0);
   });
+
+  it('BUG-H31-PWA-08: aplica maxLength en inputs de contacto y muestra alerta si exceden el límite', () => {
+    render(
+      <FamiliasTerrenoSection
+        familias={[
+          crearFamiliaBase({
+            contactoNombre: 'A'.repeat(151),
+            contactoTelefono: '9'.repeat(51),
+            contactoRut: '1'.repeat(21),
+          }),
+        ]}
+        onChange={vi.fn()}
+      />
+    );
+
+    expect(screen.getByLabelText(/Nombre de contacto/i)).toHaveAttribute('maxlength', '150');
+    expect(screen.getByLabelText(/Teléfono de contacto/i)).toHaveAttribute('maxlength', '50');
+    expect(screen.getByLabelText(/RUT preliminar/i)).toHaveAttribute('maxlength', '20');
+
+    const alertas = screen.getAllByRole('alert').map((el) => el.textContent);
+    expect(alertas.some((t) => t?.includes('150 caracteres'))).toBe(true);
+    expect(alertas.some((t) => t?.includes('50 caracteres'))).toBe(true);
+    expect(alertas.some((t) => t?.includes('20 caracteres'))).toBe(true);
+  });
 });

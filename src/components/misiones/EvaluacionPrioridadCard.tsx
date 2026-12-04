@@ -351,16 +351,33 @@ export function EvaluacionPrioridadCard({
       const primerCampo = Object.keys(erroresFam)[0];
       if (primerCampo) {
         setErrorValidacion(`Familia #${idx + 1}: ${erroresFam[primerCampo]}`);
-        const el =
-          primerCampo === 'contactoRut'
-            ? document.getElementById(`fam-contacto-rut-${fam.id}`)
-            : null;
+        const mapaFieldId: Record<string, string> = {
+          contactoNombre: `fam-contacto-nombre-${fam.id}`,
+          contactoTelefono: `fam-contacto-telefono-${fam.id}`,
+          contactoRut: `fam-contacto-rut-${fam.id}`,
+        };
+        const fieldId = mapaFieldId[primerCampo];
+        const el = fieldId ? document.getElementById(fieldId) : null;
         if (el) {
           el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
           el.focus?.();
         }
         return;
       }
+    }
+
+    const totalElectrodependientes =
+      evaluacion.familias.length > 0
+        ? evaluacion.familias.reduce(
+            (acc, fam) => acc + fam.personasElectrodependientes,
+            0
+          )
+        : evaluacion.personasElectrodependientes;
+    if (totalElectrodependientes > 500) {
+      setErrorValidacion(
+        'La cantidad total de personas electrodependientes no puede superar 500.'
+      );
+      return;
     }
 
     setModalConfirmacionAbierto(true);

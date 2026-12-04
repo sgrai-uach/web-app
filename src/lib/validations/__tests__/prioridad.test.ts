@@ -3,6 +3,7 @@ import {
   VALORES_INICIALES_EVALUACION_PRIORIDAD,
   asignarPrioridadSchema,
   calcularPrioridadSugerida,
+  esFamiliaVaciaPlaceholder,
   familiaAfectadaSchema,
   validarCoherenciaFamiliaTerreno,
 } from '../prioridad';
@@ -254,6 +255,63 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
         false
       );
       expect(errCoherencia.personasElectrodependientes).toContain('500');
+    });
+
+    it('BUG-H31-PWA-08: rechaza personasElectrodependientes > 500 en raíz de asignarPrioridadSchema, valida topes de contacto y detecta placeholders vacíos', () => {
+      const resRaiz600 = asignarPrioridadSchema.safeParse({
+        ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+        familias: [
+          {
+            ...VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0],
+            id: 'fam-1',
+            nucleoFamiliarTotal: 300,
+            personasElectrodependientes: 300,
+          },
+          {
+            ...VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0],
+            id: 'fam-2',
+            nucleoFamiliarTotal: 300,
+            personasElectrodependientes: 300,
+          },
+        ],
+        nucleoFamiliarTotal: 600,
+        personasElectrodependientes: 600,
+        prioridadSugerida: 'CRITICA',
+        prioridad: 'CRITICA',
+      });
+      expect(resRaiz600.success).toBe(false);
+
+      const errLargos = validarCoherenciaFamiliaTerreno(
+        {
+          id: 'fam-larga',
+          referencia: 'r'.repeat(121),
+          nucleoFamiliarTotal: 1,
+          cantidadNinos: 0,
+          cantidadAdultosMayores: 0,
+          personasDiscapacitadas: 0,
+          personasElectrodependientes: 0,
+          mascotasAfectadas: 0,
+          nivelCompromisoVivienda: 'SIN_DANO',
+          contactoNombre: 'n'.repeat(151),
+          contactoTelefono: '9'.repeat(51),
+          contactoRut: '1'.repeat(21),
+        },
+        false
+      );
+      expect(errLargos.referencia).toContain('120');
+      expect(errLargos.contactoNombre).toContain('150');
+      expect(errLargos.contactoTelefono).toContain('50');
+      expect(errLargos.contactoRut).toContain('20');
+
+      expect(
+        esFamiliaVaciaPlaceholder(VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0])
+      ).toBe(true);
+      expect(
+        esFamiliaVaciaPlaceholder({
+          ...VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0],
+          mascotasAfectadas: 1,
+        })
+      ).toBe(false);
     });
   });
 });

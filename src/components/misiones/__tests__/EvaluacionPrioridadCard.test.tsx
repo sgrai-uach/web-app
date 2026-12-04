@@ -510,5 +510,28 @@ describe('EvaluacionPrioridadCard (H38)', () => {
     expect(screen.getAllByRole('alert').some((el) => el.textContent?.includes('RUT preliminar'))).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('BUG-H31-PWA-08: bloquea abrir el modal de confirmación si contactoNombre supera 150 caracteres o si la suma de electrodependientes supera 500', () => {
+    render(
+      <EvaluacionPrioridadCard
+        incidenteId={misionMock.incidenteId}
+        misionActual={misionMock}
+      />
+    );
+
+    const nombreInput = screen.getByLabelText(/Nombre de contacto/i);
+    fireEvent.change(nombreInput, { target: { value: 'X'.repeat(151) } });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Confirmar prioridad y enviar reporte/i })
+    );
+
+    expect(
+      screen
+        .getAllByRole('alert')
+        .some((el) => el.textContent?.includes('150 caracteres'))
+    ).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
 

@@ -355,6 +355,7 @@ export function FamiliasTerrenoSection({
                       <input
                         id={`fam-contacto-nombre-${fam.id}`}
                         type="text"
+                        maxLength={150}
                         className={styles.contactoInput}
                         placeholder="Ej: Ana Veas"
                         value={fam.contactoNombre || ''}
@@ -383,6 +384,7 @@ export function FamiliasTerrenoSection({
                       <input
                         id={`fam-contacto-telefono-${fam.id}`}
                         type="tel"
+                        maxLength={50}
                         className={styles.contactoInput}
                         placeholder="Ej: +56912345678"
                         value={fam.contactoTelefono || ''}
@@ -410,6 +412,7 @@ export function FamiliasTerrenoSection({
                       <input
                         id={`fam-contacto-rut-${fam.id}`}
                         type="text"
+                        maxLength={20}
                         className={styles.contactoInput}
                         placeholder="Ej: 12.345.678-5"
                         value={fam.contactoRut || ''}

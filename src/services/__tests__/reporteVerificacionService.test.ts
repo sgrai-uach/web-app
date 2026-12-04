@@ -236,6 +236,78 @@ describe('reporteVerificacionService (H39)', () => {
         )
       ).rejects.toThrow(/cerrada previamente/i);
     });
+
+    it('BUG-H31-PWA-03 (Residual): omite placeholders vacíos de familias cuando requiere_asistencia_social=false preservando personas_afectadas manual en online y offline', async () => {
+      const familiaPlaceholder = {
+        id: 'fam-1',
+        referencia: '',
+        nucleoFamiliarTotal: 0,
+        cantidadNinos: 0,
+        cantidadAdultosMayores: 0,
+        personasDiscapacitadas: 0,
+        personasElectrodependientes: 0,
+        mascotasAfectadas: 0,
+        nivelCompromisoVivienda: 'SIN_DANO' as const,
+        contactoNombre: '',
+        contactoTelefono: '',
+        contactoRut: '',
+      };
+
+      // Modo online
+      vi.stubGlobal('navigator', { onLine: true });
+      const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValueOnce({
+        data: {
+          message: 'OK',
+          data: {
+            reporteTerreno: { id: 'rep-1', creadoEn: '2026-12-02T10:00:00Z' },
+            mision: { id: misionMock.id, estado: 'COMPLETADA' },
+            patrulla: { id: 'pat-1', estado: 'DISPONIBLE' },
+            incidente: { id: misionMock.incidenteId, estado: 'VERIFICANDO' },
+          },
+        },
+        error: undefined,
+        response: new Response(null, { status: 201 }),
+      } as never);
+
+      const resOnline = await enviarReporteVerificacionTerreno(
+        misionMock.id,
+        {
+          ...VALORES_INICIALES_REPORTE_VERIFICACION,
+          resumen_tecnico: 'Peligro eléctrico constatado sin familias damnificadas.',
+          personas_afectadas: 7,
+          requiere_asistencia_social: false,
+          familias: [familiaPlaceholder],
+        },
+        misionMock
+      );
+
+      const callArgs = postSpy.mock.calls[0]?.[1] as
+        | { body?: Record<string, unknown> }
+        | undefined;
+      const bodyEnviado = callArgs?.body ?? {};
+      expect(bodyEnviado.personas_afectadas).toBe(7);
+      expect(bodyEnviado).not.toHaveProperty('familias');
+      expect(resOnline.reporte.personas_afectadas).toBe(7);
+
+      // Modo offline
+      vi.stubGlobal('navigator', { onLine: false });
+      const resOffline = await enviarReporteVerificacionTerreno(
+        misionMock.id,
+        {
+          ...VALORES_INICIALES_REPORTE_VERIFICACION,
+          resumen_tecnico: 'Peligro eléctrico constatado sin familias damnificadas.',
+          personas_afectadas: 7,
+          requiere_asistencia_social: false,
+          familias: [familiaPlaceholder],
+        },
+        misionMock
+      );
+
+      const encolado = vi.mocked(offlineQueue.encolarAccionOutbox).mock.calls[0]?.[0];
+      expect(encolado?.payload?.personas_afectadas).toBe(7);
+      expect(encolado?.payload).not.toHaveProperty('familias');
+      expect(resOffline.reporte.personas_afectadas).toBe(7);
+    });
   });
 
   describe('obtenerReporteVerificacionMision', () => {

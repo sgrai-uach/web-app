@@ -40,7 +40,10 @@ import {
   obtenerPersonasAfectadasPrevias,
   obtenerUltimoReportePrioridad,
 } from '@/services/prioridadService';
-import { validarCoherenciaFamiliaTerreno } from '@/lib/validations/prioridad';
+import {
+  esFamiliaVaciaPlaceholder,
+  validarCoherenciaFamiliaTerreno,
+} from '@/lib/validations/prioridad';
 import {
   enviarReporteVerificacionTerreno,
   obtenerReporteVerificacionMision,
@@ -100,7 +103,9 @@ export function EvaluacionReporteCierreCard({
 
   const familiasPrevias = useMemo<FamiliaAfectadaItem[]>(() => {
     const ultimo = obtenerUltimoReportePrioridad(misionActual);
-    return ultimo?.evaluacion?.familias ?? [];
+    return (ultimo?.evaluacion?.familias ?? []).filter(
+      (fam) => !esFamiliaVaciaPlaceholder(fam)
+    );
   }, [misionActual]);
 
   const yaEnviado =
@@ -120,7 +125,7 @@ export function EvaluacionReporteCierreCard({
     return {
       ...VALORES_INICIALES_REPORTE_VERIFICACION,
       personas_afectadas:
-        familiasPrevias.length > 0 && sumaInicial > 0
+        familiasPrevias.length > 0
           ? sumaInicial
           : infoPersonasPrevias.cantidad,
       familias: familiasPrevias,
@@ -157,12 +162,15 @@ export function EvaluacionReporteCierreCard({
       const siguienteFamilias = familiasEditadasManualmente
         ? prev.familias || []
         : familiasPrevias;
-      const sumaFamilias = siguienteFamilias.reduce(
+      const familiasConDatos = siguienteFamilias.filter(
+        (f) => !esFamiliaVaciaPlaceholder(f)
+      );
+      const sumaFamilias = familiasConDatos.reduce(
         (acc, f) => acc + f.nucleoFamiliarTotal,
         0
       );
       const siguientePersonas =
-        siguienteFamilias.length > 0 && sumaFamilias > 0
+        familiasConDatos.length > 0
           ? sumaFamilias
           : personasEditadasManualmente
             ? prev.personas_afectadas
@@ -245,12 +253,13 @@ export function EvaluacionReporteCierreCard({
 
   const resumenValido = resumenLimpio.length >= RESUMEN_TECNICO_MIN;
   const motivoValido = !esNoAbordable || motivoLimpio.length >= MOTIVO_NO_ABORDABLE_MIN;
-  const sumaIntegrantesFamilias = (form.familias || []).reduce(
-    (acc, f) => acc + f.nucleoFamiliarTotal,
-    0
+  const familiasConDatos = (form.familias || []).filter(
+    (fam) => !esFamiliaVaciaPlaceholder(fam)
   );
-  const tieneFamiliasDeclaradas =
-    (form.familias?.length ?? 0) > 0 && sumaIntegrantesFamilias > 0;
+  const tieneFamiliasDeclaradas = familiasConDatos.length > 0;
+  const familiasParaEnvio = form.requiere_asistencia_social
+    ? form.familias || []
+    : familiasConDatos;
 
   const errorFamiliasValidacion: { mensaje: string; fieldId?: string } | null = (() => {
     const familiasActuales = form.familias || [];
@@ -373,6 +382,7 @@ export function EvaluacionReporteCierreCard({
         misionActual.id,
         {
           ...form,
+          familias: familiasParaEnvio,
           adjuntoIds: form.adjuntoIds || [],
           adjuntos: form.adjuntos || [],
         },
@@ -701,7 +711,7 @@ export function EvaluacionReporteCierreCard({
 
               <NotaInformativaReporte testId="nota-personas-previas">
                 {tieneFamiliasDeclaradas
-                  ? `Calculado automáticamente como la suma de integrantes de las ${form.familias?.length} familia(s) declarada(s) en el catastro preliminar.`
+                  ? `Calculado automáticamente como la suma de integrantes de las ${familiasConDatos.length} familia(s) declarada(s) en el catastro preliminar.`
                   : `Rescatado de la evaluación de prioridad previa; puede modificarlo si constató un número distinto${
                       infoPersonasPrevias.evaluadorNombre
                         ? ` (evaluación previa registrada por ${infoPersonasPrevias.evaluadorNombre})`
@@ -874,7 +884,10 @@ export function EvaluacionReporteCierreCard({
               disabled={deshabilitado || guardando}
               onChange={(familiasActualizadas) => {
                 setFamiliasEditadasManualmente(true);
-                const totalFamilias = familiasActualizadas.reduce(
+                const familiasConDatosActualizadas = familiasActualizadas.filter(
+                  (f) => !esFamiliaVaciaPlaceholder(f)
+                );
+                const totalFamilias = familiasConDatosActualizadas.reduce(
                   (acc, f) => acc + f.nucleoFamiliarTotal,
                   0
                 );
@@ -882,9 +895,11 @@ export function EvaluacionReporteCierreCard({
                   ...prev,
                   familias: familiasActualizadas,
                   personas_afectadas:
-                    familiasActualizadas.length > 0
+                    familiasConDatosActualizadas.length > 0
                       ? totalFamilias
-                      : infoPersonasPrevias.cantidad,
+                      : personasEditadasManualmente
+                        ? prev.personas_afectadas
+                        : infoPersonasPrevias.cantidad,
                 }));
                 setErrorValidacion(null);
               }}
@@ -972,7 +987,7 @@ export function EvaluacionReporteCierreCard({
         resumenTecnico={resumenLimpio}
         personasAfectadas={form.personas_afectadas}
         requiereAsistenciaSocial={form.requiere_asistencia_social}
-        familias={form.familias || []}
+        familias={familiasParaEnvio}
         cargando={guardando}
         alConfirmar={handleEjecutarEnvio}
         alCancelar={() => setModalConfirmacionAbierto(false)}

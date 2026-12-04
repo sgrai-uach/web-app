@@ -164,11 +164,30 @@ export const familiaAfectadaSchema = z
     }
   });
 
+export function esFamiliaVaciaPlaceholder(fam: FamiliaAfectadaItem): boolean {
+  return (
+    fam.nucleoFamiliarTotal === 0 &&
+    fam.cantidadNinos === 0 &&
+    fam.cantidadAdultosMayores === 0 &&
+    fam.personasDiscapacitadas === 0 &&
+    fam.personasElectrodependientes === 0 &&
+    fam.mascotasAfectadas === 0 &&
+    fam.nivelCompromisoVivienda === 'SIN_DANO' &&
+    !(fam.referencia?.trim()) &&
+    !(fam.contactoNombre?.trim()) &&
+    !(fam.contactoTelefono?.trim()) &&
+    !(fam.contactoRut?.trim())
+  );
+}
+
 export function validarCoherenciaFamiliaTerreno(
   fam: FamiliaAfectadaItem,
   contactoObligatorio = false
 ): Record<string, string> {
   const errores: Record<string, string> = {};
+  if ((fam.referencia?.trim().length ?? 0) > 120) {
+    errores.referencia = 'La referencia del hogar no puede superar 120 caracteres.';
+  }
   if (contactoObligatorio && fam.nucleoFamiliarTotal < 1) {
     errores.nucleoFamiliarTotal = 'Cada familia debe registrar al menos 1 integrante.';
   }
@@ -187,17 +206,28 @@ export function validarCoherenciaFamiliaTerreno(
     errores.personasElectrodependientes =
       'Las personas electrodependientes no pueden superar el total de integrantes.';
   }
-  if (contactoObligatorio) {
-    if ((fam.contactoNombre?.trim().length ?? 0) < 2) {
-      errores.contactoNombre =
-        'El nombre de contacto preliminar es obligatorio (mínimo 2 caracteres).';
-    }
-    if ((fam.contactoTelefono?.trim().length ?? 0) < 7) {
-      errores.contactoTelefono =
-        'El teléfono de contacto preliminar es obligatorio (mínimo 7 caracteres).';
-    }
+  if ((fam.contactoNombre?.trim().length ?? 0) > 150) {
+    errores.contactoNombre =
+      'El nombre de contacto no puede superar 150 caracteres.';
+  } else if (contactoObligatorio && (fam.contactoNombre?.trim().length ?? 0) < 2) {
+    errores.contactoNombre =
+      'El nombre de contacto preliminar es obligatorio (mínimo 2 caracteres).';
   }
-  if (fam.contactoRut && fam.contactoRut.trim().length > 0 && !validarRutChileno(fam.contactoRut)) {
+  if ((fam.contactoTelefono?.trim().length ?? 0) > 50) {
+    errores.contactoTelefono =
+      'El teléfono de contacto no puede superar 50 caracteres.';
+  } else if (contactoObligatorio && (fam.contactoTelefono?.trim().length ?? 0) < 7) {
+    errores.contactoTelefono =
+      'El teléfono de contacto preliminar es obligatorio (mínimo 7 caracteres).';
+  }
+  if ((fam.contactoRut?.trim().length ?? 0) > 20) {
+    errores.contactoRut =
+      'El RUT de contacto no puede superar 20 caracteres.';
+  } else if (
+    fam.contactoRut &&
+    fam.contactoRut.trim().length > 0 &&
+    !validarRutChileno(fam.contactoRut)
+  ) {
     errores.contactoRut = 'El RUT preliminar ingresado no es válido.';
   }
   return errores;
@@ -256,7 +286,7 @@ const evaluacionTerrenoBaseSchema = z.object({
   cantidadNinos: contadorEnteroSchema,
   cantidadAdultosMayores: contadorEnteroSchema,
   personasDiscapacitadas: contadorEnteroSchema,
-  personasElectrodependientes: contadorEnteroSchema,
+  personasElectrodependientes: contadorElectrodependientesSchema,
   mascotasAfectadas: contadorEnteroSchema,
   viviendasAfectadas: contadorEnteroSchema,
   nivelCompromisoVivienda: z.enum(NIVELES_COMPROMISO_VIVIENDA, {

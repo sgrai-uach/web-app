@@ -5,6 +5,7 @@ import {
 } from '@/services/offlineQueue';
 import { obtenerCoordenadasOpcionales } from '@/services/misionesService';
 import { formatearRut, validarRutChileno } from '@/lib/validations/rut';
+import { esFamiliaVaciaPlaceholder } from '@/lib/validations/prioridad';
 import {
   crearReporteVerificacionSchema,
   DICTAMENES_ATENCION,
@@ -253,20 +254,27 @@ export async function enviarReporteVerificacionTerreno(
           : rutLimpio,
     };
   });
+  const familiasEfectivas = validado.requiere_asistencia_social
+    ? familiasNormalizadas
+    : familiasNormalizadas.filter((fam) => !esFamiliaVaciaPlaceholder(fam));
+  const personasAfectadasFinal =
+    familiasEfectivas.length > 0
+      ? familiasEfectivas.reduce((acc, fam) => acc + fam.nucleoFamiliarTotal, 0)
+      : validado.personas_afectadas;
 
   const payloadMutacion: CrearReporteVerificacionPayload = {
     dictamen: validado.dictamen,
     motivo_no_abordable: motivoLimpio,
     resumen_tecnico: validado.resumen_tecnico.trim(),
     estado_terreno: validado.estado_terreno,
-    personas_afectadas: validado.personas_afectadas,
+    personas_afectadas: personasAfectadasFinal,
     danos_estimados: danosLimpio,
     observaciones: observacionesLimpio,
     requiere_asistencia_social: validado.requiere_asistencia_social,
     adjuntoIds: validado.adjuntoIds || [],
     adjuntos: validado.adjuntos || [],
-    ...(familiasNormalizadas.length > 0
-      ? { familias: familiasNormalizadas }
+    ...(familiasEfectivas.length > 0
+      ? { familias: familiasEfectivas }
       : {}),
     ...(typeof latitud === 'number' && typeof longitud === 'number'
       ? { latitud, longitud }
@@ -290,11 +298,11 @@ export async function enviarReporteVerificacionTerreno(
       motivo_no_abordable: motivoLimpio || '',
       resumen_tecnico: validado.resumen_tecnico.trim(),
       estado_terreno: validado.estado_terreno,
-      personas_afectadas: validado.personas_afectadas,
+      personas_afectadas: personasAfectadasFinal,
       danos_estimados: danosLimpio || '',
       observaciones: observacionesLimpio || '',
       requiere_asistencia_social: validado.requiere_asistencia_social,
-      familias: familiasNormalizadas,
+      familias: familiasEfectivas,
       adjuntoIds: validado.adjuntoIds || [],
       adjuntos: validado.adjuntos || [],
       ...(evaluadorFinal ? { evaluador: evaluadorFinal } : {}),

@@ -420,4 +420,122 @@ describe('EvaluacionReporteCierreCard (H39)', () => {
       .filter((el) => el.textContent?.includes('Familia #2'));
     expect(alertasFamilia).toHaveLength(1);
   });
+
+  it('BUG-H31-PWA-03 (Residual): descarta placeholder vacío heredado de H38, permite ingreso manual de personas afectadas y no envía familias vacías cuando FIBE=No', async () => {
+    const enviandoSpy = vi
+      .spyOn(reporteService, 'enviarReporteVerificacionTerreno')
+      .mockResolvedValue({
+        ok: true,
+        offline: false,
+        mensaje: 'Informe enviado.',
+        reporte: {
+          id: 'rep-cierre-res',
+          misionId: misionConPrioridadMock.id,
+          dictamen: 'REQUIERE_CUADRILLA',
+          motivo_no_abordable: '',
+          resumen_tecnico: 'Evaluación técnica de peligro eléctrico en poste.',
+          estado_terreno: 'ESTABLE',
+          personas_afectadas: 7,
+          danos_estimados: '',
+          observaciones: '',
+          requiere_asistencia_social: false,
+          familias: [],
+          adjuntoIds: [],
+          adjuntos: [],
+          creadoEn: '2026-12-02T10:00:00Z',
+          sincronizado: true,
+        },
+      });
+
+    const misionConPlaceholderH38: MisionLocal = {
+      ...misionConPrioridadMock,
+      datosAdicionales: {
+        prioridadEvaluada: true,
+        reportesTerreno: [
+          {
+            id: 'rep-prio-placeholder',
+            tipoReporte: 'EVALUACION_PRIORIDAD',
+            versionReporte: 1,
+            personasAfectadas: 0,
+            evaluacion: {
+              ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+            },
+            creadoEn: '2026-12-02T09:00:00Z',
+          },
+        ],
+      },
+    };
+
+    render(<EvaluacionReporteCierreCard misionActual={misionConPlaceholderH38} />);
+
+    const personasInput = screen.getByLabelText(
+      /Personas damnificadas \/ afectadas/i
+    ) as HTMLInputElement;
+    expect(personasInput.readOnly).toBe(false);
+
+    fireEvent.change(personasInput, { target: { value: '7' } });
+    expect(personasInput.value).toBe('7');
+
+    fireEvent.change(screen.getByLabelText(/Resumen técnico del siniestro/i), {
+      target: { value: 'Evaluación técnica de peligro eléctrico en poste.' },
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Enviar Reporte y Cerrar Tarea/i })
+    );
+
+    expect(screen.getByText('Confirmar Informe Técnico y Cierre')).toBeInTheDocument();
+    expect(screen.queryByText(/familia declarada/i)).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Confirmar y Cerrar Misión/i })
+    );
+
+    await waitFor(() => {
+      expect(enviandoSpy).toHaveBeenCalledWith(
+        misionConPrioridadMock.id,
+        expect.objectContaining({
+          personas_afectadas: 7,
+          requiere_asistencia_social: false,
+          familias: [],
+        }),
+        expect.anything()
+      );
+    });
+  });
+
+  it('BUG-H31-PWA-03 (Residual): mantiene personas_afectadas en solo lectura (0) cuando existe una familia no vacía con nucleoFamiliarTotal=0', () => {
+    const misionConMascotasSinPersonas: MisionLocal = {
+      ...misionConPrioridadMock,
+      datosAdicionales: {
+        prioridadEvaluada: true,
+        reportesTerreno: [
+          {
+            id: 'rep-prio-mascotas',
+            tipoReporte: 'EVALUACION_PRIORIDAD',
+            versionReporte: 1,
+            personasAfectadas: 0,
+            evaluacion: {
+              ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+              familias: [
+                {
+                  ...VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0],
+                  mascotasAfectadas: 2,
+                },
+              ],
+            },
+            creadoEn: '2026-12-02T09:00:00Z',
+          },
+        ],
+      },
+    };
+
+    render(<EvaluacionReporteCierreCard misionActual={misionConMascotasSinPersonas} />);
+
+    const personasInput = screen.getByLabelText(
+      /Personas damnificadas \/ afectadas/i
+    ) as HTMLInputElement;
+    expect(personasInput.value).toBe('0');
+    expect(personasInput.readOnly).toBe(true);
+  });
 });
