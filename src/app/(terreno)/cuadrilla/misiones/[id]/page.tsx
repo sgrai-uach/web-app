@@ -44,6 +44,7 @@ import {
   obtenerDetalleMision,
   aceptarMision,
   rechazarMision,
+  MisionServiceError,
 } from '@/services/misionesService';
 import { extraerAdjuntosDeMision } from '@/services/offlineQueue';
 import type { AdjuntoLocal, MisionLocal } from '@/types/offline';
@@ -272,6 +273,9 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
       setErrorAceptacion(msg);
       if (toast) {
         toast.showError(msg, 'No se pudo aceptar la asignación');
+      }
+      if (err instanceof MisionServiceError && err.statusCode === 409) {
+        await cargarDetalle(true);
       }
     } finally {
       setAceptando(false);

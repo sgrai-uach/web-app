@@ -455,9 +455,46 @@ export function useConnectivity() {
                     } catch {
                       // Ignorar si la respuesta no contiene JSON
                     }
+                  } else if (esIdempotenteEnCurso) {
+                    try {
+                      const detalleServidor = await obtenerDetalleMision(misionId);
+                      if (detalleServidor) {
+                        if (detalleServidor.fechaInicio) {
+                          fechaInicioServidor = detalleServidor.fechaInicio;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.estadoCuadrilla === 'string') {
+                          estadoCuadrillaServidor = detalleServidor.datosAdicionales.estadoCuadrilla;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.estadoPatrulla === 'string') {
+                          estadoPatrullaServidor = detalleServidor.datosAdicionales.estadoPatrulla;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.estadoIncidente === 'string') {
+                          estadoIncidenteServidor = detalleServidor.datosAdicionales.estadoIncidente;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.hitoAceptacion === 'string') {
+                          hitoAceptacionServidor = detalleServidor.datosAdicionales.hitoAceptacion;
+                        }
+                      }
+                    } catch {
+                      // Ignorar fallo al consultar detalle
+                    }
+                    if (!hitoAceptacionServidor && typeof local.datosAdicionales?.hitoAceptacion === 'string') {
+                      hitoAceptacionServidor = local.datosAdicionales.hitoAceptacion.replace(
+                        /\s*\(Pendiente de sincronizar\)\s*$/i,
+                        ''
+                      );
+                    }
                   }
                   const datosActualizados = {
                     ...(local.datosAdicionales || {}),
+                    ...(typeof local.datosAdicionales?.hitoAceptacion === 'string'
+                      ? {
+                          hitoAceptacion: local.datosAdicionales.hitoAceptacion.replace(
+                            /\s*\(Pendiente de sincronizar\)\s*$/i,
+                            ''
+                          ),
+                        }
+                      : {}),
                     ...(estadoCuadrillaServidor
                       ? { estadoCuadrilla: estadoCuadrillaServidor }
                       : {}),
@@ -468,7 +505,12 @@ export function useConnectivity() {
                       ? { estadoIncidente: estadoIncidenteServidor }
                       : {}),
                     ...(hitoAceptacionServidor
-                      ? { hitoAceptacion: hitoAceptacionServidor }
+                      ? {
+                          hitoAceptacion: hitoAceptacionServidor.replace(
+                            /\s*\(Pendiente de sincronizar\)\s*$/i,
+                            ''
+                          ),
+                        }
                       : {}),
                   };
                   await guardarMisionLocal({

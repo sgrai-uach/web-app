@@ -24,7 +24,6 @@ import {
   humanizarTextoConEnums,
 } from '@/lib/utils/formatters';
 import { obtenerCatalogoTiposIncidente } from '@/services/tipologiaService';
-import { getAuthCookie } from '@/lib/utils/cookieUtils';
 import {
   extraerCoordenadasGeoJson,
   filtrarRecursosDeMision,
@@ -271,7 +270,6 @@ async function obtenerReferenciasOutboxPendientes(): Promise<{
  */
 export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<MisionLocal[]> {
   try {
-    const token = typeof window !== 'undefined' ? getAuthCookie() : null;
     const { data, error } = await apiClient.GET('/api/misiones', {
       params: {
         query: {
@@ -280,9 +278,6 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
           cuadrillaId: filtros?.cuadrillaId,
           ordenarPor: 'creadoEn',
           orden: 'desc',
-        },
-        header: {
-          authorization: token ? (token.startsWith('Bearer ') ? token : `Bearer ${token}`) : '',
         },
       },
     });
@@ -414,7 +409,6 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
               : {}),
             trabajo: item.descripcion || 'Sin instrucciones adicionales especificadas.',
             titulo: item.titulo,
-            tipoMision: item.tipoMision,
             patrullaId: (item as Record<string, unknown>).patrullaId as string | null | undefined,
             patrullaNombre: (item as Record<string, unknown>).patrullaNombre as string | null | undefined,
             cuadrillaId: (item as Record<string, unknown>).cuadrillaId as string | null | undefined,
@@ -827,7 +821,6 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           eventoPrevencionFinal?.descripcion ||
           'Sin instrucciones adicionales especificadas.',
         titulo: d.titulo,
-        tipoMision: d.tipoMision,
         ...(d.patrulla?.estado
           ? { estadoPatrulla: d.patrulla.estado }
           : esPrevencion
@@ -1103,27 +1096,54 @@ export async function aceptarMision(
           );
         }
 
+        let detalleServidor: MisionLocal | null = null;
+        try {
+          detalleServidor = await obtenerDetalleMision(misionId);
+        } catch {
+          // Ignorar fallo secundario si la red falló tras el 409
+        }
+
         const ahoraIso = new Date().toISOString();
+        const hitoBaseRaw =
+          (detalleServidor?.datosAdicionales?.hitoAceptacion as string | undefined) ||
+          (misionBase.datosAdicionales?.hitoAceptacion as string | undefined);
+        const hitoNormalizado = hitoBaseRaw
+          ? hitoBaseRaw.replace(/\s*\(Pendiente de sincronizar\)\s*$/i, '')
+          : undefined;
         const misionIdempotente: MisionLocal = {
           ...misionBase,
+          ...(detalleServidor || {}),
           estado: 'EN_CURSO',
-          fechaInicio: misionBase.fechaInicio || ahoraIso,
+          fechaInicio:
+            detalleServidor?.fechaInicio || misionBase.fechaInicio || ahoraIso,
           sincronizacionPendiente: false,
           datosAdicionales: {
             ...(misionBase.datosAdicionales || {}),
+            ...(detalleServidor?.datosAdicionales || {}),
             ...(esCuadrillaBase
               ? {
-                  estadoCuadrilla: 'EN_MISION',
-                  estadoIncidente: 'EN_ATENCION',
-                  hitoAceptacion: 'Asignación Aceptada por Cuadrilla',
+                  estadoCuadrilla:
+                    (detalleServidor?.datosAdicionales?.estadoCuadrilla as string | undefined) ||
+                    'EN_MISION',
+                  estadoIncidente:
+                    (detalleServidor?.datosAdicionales?.estadoIncidente as string | undefined) ||
+                    'EN_ATENCION',
+                  hitoAceptacion:
+                    hitoNormalizado || 'Asignación Aceptada por Cuadrilla',
                 }
               : {
-                  estadoPatrulla: esPrevencionBase ? 'EN_PREVENCION' : 'EN_VERIFICACION',
-                  estadoIncidente: esPrevencionBase ? null : 'VERIFICANDO',
-                  hitoAceptacion: 'Misión Aceptada por Patrulla',
+                  estadoPatrulla:
+                    (detalleServidor?.datosAdicionales?.estadoPatrulla as string | undefined) ||
+                    (esPrevencionBase ? 'EN_PREVENCION' : 'EN_VERIFICACION'),
+                  estadoIncidente: esPrevencionBase
+                    ? null
+                    : (detalleServidor?.datosAdicionales?.estadoIncidente as string | undefined) ||
+                      'VERIFICANDO',
+                  hitoAceptacion:
+                    hitoNormalizado || 'Misión Aceptada por Patrulla',
                 }),
           },
-          actualizadoEn: ahoraIso,
+          actualizadoEn: detalleServidor?.actualizadoEn || ahoraIso,
         };
 
         await guardarMisionLocal(misionIdempotente);
