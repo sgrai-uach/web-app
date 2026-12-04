@@ -779,3 +779,40 @@ export async function revertirCierreCuadrillaOptimista(misionId: string): Promis
   }
 }
 
+/**
+ * Revierte el reporte de cierre optimista de recuperación en IndexedDB cuando la cola
+ * outbox recibe un rechazo definitivo (4xx / 409) al sincronizar con el servidor.
+ */
+export async function revertirReporteRecuperacionOptimista(
+  misionId: string
+): Promise<void> {
+  if (!misionId) return;
+
+  try {
+    const db = await getDB();
+    const local = await db.get('misiones', misionId);
+    if (!local) return;
+
+    const datosRestaurados: Record<string, unknown> = {
+      ...(local.datosAdicionales || {}),
+    };
+    const recActual = datosRestaurados.recuperacion;
+    if (recActual && typeof recActual === 'object') {
+      const recLimpia: Record<string, unknown> = {
+        ...(recActual as Record<string, unknown>),
+      };
+      delete recLimpia.reportePatrulla;
+      datosRestaurados.recuperacion = recLimpia;
+    }
+
+    await db.put('misiones', {
+      ...local,
+      sincronizacionPendiente: false,
+      datosAdicionales: datosRestaurados,
+      actualizadoEn: new Date().toISOString(),
+    });
+  } catch {
+    // Ignorar fallos secundarios de IndexedDB en rollback
+  }
+}
+
