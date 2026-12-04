@@ -9,6 +9,7 @@ import {
   ETIQUETAS_PRIORIDAD,
   ETIQUETAS_TIPOLOGIA,
   ETIQUETAS_ROL,
+  ETIQUETAS_TIPO_MISION,
   ETIQUETAS_DICTAMEN_ATENCION,
   ETIQUETAS_ESTADO_TERRENO,
   limpiarTituloMision,
@@ -63,6 +64,30 @@ export function formatearEstadoTerreno(estadoTerreno?: string | null): string {
 }
 
 /**
+ * Convierte un tipo táctico de misión a lenguaje natural.
+ */
+export function formatearTipoMision(tipoMision?: string | null): string {
+  return formatearEtiquetaSegura(tipoMision, ETIQUETAS_TIPO_MISION);
+}
+
+/**
+ * Determina si una misión corresponde a prevención territorial (sin incidente previo obligatorio §3.4).
+ */
+export function esMisionDePrevencion(
+  mision?: { tipoMision?: string | null; datosAdicionales?: Record<string, unknown> } | null
+): boolean {
+  if (!mision) return false;
+  const tipoRaiz =
+    typeof mision.tipoMision === 'string' ? mision.tipoMision.trim().toUpperCase() : '';
+  if (tipoRaiz === 'PREVENCION') return true;
+  const tipoAdicional =
+    typeof mision.datosAdicionales?.tipoMision === 'string'
+      ? mision.datosAdicionales.tipoMision.trim().toUpperCase()
+      : '';
+  return tipoAdicional === 'PREVENCION';
+}
+
+/**
  * Formatea fechas y timestamps en formato de 24 horas y sin segundos ("DD-MM-YYYY HH:mm").
  * Ejemplo: "30-10-2026 01:07".
  */
@@ -103,6 +128,25 @@ export function ordenarMisionesPorPrioridadYFecha<T extends { prioridad?: string
     const fechaA = new Date(a.fechaDespacho || a.actualizadoEn || 0).getTime();
     const fechaB = new Date(b.fechaDespacho || b.actualizadoEn || 0).getTime();
     return fechaB - fechaA;
+  });
+}
+
+const DICCIONARIO_HUMANIZACION_ENUMS: Record<string, string> = {
+  ...ETIQUETAS_ESTADO,
+  ...ETIQUETAS_TIPO_MISION,
+  ...ETIQUETAS_PRIORIDAD,
+};
+
+/**
+ * Reemplaza códigos enum internos (ej. 'EN_VERIFICACION', 'EN_PREVENCION', 'DESPACHADA')
+ * dentro de mensajes del backend por etiquetas legibles en español.
+ */
+export function humanizarTextoConEnums(texto: string): string {
+  if (!texto) return texto;
+  return texto.replace(/['"]?([A-Z]{2,}(?:_[A-Z0-9]+)*)['"]?/g, (match, token: string) => {
+    const etiqueta = DICCIONARIO_HUMANIZACION_ENUMS[token];
+    if (etiqueta) return etiqueta;
+    return match;
   });
 }
 

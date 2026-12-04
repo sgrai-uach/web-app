@@ -257,7 +257,7 @@
 }
 
 .presetBtn {
-  min-height: 40px;
+  min-height: 48px;
   min-width: 56px;
   padding: 0 var(--space-3, 12px);
   background-color: var(--color-white, #ffffff);

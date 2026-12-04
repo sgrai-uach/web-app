@@ -9,7 +9,10 @@ import * as AuthContextModule from '@/context/AuthContext';
 import * as socketClient from '@/lib/socket/socketClient';
 import * as notificacionesService from '@/services/notificacionesService';
 import * as alertaSonora from '@/lib/utils/alertaSonora';
-import type { MisionAsignadaPayload } from '@/types/notificaciones';
+import type {
+  MisionAsignadaPayload,
+  PrevencionActualizadaPayload,
+} from '@/types/notificaciones';
 
 const mockPush = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -23,15 +26,15 @@ vi.mock('@/lib/socket/socketClient', () => ({
   desconectarSocket: vi.fn(),
   unirseASalaPatrulla: vi.fn(),
   salirDeSalaPatrulla: vi.fn(),
-  unirseASalaCuadrilla: vi.fn(),
-  salirDeSalaCuadrilla: vi.fn(),
   onMisionAsignada: vi.fn(),
+  onPrevencionActualizada: vi.fn(),
   onSocketConnect: vi.fn(),
   emitirAckNotificacionSocket: vi.fn(),
 }));
 
 vi.mock('@/services/notificacionesService', () => ({
   procesarMisionAsignada: vi.fn(),
+  procesarPrevencionActualizada: vi.fn(),
   emitirAckLectura: vi.fn(),
   consultarMisionesPendientes: vi.fn(),
 }));
@@ -60,6 +63,7 @@ function TestConsumer() {
 
 describe('NotificacionesTerrenoContext (HU-35)', () => {
   let socketHandler: (payload: MisionAsignadaPayload) => void = () => {};
+  let prevencionHandler: (payload: PrevencionActualizadaPayload) => void = () => {};
   let connectHandler: () => void = () => {};
 
   const usuarioPatrulla = {
@@ -83,6 +87,11 @@ describe('NotificacionesTerrenoContext (HU-35)', () => {
 
     vi.mocked(socketClient.onMisionAsignada).mockImplementation((fn) => {
       socketHandler = fn;
+      return () => {};
+    });
+
+    vi.mocked(socketClient.onPrevencionActualizada).mockImplementation((fn) => {
+      prevencionHandler = fn;
       return () => {};
     });
 
@@ -256,78 +265,119 @@ describe('NotificacionesTerrenoContext (HU-35)', () => {
     );
   });
 
-  it('H40: suscribe a sala cuadrilla:{id}, despliega MisionAsignadaBanner y navega a /cuadrilla/misiones/{id} al pulsar Ver Misión', async () => {
-    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
-      usuario: {
-        ...usuarioPatrulla,
-        rolId: 'rol-cuadrilla',
-        rolNombre: 'Delegado de Cuadrilla',
-        rolCodigo: 'DELEGADO_CUADRILLA',
-        permisos: ['misiones:terreno:ejecutar'],
-        unidadId: 'cuadrilla-uuid-555',
-        unidadNombre: 'Cuadrilla Vías y Canales 1',
+  it('procesa prevencion:actualizada para la patrulla asignada, activa alerta sin ACK remoto y navega al detalle (HU-33)', async () => {
+    vi.mocked(notificacionesService.procesarPrevencionActualizada).mockResolvedValue({
+      esDuplicado: false,
+      alerta: {
+        notificacionId: 'prev-mis-prev-1',
+        misionId: 'mis-prev-1',
+        codigo: 'MIS-PREV-01',
+        tipoMision: 'PREVENCION',
+        prioridad: 'ALTA',
+        patrullaId: 'patrulla-uuid-999',
+        incidenteId: '',
+        tipoAfectacion: 'Limpieza canal Las Ánimas',
+        direccion: 'Sector Las Ánimas',
+        asignadoEn: '2026-11-19T12:00:00Z',
+        eventoPrevencionId: 'ev-1',
+        eventoPrevencionCodigo: 'EVP-01',
+        eventoPrevencionNombre: 'Limpieza canal Las Ánimas',
+        esEventoSinteticoPrevencion: true,
+        recursosAsignados: [
+          {
+            recursoId: 'rec-1',
+            nombre: 'Motobomba',
+            esIndividual: true,
+            cantidadAsignada: 1,
+          },
+        ],
       },
-      token: 'jwt-mock-cuadrilla',
-      cargando: false,
-      autenticado: true,
-      esPatrulla: false,
-      esCuadrilla: true,
-      unidadActiva: true,
-      tieneUnidadAsignada: true,
-      estadoAsignacion: 'ACTIVA',
-      tienePermiso: vi.fn().mockReturnValue(true),
-      tieneAlgunPermiso: vi.fn().mockReturnValue(true),
-      login: vi.fn(),
-      logout: vi.fn(),
-      recargarSesion: vi.fn(),
+      mision: {
+        id: 'mis-prev-1',
+        incidenteId: '',
+        codigoIncidente: 'MIS-PREV-01',
+        tipoMision: 'PREVENCION',
+        tipologia: 'Limpieza canal Las Ánimas',
+        direccion: 'Sector Las Ánimas',
+        prioridad: 'ALTA',
+        estado: 'DESPACHADA',
+        fechaDespacho: '2026-11-19T12:00:00Z',
+        actualizadoEn: '2026-11-19T12:00:00Z',
+      },
     });
 
-    const { unmount } = render(
+    render(
       <NotificacionesTerrenoProvider>
         <TestConsumer />
       </NotificacionesTerrenoProvider>
     );
 
-    expect(socketClient.conectarSocket).toHaveBeenCalledWith('jwt-mock-cuadrilla');
-    expect(socketClient.unirseASalaCuadrilla).toHaveBeenCalledWith('cuadrilla-uuid-555');
-    expect(socketClient.unirseASalaPatrulla).not.toHaveBeenCalled();
-
     await act(async () => {
-      socketHandler({
-        notificacionId: 'notif-cuad-1',
-        misionId: '70000000-0000-4000-8000-000000000001',
-        codigo: 'MIS-2026-0005',
-        tipoMision: 'ATENCION_CUADRILLA',
-        patrullaId: null,
-        cuadrillaId: 'cuadrilla-uuid-555',
-        incidenteId: '30000000-0000-4000-8000-000000000001',
-        incidenteCodigo: 'INC-2026-0001',
-        incidenteFolio: 'FOL-0001',
-        tipoAfectacion: 'Despeje de árbol caído sobre calzada',
-        direccion: 'Av. Ramón Picarte 1100, Valdivia',
-        prioridad: 'ALTA',
-        asignadoEn: '2026-11-22T13:55:00Z',
+      prevencionHandler({
+        id: 'ev-1',
+        codigo: 'EVP-01',
+        nombre: 'Limpieza canal Las Ánimas',
+        mision: {
+          id: 'mis-prev-1',
+          codigo: 'MIS-PREV-01',
+          titulo: 'Despliegue preventivo',
+          estado: 'DESPACHADA',
+          tipoMision: 'PREVENCION',
+        },
+        patrulla: {
+          id: 'patrulla-uuid-999',
+          nombre: 'Patrulla Costa-1',
+          estado: 'EN_PREVENCION',
+        },
+        recursos: [
+          {
+            recursoId: 'rec-1',
+            nombre: 'Motobomba',
+            esIndividual: true,
+            cantidadAsignada: 1,
+            cantidadEnUso: 1,
+            estadoRecurso: 'ASIGNADO',
+          },
+        ],
+        asignadoEn: '2026-11-19T12:00:00Z',
       });
     });
 
-    expect(screen.getByTestId('codigo-mision-banner')).toHaveTextContent('MIS-2026-0005');
-    expect(screen.getByTestId('afectacion-banner')).toHaveTextContent(
-      'Despeje de árbol caído sobre calzada'
+    await waitFor(() => {
+      expect(screen.getByTestId('estado-alerta')).toHaveTextContent('MIS-PREV-01');
+    });
+    expect(alertaSonora.activarAlertaSensorialMision).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('btn-ver-mision-banner'));
+    expect(notificacionesService.emitirAckLectura).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledWith('/patrulla/misiones/mis-prev-1');
+  });
+
+  it('aplica filtro fail-closed en prevencion:actualizada si falta patrulla.id o no coincide con unidadId (BUG-H33-PWA-03)', async () => {
+    render(
+      <NotificacionesTerrenoProvider>
+        <TestConsumer />
+      </NotificacionesTerrenoProvider>
     );
 
     await act(async () => {
-      fireEvent.click(screen.getByTestId('btn-ver-mision-banner'));
+      prevencionHandler({
+        id: 'ev-ajeno',
+        codigo: 'EVP-AJENO',
+        nombre: 'Evento sin patrulla',
+        mision: {
+          id: 'mis-ajena',
+          codigo: 'MIS-AJENA',
+          titulo: 'Ajena',
+          estado: 'DESPACHADA',
+          tipoMision: 'PREVENCION',
+        },
+        patrulla: undefined,
+        recursos: [],
+      });
     });
 
-    expect(notificacionesService.emitirAckLectura).toHaveBeenCalledWith(
-      'notif-cuad-1',
-      '70000000-0000-4000-8000-000000000001'
-    );
-    expect(mockPush).toHaveBeenCalledWith(
-      '/cuadrilla/misiones/70000000-0000-4000-8000-000000000001'
-    );
-
-    unmount();
-    expect(socketClient.salirDeSalaCuadrilla).toHaveBeenCalledWith('cuadrilla-uuid-555');
+    expect(notificacionesService.procesarPrevencionActualizada).not.toHaveBeenCalled();
+    expect(alertaSonora.activarAlertaSensorialMision).not.toHaveBeenCalled();
   });
 });

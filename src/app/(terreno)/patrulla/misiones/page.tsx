@@ -16,6 +16,8 @@ import {
   type ConteoFiltros,
 } from '@/components/misiones/MisionFiltrosChips';
 import { MisionCard } from '@/components/misiones/MisionCard';
+import { NuevaMisionBanner } from '@/components/misiones/NuevaMisionBanner';
+import { useMisionesSocket } from '@/hooks/useMisionesSocket';
 import type { MisionLocal } from '@/types/offline';
 import styles from '@/components/misiones/MisionesBandeja.module.css';
 
@@ -46,7 +48,6 @@ function PatrullaMisionesContenido() {
       }
 
       const locales = await sincronizarMisiones({
-        tipoMision: 'VERIFICACION',
         patrullaId: usuario?.unidadId || undefined,
       });
 
@@ -58,20 +59,32 @@ function PatrullaMisionesContenido() {
 
   useEffect(() => {
     cargarMisiones();
-  }, [cargarMisiones]);
 
-  // Refrescar bandeja automáticamente cuando la cola offline o eventos de otro integrante sincronicen cambios
-  useEffect(() => {
-    const handleSync = () => {
+    const handleActualizar = () => {
       void cargarMisiones();
     };
-    window.addEventListener('sgrai:outbox-synced', handleSync);
-    window.addEventListener('sgrai:mision-sincronizada', handleSync);
+    window.addEventListener('sgrai:mision_actualizada', handleActualizar);
+    window.addEventListener('sgrai:mision-sincronizada', handleActualizar);
+    window.addEventListener('sgrai:mision-rechazada', handleActualizar);
+    window.addEventListener('sgrai:outbox-synced', handleActualizar);
+
     return () => {
-      window.removeEventListener('sgrai:outbox-synced', handleSync);
-      window.removeEventListener('sgrai:mision-sincronizada', handleSync);
+      window.removeEventListener('sgrai:mision_actualizada', handleActualizar);
+      window.removeEventListener('sgrai:mision-sincronizada', handleActualizar);
+      window.removeEventListener('sgrai:mision-rechazada', handleActualizar);
+      window.removeEventListener('sgrai:outbox-synced', handleActualizar);
     };
   }, [cargarMisiones]);
+
+  const { ultimaMisionAsignada, descartarUltimaMision } = useMisionesSocket({
+    onNuevaMision: () => {
+      void cargarMisiones();
+    },
+    onMisionActualizada: () => {
+      void cargarMisiones();
+    },
+    habilitado: Boolean(unidadActiva),
+  });
 
   const cambiarFiltro = (nuevoFiltro: FiltroEstado) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -135,6 +148,15 @@ function PatrullaMisionesContenido() {
 
   return (
     <div className={styles.container}>
+      {ultimaMisionAsignada && (
+        <NuevaMisionBanner
+          codigoMision={ultimaMisionAsignada.codigo}
+          misionId={ultimaMisionAsignada.misionId}
+          urlDetalle={`/patrulla/misiones/${ultimaMisionAsignada.misionId}`}
+          alCerrar={descartarUltimaMision}
+        />
+      )}
+
       {!tieneUnidadAsignada ? (
         <SinUnidadBanner
           tipoUnidad="patrulla"

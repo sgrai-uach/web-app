@@ -13,6 +13,7 @@ import {
   WifiOff,
   Archive,
   XCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -23,6 +24,7 @@ import {
 } from '@/components/common/ConnectionStatusBadge';
 import { obtenerVarianteChipPrioridad } from '@/lib/utils/chipVariants';
 import {
+  esMisionDePrevencion,
   formatearPrioridad,
   formatearFechaHora24h,
   formatearTipologia,
@@ -85,26 +87,43 @@ export function MisionDetalleHeaderCard({
   fechaCierre,
   onVerMapa,
 }: MisionDetalleHeaderCardProps) {
+  const esPrevencion = esMisionDePrevencion(mision);
+
   return (
     <div className={styles.missionHeader}>
       <div className={styles.headerRow}>
         <div className={styles.codeArea}>
-          <AlertCircle
-            size={20}
-            color="var(--color-primary-teal, #1B6F7D)"
-            aria-hidden="true"
-          />
+          {esPrevencion ? (
+            <ShieldCheck
+              size={20}
+              color="var(--color-primary-teal-dark, #14505A)"
+              aria-hidden="true"
+            />
+          ) : (
+            <AlertCircle
+              size={20}
+              color="var(--color-primary-teal, #1B6F7D)"
+              aria-hidden="true"
+            />
+          )}
           <span className={styles.code}>{mision.codigoIncidente}</span>
           <Chip variant={obtenerVarianteChipPrioridad(mision.prioridad)} size="md">
             {formatearPrioridad(mision.prioridad)}
           </Chip>
+          {esPrevencion && (
+            <Chip variant="teal" size="md">
+              Prevención territorial
+            </Chip>
+          )}
         </div>
         <EstadoBadge estado={mision.estado} size="md" />
       </div>
 
       <div className={styles.detailGrid}>
         <div className={styles.sectionBlock}>
-          <span className={styles.itemLabel}>Tipo</span>
+          <span className={styles.itemLabel}>
+            {esPrevencion ? 'Operación preventiva' : 'Tipo'}
+          </span>
           <span className={`${styles.itemValue} ${styles.itemValueBold}`}>
             {formatearTipologia(mision.tipologia)}
           </span>
@@ -184,6 +203,8 @@ export interface MisionEstadoActivoCardProps {
   mensajeOffline: string;
   mensajeConfirmacion?: string | null;
   estadosCanonicos: EstadoCanonicoItem[];
+  indicadorEstado?: React.ReactNode;
+  avisoAdicional?: React.ReactNode;
 }
 
 /**
@@ -198,6 +219,8 @@ export function MisionEstadoActivoCard({
   mensajeOffline,
   mensajeConfirmacion,
   estadosCanonicos,
+  indicadorEstado,
+  avisoAdicional,
 }: MisionEstadoActivoCardProps) {
   return (
     <section className={styles.enTrayectoCard} aria-label={ariaLabel}>
@@ -206,12 +229,23 @@ export function MisionEstadoActivoCard({
           {icono}
           <h2 className={styles.enTrayectoTitle}>{titulo}</h2>
         </div>
-        <Chip variant="success" size="sm">
-          Misión activa
-        </Chip>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          {indicadorEstado}
+          <Chip variant="success" size="sm">
+            Misión activa
+          </Chip>
+        </div>
       </div>
 
       <div className={styles.enTrayectoContent}>
+        {avisoAdicional}
         {sincronizacionPendiente ? (
           <div className={styles.offlineQueueBanner} role="status">
             <WifiOff size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
@@ -249,6 +283,7 @@ export interface MisionNoEncontradaCardProps {
   pendingCount: number;
   onRetry: () => void;
   descripcion: string;
+  ctaLabel?: string;
 }
 
 /**
@@ -261,6 +296,7 @@ export function MisionNoEncontradaCard({
   pendingCount,
   onRetry,
   descripcion,
+  ctaLabel,
 }: MisionNoEncontradaCardProps) {
   return (
     <div className={styles.container}>
@@ -274,6 +310,26 @@ export function MisionNoEncontradaCard({
       <div className={styles.notFoundCard} role="alert">
         <p className={styles.notFoundTitle}>Misión no encontrada</p>
         <p className={styles.notFoundDescription}>{descripcion}</p>
+        {ctaLabel && (
+          <Link
+            href={backHref}
+            style={{
+              display: 'inline-block',
+              marginTop: 'var(--space-4)',
+              padding: 'var(--space-2) var(--space-4)',
+              background: 'var(--color-primary-teal)',
+              color: 'var(--color-white)',
+              textDecoration: 'none',
+              fontWeight: 600,
+              fontSize: '0.875rem',
+              borderRadius: 0,
+              minHeight: '48px',
+              lineHeight: '48px',
+            }}
+          >
+            {ctaLabel}
+          </Link>
+        )}
       </div>
     </div>
   );

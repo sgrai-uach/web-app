@@ -3,21 +3,25 @@
 import React, { useState, useEffect, useCallback, use } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  AlertCircle,
   Tag,
+  CheckCircle,
   CheckCircle2,
+  XCircle,
   Navigation,
   ClipboardCheck,
   ShieldAlert,
+  ShieldCheck,
   FileCheck,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
+import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { useToastOptional } from '@/components/ui/Toast';
 import {
   MisionDetalleTopBar,
   MisionDetalleHeaderCard,
-  MisionDespachoActionsCard,
   MisionEstadoActivoCard,
   MisionNoEncontradaCard,
   MisionSoloLecturaNotice,
@@ -29,12 +33,22 @@ import { SeccionDesplegable } from '@/components/ui/SeccionDesplegable';
 import { EvaluacionTipologiaCard } from '@/components/misiones/EvaluacionTipologiaCard';
 import { EvaluacionPrioridadCard } from '@/components/misiones/EvaluacionPrioridadCard';
 import { EvaluacionReporteCierreCard } from '@/components/misiones/EvaluacionReporteCierreCard';
+import { RechazoMisionModal, type CoordenadasGPS } from '@/components/misiones/RechazoMisionModal';
+import { PrevencionMisionCard } from '@/components/misiones/PrevencionMisionCard';
+import { NotaInformativaReporte } from '@/components/misiones/ReporteTerrenoBase';
+import { esMisionDePrevencion } from '@/lib/utils/formatters';
 import {
   obtenerDetalleMision,
   aceptarMisionPatrulla,
+  rechazarMision,
 } from '@/services/misionesService';
 import { obtenerReportesPrioridadMision } from '@/services/prioridadService';
 import { obtenerReporteVerificacionMision } from '@/services/reporteVerificacionService';
+import { useTelemetry } from '@/hooks/useTelemetry';
+import {
+  TelemetryStatusBadge,
+  TelemetryWarningBanner,
+} from '@/components/terreno/TelemetryStatusBadge';
 import type { MisionLocal } from '@/types/offline';
 import styles from '@/components/misiones/MisionDetailLayout.module.css';
 
@@ -48,6 +62,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
   const toast = useToastOptional();
   const {
     usuario,
+    esPatrulla,
     unidadActiva,
     tieneUnidadAsignada,
     estadoAsignacion,
@@ -62,7 +77,13 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
   const [mapaAbierto, setMapaAbierto] = useState<boolean>(false);
   const [seccionCategorizacionAbierta, setSeccionCategorizacionAbierta] = useState<boolean>(true);
   const [seccionPrioridadAbierta, setSeccionPrioridadAbierta] = useState<boolean>(false);
+  const [prioridadMontada, setPrioridadMontada] = useState<boolean>(false);
   const [seccionReporteCierreAbierta, setSeccionReporteCierreAbierta] = useState<boolean>(false);
+  const [modalRechazoAbierto, setModalRechazoAbierto] = useState<boolean>(false);
+  const [feedbackMensaje, setFeedbackMensaje] = useState<{
+    tipo: 'success' | 'offline';
+    texto: string;
+  } | null>(null);
 
   const cargarDetalle = useCallback(
     async (silencioso = false) => {
@@ -79,7 +100,9 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
           const yaCerrada =
             estadoNorm === 'FINALIZADA' ||
             estadoNorm === 'COMPLETADA' ||
-            estadoNorm === 'CERRADA';
+            estadoNorm === 'CERRADA' ||
+            estadoNorm === 'CANCELADA' ||
+            estadoNorm === 'RECHAZADA';
           const tipologiaYaEvaluada = Boolean(
             encontrada.datosAdicionales?.tipologiaEvaluada
           );
@@ -90,14 +113,19 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
             Boolean(reporteCierre) ||
             Boolean(encontrada.datosAdicionales?.reporteVerificacionEnviado);
 
+          const abrirPrioridad =
+            tipologiaYaEvaluada && !prioridadYaEvaluada && !yaCerrada;
           setSeccionCategorizacionAbierta(!tipologiaYaEvaluada && !yaCerrada);
-          setSeccionPrioridadAbierta(
-            tipologiaYaEvaluada && !prioridadYaEvaluada && !yaCerrada
-          );
+          setSeccionPrioridadAbierta(abrirPrioridad);
+          if (abrirPrioridad) {
+            setPrioridadMontada(true);
+          }
           setSeccionReporteCierreAbierta(
-            (tipologiaYaEvaluada && prioridadYaEvaluada) ||
+            ((tipologiaYaEvaluada && prioridadYaEvaluada) ||
               yaCerrada ||
-              cierreYaEnviado
+              cierreYaEnviado) &&
+              estadoNorm !== 'RECHAZADA' &&
+              estadoNorm !== 'CANCELADA'
           );
         } else {
           setMision(null);
@@ -125,9 +153,11 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     };
     window.addEventListener('sgrai:outbox-synced', handleOutboxSynced);
     window.addEventListener('sgrai:mision-sincronizada', handleMisionSincronizada);
+    window.addEventListener('sgrai:mision-rechazada', handleMisionSincronizada);
     return () => {
       window.removeEventListener('sgrai:outbox-synced', handleOutboxSynced);
       window.removeEventListener('sgrai:mision-sincronizada', handleMisionSincronizada);
+      window.removeEventListener('sgrai:mision-rechazada', handleMisionSincronizada);
     };
   }, [cargarDetalle]);
 
@@ -143,21 +173,6 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
       });
       setMision(resultado.mision);
       setMensajeConfirmacion(resultado.mensaje);
-      if (toast) {
-        if (resultado.enColaOffline) {
-          toast.showWarning(resultado.mensaje, 'Guardado sin conexión', {
-            dedupKey: `aceptar-mision-offline-${mision.id}`,
-          });
-        } else if (resultado.yaAceptadaPreviamente) {
-          toast.showInfo(resultado.mensaje, 'Misión ya en curso', {
-            dedupKey: `aceptar-mision-idemp-${mision.id}`,
-          });
-        } else {
-          toast.showSuccess(resultado.mensaje, 'Asignación aceptada', {
-            dedupKey: `aceptar-mision-${mision.id}`,
-          });
-        }
-      }
       await actualizarPendientes();
     } catch (err) {
       const msg =
@@ -165,13 +180,24 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
           ? err.message
           : 'No se pudo confirmar la aceptación de la misión.';
       setErrorAceptacion(msg);
-      if (toast) {
-        toast.showError(msg, 'No se pudo aceptar la asignación');
-      }
     } finally {
       setAceptando(false);
     }
   };
+
+  const estadoNormalizado = mision?.estado?.toUpperCase() || '';
+  const esDespachada = estadoNormalizado === 'DESPACHADA';
+  const esEnCurso =
+    estadoNormalizado === 'EN_CURSO' ||
+    estadoNormalizado === 'EN_RUTA' ||
+    estadoNormalizado === 'EN_TERRENO';
+
+  const misionActiva = Boolean(unidadActiva && esEnCurso && esPatrulla);
+  const { estado: estadoTelemetria, reintentar: reintentarTelemetria } = useTelemetry({
+    unidadId: usuario?.unidadId ?? null,
+    tipoUnidad: esPatrulla ? 'PATRULLA' : null,
+    activa: misionActiva,
+  });
 
   if (cargando) {
     return (
@@ -189,16 +215,11 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         status={status}
         pendingCount={pendientes}
         onRetry={sincronizar}
-        descripcion="La misión solicitada no existe, fue removida o no se encuentra disponible en caché local."
+        descripcion="La misión solicitada no existe o no se encuentra asignada a su unidad operativa, o no está disponible en caché local."
+        ctaLabel="Volver a la bandeja"
       />
     );
   }
-  const estadoNormalizado = mision.estado?.toUpperCase() || '';
-  const esDespachada = estadoNormalizado === 'DESPACHADA';
-  const esEnCurso =
-    estadoNormalizado === 'EN_CURSO' ||
-    estadoNormalizado === 'EN_RUTA' ||
-    estadoNormalizado === 'EN_TERRENO';
 
   const tienePermisoVerificar =
     typeof tienePermiso === 'function'
@@ -207,7 +228,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
 
   const tienePermisoCrearReporte =
     typeof tienePermiso === 'function'
-      ? tienePermiso('reportes:crear') || tienePermiso('misiones:terreno:verificar')
+      ? tienePermiso('reportes:crear')
       : false;
 
   const mostrarBotonAceptar =
@@ -215,13 +236,77 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
 
   const trabajoTexto =
     (mision.datosAdicionales?.trabajo as string) || mision.direccion;
+  const esPrevencion = esMisionDePrevencion(mision);
   const esFinalizada =
     estadoNormalizado === 'FINALIZADA' ||
     estadoNormalizado === 'COMPLETADA' ||
-    estadoNormalizado === 'CERRADA';
+    estadoNormalizado === 'CERRADA' ||
+    estadoNormalizado === 'CANCELADA' ||
+    estadoNormalizado === 'RECHAZADA';
   const esSoloLectura = !unidadActiva || esFinalizada;
   const mostrarFormulariosTecnicos =
-    (unidadActiva && esEnCurso) || (tieneUnidadAsignada && esFinalizada);
+    !esPrevencion &&
+    Boolean(mision.incidenteId) &&
+    ((unidadActiva && esEnCurso) ||
+      (tieneUnidadAsignada &&
+        esFinalizada &&
+        estadoNormalizado !== 'RECHAZADA' &&
+        estadoNormalizado !== 'CANCELADA'));
+
+  const esRechazable =
+    unidadActiva &&
+    esPatrulla &&
+    tienePermisoVerificar &&
+    (estadoNormalizado === 'DESPACHADA' ||
+      estadoNormalizado === 'ASIGNADA' ||
+      estadoNormalizado === 'PENDIENTE');
+
+  const handleConfirmarRechazo = async (
+    motivo: string,
+    coordenadas?: CoordenadasGPS
+  ) => {
+    try {
+      const res = await rechazarMision(mision.id, {
+        justificacion_rechazo: motivo,
+        latitud: coordenadas?.lat,
+        longitud: coordenadas?.lng,
+      });
+
+      setMision((prev) =>
+        prev
+          ? {
+              ...prev,
+              estado: 'RECHAZADA',
+              sincronizacionPendiente: Boolean(res.modoOffline),
+              actualizadoEn: res.mision?.actualizadoEn || new Date().toISOString(),
+              datosAdicionales: {
+                ...prev.datosAdicionales,
+                justificacionRechazo: motivo,
+              },
+            }
+          : prev
+      );
+
+      setModalRechazoAbierto(false);
+      await actualizarPendientes();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
+      }
+      setFeedbackMensaje({
+        tipo: res.modoOffline ? 'offline' : 'success',
+        texto: res.mensaje,
+      });
+    } catch (err) {
+      setModalRechazoAbierto(false);
+      setFeedbackMensaje({
+        tipo: 'offline',
+        texto:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo registrar el rechazo de la misión.',
+      });
+    }
+  };
 
   return (
     <div className={styles.container}>
@@ -245,6 +330,39 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         />
       ) : null}
 
+      {feedbackMensaje && (
+        <div
+          className={`${styles.feedbackBanner} ${
+            feedbackMensaje.tipo === 'offline'
+              ? styles.feedbackOffline
+              : styles.feedbackSuccess
+          }`}
+          role="status"
+        >
+          {feedbackMensaje.tipo === 'offline' ? (
+            <AlertCircle size={18} aria-hidden="true" />
+          ) : (
+            <CheckCircle size={18} aria-hidden="true" />
+          )}
+          <span>{feedbackMensaje.texto}</span>
+        </div>
+      )}
+
+      {estadoNormalizado === 'RECHAZADA' && (
+        <div className={styles.rejectedBanner} role="status">
+          <div className={styles.rejectedHeader}>
+            <XCircle size={18} aria-hidden="true" />
+            <span>Misión Rechazada por Patrulla Verificadora</span>
+          </div>
+          {Boolean(mision.datosAdicionales?.justificacionRechazo) && (
+            <p className={styles.rejectedReason}>
+              <strong>Motivo documentado:</strong>{' '}
+              {String(mision.datosAdicionales?.justificacionRechazo)}
+            </p>
+          )}
+        </div>
+      )}
+
       <MisionDetalleHeaderCard
         mision={mision}
         trabajoTexto={trabajoTexto}
@@ -255,41 +373,133 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         onVerMapa={() => setMapaAbierto(true)}
       />
 
-      {/* Acción principal: Confirmar y Aceptar Misión (HU-36) */}
-      {mostrarBotonAceptar && (
-        <MisionDespachoActionsCard
-          ariaLabel="Confirmación de salida de patrulla"
-          titulo="Confirmación de salida a terreno"
-          descripcion="Presione el botón para informar al Centro de Mando que la patrulla ha tomado conocimiento de la emergencia y se dirige al lugar para iniciar la evaluación."
-          mostrarAceptar={Boolean(mostrarBotonAceptar)}
-          etiquetaAceptar="Aceptar Misión"
-          aceptando={aceptando}
-          errorAceptacion={errorAceptacion}
-          onAceptar={() => void handleAceptarMision()}
+      {/* Acciones Operativas de Despacho (H36 / H69) */}
+      {(mostrarBotonAceptar || esRechazable) && (
+        <section
+          className={styles.dispatchActionsCard}
+          aria-label="Acciones operativas de despacho"
+        >
+          <h2 className={styles.dispatchActionsTitle}>
+            {esPrevencion
+              ? 'Confirmación de despliegue preventivo'
+              : 'Acciones de Despacho'}
+          </h2>
+          <p className={styles.dispatchActionsDesc}>
+            {esPrevencion
+              ? 'Confirme el despliegue hacia el punto crítico con los recursos asignados o fundamente el rechazo si no es posible concurrir.'
+              : 'Confirme la salida a terreno para evaluar o fundamente el rechazo si no es posible concurrir.'}
+          </p>
+
+          {errorAceptacion && (
+            <div className={styles.errorAlert} role="alert">
+              {errorAceptacion}
+            </div>
+          )}
+
+          <div className={styles.dispatchButtonsGroup}>
+            {mostrarBotonAceptar && (
+              <Button
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={aceptando}
+                icon={<CheckCircle size={20} />}
+                onClick={handleAceptarMision}
+                className={styles.acceptButton}
+              >
+                Aceptar Misión
+              </Button>
+            )}
+
+            {esRechazable && (
+              <Button
+                variant="destructive"
+                size="md"
+                fullWidth
+                icon={<XCircle size={18} />}
+                onClick={() => setModalRechazoAbierto(true)}
+                disabled={aceptando}
+              >
+                Rechazar Misión
+              </Button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Vista activa: En Trayecto / Evaluación (HU-36) o Operación Preventiva (HU-33) */}
+      {unidadActiva && esEnCurso && (
+        <MisionEstadoActivoCard
+          ariaLabel={
+            esPrevencion
+              ? 'Estado de operación preventiva'
+              : 'Estado de traslado y evaluación'
+          }
+          icono={
+            esPrevencion ? (
+              <ShieldCheck
+                size={20}
+                color="var(--color-primary-teal-dark, #14505A)"
+                aria-hidden="true"
+              />
+            ) : (
+              <Navigation
+                size={20}
+                color="var(--color-primary-teal, #1B6F7D)"
+                aria-hidden="true"
+              />
+            )
+          }
+          titulo={
+            esPrevencion
+              ? 'Operación Preventiva en Curso'
+              : 'En Trayecto / Evaluación'
+          }
+          sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
+          mensajeOffline="Pendiente de sincronizar: Los cambios de esta misión fueron guardados en la cola local del dispositivo y se enviarán automáticamente al recuperar conexión."
+          mensajeConfirmacion={mensajeConfirmacion}
+          indicadorEstado={
+            <TelemetryStatusBadge
+              estado={estadoTelemetria}
+              onRetry={reintentarTelemetria}
+            />
+          }
+          avisoAdicional={
+            <TelemetryWarningBanner
+              estado={estadoTelemetria}
+              onRetry={reintentarTelemetria}
+            />
+          }
+          estadosCanonicos={[
+            { etiqueta: 'Misión', valor: 'En curso' },
+            {
+              etiqueta: 'Patrulla',
+              valor: esPrevencion ? 'En prevención' : 'En verificación',
+            },
+            {
+              etiqueta: esPrevencion ? 'Operación' : 'Incidente',
+              valor: esPrevencion ? 'Evento Preventivo' : 'Verificando',
+            },
+          ]}
         />
       )}
 
-      {/* Vista activa: En Trayecto / Evaluación (HU-36) */}
-      {unidadActiva && esEnCurso && (
-        <MisionEstadoActivoCard
-          ariaLabel="Estado de traslado y evaluación"
-          icono={
-            <Navigation
-              size={20}
-              color="var(--color-primary-teal, #1B6F7D)"
-              aria-hidden="true"
-            />
-          }
-          titulo="En Trayecto / Evaluación"
-          sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
-          mensajeOffline="Pendiente de sincronizar: La aceptación fue guardada en la cola local del dispositivo y se enviará automáticamente al recuperar conexión."
-          mensajeConfirmacion={mensajeConfirmacion}
-          estadosCanonicos={[
-            { etiqueta: 'Misión', valor: 'En curso' },
-            { etiqueta: 'Patrulla', valor: 'En verificación' },
-            { etiqueta: 'Incidente', valor: 'Verificando' },
-          ]}
-        />
+      {esPrevencion && (
+        <>
+          <PrevencionMisionCard
+            mision={mision}
+            esOffline={status === 'offline'}
+            onVerMapa={() => setMapaAbierto(true)}
+          />
+          {unidadActiva && esEnCurso && (
+            <NotaInformativaReporte testId="nota-operacion-preventiva">
+              Misión preventiva programada en punto crítico territorial, sin
+              incidente previo asociado. Los formularios de categorización,
+              prioridad y dictamen de incidente no aplican para despliegues
+              preventivos.
+            </NotaInformativaReporte>
+          )}
+        </>
       )}
 
       {mostrarFormulariosTecnicos && (
@@ -353,11 +563,21 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
                       ) : null
                     }
                   >
+                    {!tienePermisoVerificar && (
+                      <div
+                        className={styles.permissionWarning}
+                        role="note"
+                        style={{ marginBottom: '12px' }}
+                      >
+                        Su perfil no cuenta con el permiso misiones:terreno:verificar para
+                        categorizar incidentes.
+                      </div>
+                    )}
                     <EvaluacionTipologiaCard
                       incidenteId={mision.incidenteId}
                       misionActual={mision}
                       usuarioActualId={usuario?.id}
-                      deshabilitado={esSoloLectura}
+                      deshabilitado={esSoloLectura || !tienePermisoVerificar}
                       onTipologiaActualizada={(resultado) => {
                         if (resultado.mision) {
                           setMision(resultado.mision);
@@ -365,9 +585,11 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
                         setSeccionCategorizacionAbierta(false);
                         if (!prioridadCompletada) {
                           setSeccionPrioridadAbierta(true);
+                          setPrioridadMontada(true);
                         } else if (!cierreCompletado) {
                           setSeccionReporteCierreAbierta(true);
                         }
+                        void actualizarPendientes();
                       }}
                     />
                   </SeccionDesplegable>
@@ -376,7 +598,12 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
                     titulo="Evaluación en terreno y prioridad"
                     icono={<ShieldAlert size={18} />}
                     abierto={seccionPrioridadAbierta}
-                    onToggle={(abierto) => setSeccionPrioridadAbierta(abierto)}
+                    onToggle={(abierto) => {
+                      setSeccionPrioridadAbierta(abierto);
+                      if (abierto) {
+                        setPrioridadMontada(true);
+                      }
+                    }}
                     indicador={
                       prioridadCompletada ? (
                         <Chip
@@ -396,12 +623,12 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
                       ) : null
                     }
                   >
-                    {seccionPrioridadAbierta && (
+                    {(prioridadMontada || seccionPrioridadAbierta) && (
                       <EvaluacionPrioridadCard
                         incidenteId={mision.incidenteId}
                         misionActual={mision}
                         usuarioActualId={usuario?.id}
-                        deshabilitado={esSoloLectura}
+                        deshabilitado={esSoloLectura || !tienePermisoVerificar}
                         onPrioridadActualizada={(resultado) => {
                           if (resultado.mision) {
                             setMision(resultado.mision);
@@ -438,29 +665,51 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
                     }
                   >
                     {seccionReporteCierreAbierta && (
-                      <EvaluacionReporteCierreCard
-                        misionActual={mision}
-                        usuarioActualId={usuario?.id}
-                        deshabilitado={esSoloLectura || !tienePermisoCrearReporte}
-                        onReporteEnviado={(resultado) => {
-                          if (resultado.mision) {
-                            setMision(resultado.mision);
-                          }
-                          setMensajeConfirmacion(resultado.mensaje);
-                          if (toast) {
-                            if (resultado.offline) {
-                              toast.showWarning(
-                                resultado.mensaje,
-                                'Guardado sin conexión'
-                              );
-                            } else {
-                              toast.showSuccess(resultado.mensaje, 'Misión cerrada');
+                      <>
+                        {!esSoloLectura && !tienePermisoCrearReporte && (
+                          <div
+                            role="alert"
+                            style={{
+                              padding: '0.75rem 1rem',
+                              marginBottom: '0.75rem',
+                              backgroundColor: 'var(--color-warning-bg, #FFF3E0)',
+                              border: '1px solid var(--color-warning, #E65100)',
+                              color: 'var(--color-text-dark, #2B2B2B)',
+                              fontSize: '0.875rem',
+                            }}
+                          >
+                            Su perfil no cuenta con el permiso{' '}
+                            <code>reportes:crear</code> necesario para enviar el informe
+                            técnico y cerrar la misión.
+                          </div>
+                        )}
+                        <EvaluacionReporteCierreCard
+                          misionActual={mision}
+                          usuarioActualId={usuario?.id}
+                          deshabilitado={esSoloLectura || !tienePermisoCrearReporte}
+                          onReporteEnviado={(resultado) => {
+                            if (resultado.mision) {
+                              setMision(resultado.mision);
                             }
-                          }
-                          void actualizarPendientes();
-                          router.push('/patrulla/misiones');
-                        }}
-                      />
+                            setMensajeConfirmacion(resultado.mensaje);
+                            if (toast) {
+                              if (resultado.offline) {
+                                toast.showWarning(
+                                  resultado.mensaje,
+                                  'Guardado sin conexión'
+                                );
+                              } else {
+                                toast.showSuccess(resultado.mensaje, 'Misión cerrada');
+                              }
+                            }
+                            if (typeof window !== 'undefined') {
+                              window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
+                            }
+                            void actualizarPendientes();
+                            router.push('/patrulla/misiones');
+                          }}
+                        />
+                      </>
                     )}
                   </SeccionDesplegable>
                 </>
@@ -479,6 +728,13 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         longitud={mision.coordenadas?.lng}
         titulo={mision.tipologia || mision.codigoIncidente}
         direccion={mision.direccion}
+      />
+
+      <RechazoMisionModal
+        abierto={modalRechazoAbierto}
+        codigoMision={mision.codigoIncidente}
+        alConfirmar={handleConfirmarRechazo}
+        alCancelar={() => setModalRechazoAbierto(false)}
       />
     </div>
   );
