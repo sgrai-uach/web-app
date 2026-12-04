@@ -280,10 +280,14 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
           ordenarPor: 'creadoEn',
           orden: 'desc',
         },
-        header: {
-          authorization: token ? (token.startsWith('Bearer ') ? token : `Bearer ${token}`) : '',
-        },
       },
+      ...(token
+        ? {
+            headers: {
+              Authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}`,
+            },
+          }
+        : {}),
     });
 
     if (!error && data && Array.isArray(data.data)) {
