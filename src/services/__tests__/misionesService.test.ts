@@ -16,6 +16,7 @@ vi.mock('@/lib/api/client', () => ({
     GET: vi.fn(),
     POST: vi.fn(),
   },
+  handleUnauthorizedSession: vi.fn(),
 }));
 
 vi.mock('@/services/offlineQueue', () => ({
@@ -27,6 +28,8 @@ vi.mock('@/services/offlineQueue', () => ({
   obtenerAccionesOutbox: vi.fn(),
   encolarAccionOutbox: vi.fn(),
   obtenerEvaluacionMisionCache: vi.fn(),
+  guardarCatalogoLocal: vi.fn(),
+  obtenerCatalogoLocal: vi.fn(),
   fusionarDatosAdicionalesMision: vi.fn((mision, previos) =>
     previos
       ? {
@@ -562,7 +565,7 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
         rechazarMision('mis-001', {
           justificacion_rechazo: 'Emergencia prioritaria en otro sector',
         })
-      ).rejects.toThrow('La misión no se encuentra en estado DESPACHADA.');
+      ).rejects.toThrow('La misión no se encuentra en estado Despachada.');
     });
 
     it('debe encolar en outbox y actualizar estado local cuando el dispositivo está offline', async () => {
@@ -1685,6 +1688,442 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       expect(adjuntos.find((a) => a.id === 'local-err-1')?.errorSincronizacion).toBe(
         'Archivo inválido en servidor.'
       );
+    });
+
+    it('sincroniza y enriquece misión PREVENCION sin incidente previo (§3.4) y preserva estado EN_PREVENCION al aceptar (HU-33)', async () => {
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          data: [
+            {
+              id: 'mis-prev-h33',
+              codigo: 'MIS-PREV-33',
+              titulo: 'Despliegue preventivo Humedal Krahmer',
+              descripcion: 'Inspección y posicionamiento de bombas',
+              tipoMision: 'PREVENCION',
+              estado: 'DESPACHADA',
+              fechaDespacho: '2026-11-19T15:00:00Z',
+              actualizadoEn: '2026-11-19T15:00:00Z',
+              incidente: null,
+              prevencion: {
+                id: 'pc-33',
+                codigo: 'PC-33',
+                nombre: 'Humedal Krahmer',
+                sector: 'Sector Krahmer',
+                descripcion: 'Riesgo de desborde invernal',
+                tipoRiesgo: 'Anegamiento',
+                prioridad: 'ALTA',
+                ubicacionGeoJson: {
+                  type: 'Point',
+                  coordinates: [-73.235, -39.825],
+                },
+                delegacionNombre: 'Centro',
+                eventoPrevencionId: 'ev-33',
+                eventoPrevencion: {
+                  id: 'ev-33',
+                  codigo: 'EVP-2026-33',
+                  nombre: 'Plan Invierno Krahmer',
+                  estado: 'EN_CURSO',
+                  prioridad: 'ALTA',
+                  sector: 'Krahmer',
+                },
+              },
+              cuadrilla: null,
+              patrulla: {
+                id: 'pat-1',
+                nombre: 'Patrulla Móvil 01',
+                estado: 'EN_PREVENCION',
+              },
+            },
+          ],
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+
+      vi.mocked(offlineQueue.obtenerMisionesLocales).mockResolvedValue([]);
+
+      const sincronizadas = await sincronizarMisiones({ patrullaId: 'pat-1' });
+      expect(sincronizadas).toHaveLength(1);
+      expect(sincronizadas[0].tipoMision).toBe('PREVENCION');
+      expect(sincronizadas[0].incidenteId).toBe('');
+      expect(sincronizadas[0].coordenadas).toEqual({ lat: -39.825, lng: -73.235 });
+      expect(sincronizadas[0].datosAdicionales?.estadoIncidente).toBeNull();
+      expect(sincronizadas[0].datosAdicionales?.eventoPrevencionId).toBe('ev-33');
+
+      // Detalle enriquece recursos del evento filtrados por mision_id
+      vi.mocked(apiClient.GET)
+        .mockResolvedValueOnce({
+          data: {
+            data: {
+              id: 'mis-prev-h33',
+              codigo: 'MIS-PREV-33',
+              titulo: 'Despliegue preventivo Humedal Krahmer',
+              tipoMision: 'PREVENCION',
+              estado: 'DESPACHADA',
+              fechaDespacho: '2026-11-19T15:00:00Z',
+              actualizadoEn: '2026-11-19T15:00:00Z',
+              incidente: null,
+              prevencion: {
+                id: 'pc-33',
+                codigo: 'PC-33',
+                nombre: 'Humedal Krahmer',
+                eventoPrevencionId: 'ev-33',
+              },
+              patrulla: {
+                id: 'pat-1',
+                nombre: 'Patrulla Móvil 01',
+                estado: 'EN_PREVENCION',
+              },
+            },
+          },
+          error: undefined,
+          response: new Response(),
+        } as never)
+        .mockResolvedValueOnce({
+          data: {
+            data: {
+              id: 'ev-33',
+              codigo: 'EVP-2026-33',
+              nombre: 'Plan Invierno Krahmer',
+              descripcion: 'Control preventivo',
+              sector: 'Krahmer',
+              direccionTexto: 'Av. Krahmer',
+              prioridad: 'ALTA',
+              estado: 'EN_CURSO',
+              latitud: -39.825,
+              longitud: -73.235,
+              puntoCritico: {
+                id: 'pc-33',
+                codigo: 'PC-33',
+                nombre: 'Humedal Krahmer',
+                descripcion: 'Canal receptor',
+                tipoRiesgo: 'Anegamiento',
+                prioridad: 'ALTA',
+                latitud: -39.825,
+                longitud: -73.235,
+              },
+              delegacion: { id: 'd-1', codigo: 'DEL-1', nombre: 'Centro' },
+              misiones: [
+                {
+                  id: 'mis-prev-h33',
+                  codigo: 'MIS-PREV-33',
+                  titulo: 'Despliegue preventivo',
+                  estado: 'DESPACHADA',
+                  tipoMision: 'PREVENCION',
+                  fechaInicio: null,
+                  fechaCierre: null,
+                  creadoEn: '2026-11-19T15:00:00Z',
+                },
+              ],
+              recursosAsignados: [
+                {
+                  id: 'epr-1',
+                  recursoId: 'rec-propio',
+                  nombre: 'Motobomba 1',
+                  esIndividual: true,
+                  cantidadAsignada: 1,
+                  misionId: 'mis-prev-h33',
+                  creadoEn: '2026-11-19T15:00:00Z',
+                },
+                {
+                  id: 'epr-2',
+                  recursoId: 'rec-otro',
+                  nombre: 'Generador',
+                  esIndividual: true,
+                  cantidadAsignada: 1,
+                  misionId: 'mis-prev-otra',
+                  creadoEn: '2026-11-19T15:00:00Z',
+                },
+              ],
+              creadoPorId: 'enc-1',
+              creadoEn: '2026-11-19T15:00:00Z',
+              actualizadoEn: '2026-11-19T15:00:00Z',
+            },
+          },
+          error: undefined,
+          response: new Response(),
+        } as never);
+
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue(sincronizadas[0]);
+
+      const detallePrev = await obtenerDetalleMision('mis-prev-h33');
+      expect(detallePrev?.datosAdicionales?.recursosPrevencion).toHaveLength(1);
+      expect(detallePrev?.datosAdicionales?.recursosEventoPrevencion).toHaveLength(1);
+
+      // Aceptar misión preventiva mantiene estadoPatrulla = EN_PREVENCION y estadoIncidente = null
+      Object.defineProperty(navigator, 'onLine', {
+        value: false,
+        configurable: true,
+      });
+      const aceptada = await aceptarMisionPatrulla('mis-prev-h33', {
+        misionActual: detallePrev!,
+      });
+      expect(aceptada.mision.estado).toBe('EN_CURSO');
+      expect(aceptada.mision.datosAdicionales?.estadoPatrulla).toBe('EN_PREVENCION');
+      expect(aceptada.mision.datosAdicionales?.estadoIncidente).toBeNull();
+    });
+
+    it('preserva estadoRecurso al fusionar d.patrulla.recursos con datosPrevios o detalle del evento en obtenerDetalleMision (BUG-H33-PWA-04)', async () => {
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        id: 'mis-prev-cold',
+        incidenteId: '',
+        codigoIncidente: 'MIS-PREV-COLD',
+        tipoMision: 'PREVENCION',
+        tipologia: 'Control de canales',
+        direccion: 'Valdivia',
+        prioridad: 'ALTA',
+        estado: 'DESPACHADA',
+        fechaDespacho: '2026-11-19T15:00:00Z',
+        actualizadoEn: '2026-11-19T15:00:00Z',
+        datosAdicionales: {
+          recursosPrevencion: [
+            {
+              recursoId: 'rec-sacos-1',
+              nombre: 'Sacos de arena',
+              esIndividual: false,
+              cantidadAsignada: 10,
+              estadoRecurso: 'BAJO_STOCK',
+              misionId: 'mis-prev-cold',
+            },
+          ],
+        },
+      });
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          data: {
+            id: 'mis-prev-cold',
+            codigo: 'MIS-PREV-COLD',
+            titulo: 'Control de canales',
+            descripcion: 'Mitigación',
+            tipoMision: 'PREVENCION',
+            estado: 'DESPACHADA',
+            prioridad: 'ALTA',
+            eventoPrevencionId: 'ev-cold-1',
+            justificacionRechazo: null,
+            fechaInicio: null,
+            fechaCierre: null,
+            creadoEn: '2026-11-19T15:00:00Z',
+            actualizadoEn: '2026-11-19T15:00:00Z',
+            incidente: null,
+            prevencion: {
+              id: 'pc-1',
+              codigo: 'PC-1',
+              nombre: 'Canal Norte',
+              descripcion: null,
+              latitud: -39.81,
+              longitud: -73.24,
+              delegacionNombre: 'Norte',
+            },
+            patrulla: {
+              id: 'pat-1',
+              nombre: 'Patrulla 1',
+              estado: 'EN_PREVENCION',
+              delegacionNombre: 'Norte',
+              lider: null,
+              recursos: [
+                {
+                  id: 'rec-sacos-1',
+                  nombre: 'Sacos de arena',
+                  tipo: 'GRUPAL',
+                  cantidadAsignada: 10,
+                },
+              ],
+            },
+            cuadrilla: null,
+            reportesTerreno: [],
+            bitacoraTiempos: [],
+            adjuntos: [],
+            evaluaciones: {},
+          },
+        } as never,
+        error: undefined,
+        response: { ok: true } as Response,
+      });
+
+      const detalle = await obtenerDetalleMision('mis-prev-cold');
+      expect(detalle?.datosAdicionales?.eventoPrevencionId).toBe('ev-cold-1');
+      expect(detalle?.datosAdicionales?.recursosPrevencion).toEqual([
+        expect.objectContaining({
+          recursoId: 'rec-sacos-1',
+          estadoRecurso: 'BAJO_STOCK',
+        }),
+      ]);
+    });
+
+    it('rechazarMision humaniza enums técnicos en mensajes de error del backend (BUG-H33-PWA-01)', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValueOnce({
+        data: undefined,
+        error: {
+          message: 'La misión se encuentra en estado EN_CURSO y no DESPACHADA.',
+        } as never,
+        response: { ok: false, status: 409 } as Response,
+      });
+
+      await expect(
+        rechazarMision('70000000-0000-4000-8000-000000000077', {
+          justificacion_rechazo: 'Falla mecánica reportada',
+        })
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        message: 'La misión se encuentra en estado En curso y no Despachada.',
+      });
+    });
+
+    it('sincronizarMisiones preserva cierre optimista COMPLETADA y reporteCuadrillaEnviado cuando CERRAR_FAENA está en outbox y el servidor reporta EN_TERRENO (BUG-H33-PWA-09)', async () => {
+      const misionId = '80000000-0000-4000-8000-000000000091';
+      const fechaCierreLocal = '2026-12-02T14:00:00.000Z';
+
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'outbox-cerrar-1',
+          tipo: 'CERRAR_FAENA',
+          url: `/api/misiones/${misionId}/cerrar`,
+          method: 'POST',
+          payload: { misionId, observacionesCierre: 'Faena cerrada offline' },
+          creadoEn: fechaCierreLocal,
+          intentos: 0,
+        } as never,
+      ]);
+
+      vi.mocked(offlineQueue.obtenerMisionesLocales).mockResolvedValueOnce([
+        {
+          id: misionId,
+          codigo: 'MIS-2026-0091',
+          titulo: 'Despeje de colector',
+          tipoMision: 'CUADRILLA',
+          prioridad: 'ALTA',
+          estado: 'COMPLETADA',
+          incidenteId: 'inc-91',
+          incidenteCodigo: 'INC-2026-0091',
+          direccion: 'Av. Picarte 1500',
+          tipologia: 'Anegamiento',
+          fechaDespacho: '2026-12-02T12:00:00.000Z',
+          actualizadoEn: fechaCierreLocal,
+          sincronizacionPendiente: true,
+          datosAdicionales: {
+            reporteCuadrillaEnviado: true,
+            fechaCierre: fechaCierreLocal,
+          },
+        } as never,
+      ]);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'ok',
+          data: [
+            {
+              id: misionId,
+              codigo: 'MIS-2026-0091',
+              titulo: 'Despeje de colector',
+              tipoMision: 'CUADRILLA',
+              prioridad: 'ALTA',
+              estado: 'EN_TERRENO',
+              incidenteId: 'inc-91',
+              incidenteCodigo: 'INC-2026-0091',
+              incidenteDireccion: 'Av. Picarte 1500',
+              incidenteTipoAfectacion: 'ANEGAMIENTO',
+              creadoEn: '2026-12-02T12:00:00.000Z',
+              actualizadoEn: '2026-12-02T12:30:00.000Z',
+            },
+          ],
+        } as never,
+        error: undefined,
+        response: { ok: true } as Response,
+      });
+
+      const resultado = await sincronizarMisiones({ cuadrillaId: 'cua-1' });
+
+      expect(resultado).toHaveLength(1);
+      expect(resultado[0].estado).toBe('COMPLETADA');
+      expect(resultado[0].sincronizacionPendiente).toBe(true);
+      expect(resultado[0].datosAdicionales?.fechaCierre).toBe(fechaCierreLocal);
+      expect(resultado[0].datosAdicionales?.reporteCuadrillaEnviado).toBe(true);
+    });
+
+    it('obtenerDetalleMision preserva cierre optimista COMPLETADA y reporteCuadrillaEnviado cuando CERRAR_FAENA está en outbox y el detalle remoto está EN_TERRENO (BUG-H33-PWA-09)', async () => {
+      const misionId = '80000000-0000-4000-8000-000000000092';
+      const fechaCierreLocal = '2026-12-02T14:05:00.000Z';
+
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        id: misionId,
+        codigo: 'MIS-2026-0092',
+        titulo: 'Control de deslizamiento',
+        tipoMision: 'CUADRILLA',
+        prioridad: 'ALTA',
+        estado: 'COMPLETADA',
+        incidenteId: 'inc-92',
+        incidenteCodigo: 'INC-2026-0092',
+        direccion: 'Sector Collico',
+        tipologia: 'Deslizamiento',
+        fechaDespacho: '2026-12-02T12:00:00.000Z',
+        actualizadoEn: fechaCierreLocal,
+        sincronizacionPendiente: true,
+        datosAdicionales: {
+          reporteCuadrillaEnviado: true,
+          fechaCierre: fechaCierreLocal,
+        },
+      } as never);
+
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'outbox-cerrar-2',
+          tipo: 'CERRAR_FAENA',
+          url: `/api/misiones/${misionId}/cerrar`,
+          method: 'POST',
+          payload: { misionId, observacionesCierre: 'Faena cerrada offline' },
+          creadoEn: fechaCierreLocal,
+          intentos: 0,
+        } as never,
+      ]);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'ok',
+          data: {
+            id: misionId,
+            codigo: 'MIS-2026-0092',
+            titulo: 'Control de deslizamiento',
+            descripcion: 'Faena preventiva',
+            tipoMision: 'CUADRILLA',
+            prioridad: 'ALTA',
+            estado: 'EN_TERRENO',
+            fechaInicio: '2026-12-02T12:15:00.000Z',
+            fechaCierre: null,
+            creadoEn: '2026-12-02T12:00:00.000Z',
+            actualizadoEn: '2026-12-02T12:30:00.000Z',
+            incidente: {
+              id: 'inc-92',
+              codigo: 'INC-2026-0092',
+              direccionTexto: 'Sector Collico',
+              tipoAfectacion: 'DESLIZAMIENTO',
+              estado: 'EN_ATENCION',
+              prioridad: 'ALTA',
+              latitud: -39.81,
+              longitud: -73.24,
+              delegacionNombre: 'Norte',
+            },
+            patrulla: null,
+            cuadrilla: {
+              id: 'cua-1',
+              nombre: 'Cuadrilla 1',
+              estado: 'EN_MISION',
+            },
+            reportesTerreno: [],
+            bitacoraTiempos: [],
+            adjuntos: [],
+            evaluaciones: {},
+          },
+        } as never,
+        error: undefined,
+        response: { ok: true } as Response,
+      });
+
+      const detalle = await obtenerDetalleMision(misionId);
+
+      expect(detalle?.estado).toBe('COMPLETADA');
+      expect(detalle?.sincronizacionPendiente).toBe(true);
+      expect(detalle?.datosAdicionales?.fechaCierre).toBe(fechaCierreLocal);
+      expect(detalle?.datosAdicionales?.reporteCuadrillaEnviado).toBe(true);
     });
   });
 });

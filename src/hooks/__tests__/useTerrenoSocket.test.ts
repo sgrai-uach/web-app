@@ -314,5 +314,73 @@ describe('useTerrenoSocket hook (H85)', () => {
 
     window.removeEventListener('sgrai:mision-rechazada', listenerSpy);
   });
+
+  it('suscribe a recurso:actualizado sin duplicar disparos de prevencion:actualizada y limpia listeners al desmontar (BUG-H33-PWA-03 y BUG-H33-PWA-06)', () => {
+    vi.mocked(AuthContextModule.useAuth).mockReturnValue({
+      usuario: {
+        id: 'u-pat-3',
+        rut: '12.345.678-9',
+        nombre: 'Personal 3',
+        email: 'p3@valdivia.cl',
+        rolId: 'r-1',
+        rolNombre: 'Patrulla Verificadora',
+        rolCodigo: 'PATRULLA_VERIFICADORA',
+        delegacionId: 'del-1',
+        delegacionNombre: 'Centro',
+        permisos: [],
+        unidadId: 'pat-123',
+        unidadNombre: 'Patrulla 1',
+        unidadActiva: true,
+      },
+      token: 'jwt-patrulla',
+      cargando: false,
+      autenticado: true,
+      esPatrulla: true,
+      esCuadrilla: false,
+      unidadActiva: true,
+      tieneUnidadAsignada: true,
+      estadoAsignacion: 'ACTIVA',
+      tienePermiso: vi.fn().mockReturnValue(true),
+      tieneAlgunPermiso: vi.fn().mockReturnValue(true),
+      login: vi.fn(),
+      logout: vi.fn(),
+      recargarSesion: recargarSesionMock,
+    });
+
+    const syncListener = vi.fn();
+    const prevListener = vi.fn();
+    window.addEventListener('sgrai:mision-sincronizada', syncListener);
+    window.addEventListener('sgrai:prevencion-actualizada', prevListener);
+
+    const { unmount } = renderHook(() => useTerrenoSocket());
+
+    act(() => {
+      mockSocket.trigger('prevencion:actualizada', {
+        id: 'ev-1',
+        patrulla: { id: 'pat-123', nombre: 'Patrulla 1', estado: 'EN_PREVENCION' },
+      });
+    });
+
+    expect(prevListener).not.toHaveBeenCalled();
+    expect(syncListener).not.toHaveBeenCalled();
+
+    act(() => {
+      mockSocket.trigger('recurso:actualizado', {
+        id: 'rec-1',
+        recursoId: 'rec-1',
+        estado: 'BAJO_STOCK',
+      });
+    });
+
+    expect(syncListener).toHaveBeenCalledTimes(1);
+
+    unmount();
+    window.removeEventListener('sgrai:mision-sincronizada', syncListener);
+    window.removeEventListener('sgrai:prevencion-actualizada', prevListener);
+    expect(mockSocket.off).toHaveBeenCalledWith(
+      'recurso:actualizado',
+      expect.any(Function)
+    );
+  });
 });
 
