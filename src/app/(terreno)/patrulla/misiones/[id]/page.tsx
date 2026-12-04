@@ -11,6 +11,7 @@ import {
   Navigation,
   ClipboardCheck,
   ShieldAlert,
+  ShieldCheck,
   FileCheck,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -34,6 +35,9 @@ import { EvaluacionPrioridadCard } from '@/components/misiones/EvaluacionPriorid
 import { EvaluacionReporteCierreCard } from '@/components/misiones/EvaluacionReporteCierreCard';
 import { RecuperacionMisionEstadoCard } from '@/components/misiones/RecuperacionMisionEstadoCard';
 import { RechazoMisionModal, type CoordenadasGPS } from '@/components/misiones/RechazoMisionModal';
+import { PrevencionMisionCard } from '@/components/misiones/PrevencionMisionCard';
+import { NotaInformativaReporte } from '@/components/misiones/ReporteTerrenoBase';
+import { esMisionDePrevencion } from '@/lib/utils/formatters';
 import {
   obtenerDetalleMision,
   aceptarMisionPatrulla,
@@ -106,6 +110,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
             estadoNorm === 'FINALIZADA' ||
             estadoNorm === 'COMPLETADA' ||
             estadoNorm === 'CERRADA' ||
+            estadoNorm === 'CANCELADA' ||
             estadoNorm === 'RECHAZADA';
           const tipologiaYaEvaluada = Boolean(
             encontrada.datosAdicionales?.tipologiaEvaluada
@@ -128,7 +133,8 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
             ((tipologiaYaEvaluada && prioridadYaEvaluada) ||
               yaCerrada ||
               cierreYaEnviado) &&
-              estadoNorm !== 'RECHAZADA'
+              estadoNorm !== 'RECHAZADA' &&
+              estadoNorm !== 'CANCELADA'
           );
         } else {
           setMision(null);
@@ -278,16 +284,23 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
   const esRecuperacion = mision.tipoMision === 'RECUPERACION';
   const trabajoTexto =
     (mision.datosAdicionales?.trabajo as string) || mision.direccion;
+  const esPrevencion = esMisionDePrevencion(mision);
   const esFinalizada =
     estadoNormalizado === 'FINALIZADA' ||
     estadoNormalizado === 'COMPLETADA' ||
     estadoNormalizado === 'CERRADA' ||
+    estadoNormalizado === 'CANCELADA' ||
     estadoNormalizado === 'RECHAZADA';
   const esSoloLectura = !unidadActiva || esFinalizada;
   const mostrarFormulariosTecnicos =
     !esRecuperacion &&
+    !esPrevencion &&
+    Boolean(mision.incidenteId) &&
     ((unidadActiva && esEnCurso) ||
-      (tieneUnidadAsignada && esFinalizada && estadoNormalizado !== 'RECHAZADA'));
+      (tieneUnidadAsignada &&
+        esFinalizada &&
+        estadoNormalizado !== 'RECHAZADA' &&
+        estadoNormalizado !== 'CANCELADA'));
 
   const esRechazable =
     unidadActiva &&
@@ -415,11 +428,17 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
           className={styles.dispatchActionsCard}
           aria-label="Acciones operativas de despacho"
         >
-          <h2 className={styles.dispatchActionsTitle}>Acciones de Despacho</h2>
+          <h2 className={styles.dispatchActionsTitle}>
+            {esPrevencion
+              ? 'Confirmación de despliegue preventivo'
+              : 'Acciones de Despacho'}
+          </h2>
           <p className={styles.dispatchActionsDesc}>
             {esRecuperacion
               ? 'Confirme que la patrulla ha tomado conocimiento del operativo de recuperación y se dirige al sector, o fundamente el rechazo si no es posible concurrir.'
-              : 'Confirme la salida a terreno para evaluar o fundamente el rechazo si no es posible concurrir.'}
+              : esPrevencion
+                ? 'Confirme el despliegue hacia el punto crítico con los recursos asignados o fundamente el rechazo si no es posible concurrir.'
+                : 'Confirme la salida a terreno para evaluar o fundamente el rechazo si no es posible concurrir.'}
           </p>
 
           {errorAceptacion && (
@@ -459,23 +478,37 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         </section>
       )}
 
-      {/* Vista activa: En Trayecto / Evaluación (HU-36) */}
+      {/* Vista activa: En Trayecto / Evaluación (HU-36) o Operación Preventiva (HU-33) */}
       {unidadActiva && esEnCurso && (
         <MisionEstadoActivoCard
           ariaLabel={
             esRecuperacion
               ? 'Estado de traslado y operativo de recuperación'
-              : 'Estado de traslado y evaluación'
+              : esPrevencion
+                ? 'Estado de operación preventiva'
+                : 'Estado de traslado y evaluación'
           }
           icono={
-            <Navigation
-              size={20}
-              color="var(--color-primary-teal, #1B6F7D)"
-              aria-hidden="true"
-            />
+            esPrevencion ? (
+              <ShieldCheck
+                size={20}
+                color="var(--color-primary-teal-dark, #14505A)"
+                aria-hidden="true"
+              />
+            ) : (
+              <Navigation
+                size={20}
+                color="var(--color-primary-teal, #1B6F7D)"
+                aria-hidden="true"
+              />
+            )
           }
           titulo={
-            esRecuperacion ? 'En Trayecto / Recuperación' : 'En Trayecto / Evaluación'
+            esRecuperacion
+              ? 'En Trayecto / Recuperación'
+              : esPrevencion
+                ? 'Operación Preventiva en Curso'
+                : 'En Trayecto / Evaluación'
           }
           sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
           mensajeOffline={
@@ -500,11 +533,23 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
             { etiqueta: 'Misión', valor: 'En curso' },
             {
               etiqueta: 'Patrulla',
-              valor: esRecuperacion ? 'En recuperación' : 'En verificación',
+              valor: esRecuperacion
+                ? 'En recuperación'
+                : esPrevencion
+                  ? 'En prevención'
+                  : 'En verificación',
             },
             {
-              etiqueta: esRecuperacion ? 'Operativo' : 'Incidente',
-              valor: esRecuperacion ? 'En ejecución' : 'Verificando',
+              etiqueta: esRecuperacion
+                ? 'Operativo'
+                : esPrevencion
+                  ? 'Operación'
+                  : 'Incidente',
+              valor: esRecuperacion
+                ? 'En ejecución'
+                : esPrevencion
+                  ? 'Evento Preventivo'
+                  : 'Verificando',
             },
           ]}
         />
@@ -528,6 +573,24 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
             </div>
           </section>
         )}
+
+      {esPrevencion && (
+        <>
+          <PrevencionMisionCard
+            mision={mision}
+            esOffline={status === 'offline'}
+            onVerMapa={() => setMapaAbierto(true)}
+          />
+          {unidadActiva && esEnCurso && (
+            <NotaInformativaReporte testId="nota-operacion-preventiva">
+              Misión preventiva programada en punto crítico territorial, sin
+              incidente previo asociado. Los formularios de categorización,
+              prioridad y dictamen de incidente no aplican para despliegues
+              preventivos.
+            </NotaInformativaReporte>
+          )}
+        </>
+      )}
 
       {mostrarFormulariosTecnicos && (
         <section

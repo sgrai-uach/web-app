@@ -64,6 +64,9 @@ export function useTerrenoSocket(): void {
       }
     };
 
+    // `NotificacionesTerrenoContext` procesa `prevencion:actualizada` y emite `sgrai:mision-sincronizada`
+    // tras persistir en IndexedDB cuando el payload corresponde a esta patrulla.
+    // Aquí mantenemos únicamente la suscripción a `recurso:actualizado` (CA-6) y eventos de misión.
     const manejarVisibilidad = () => {
       if (
         typeof document !== 'undefined' &&
@@ -96,6 +99,7 @@ export function useTerrenoSocket(): void {
     socket.on('cuadrilla:actualizada', manejarSincronizacionMision);
     socket.on('patrulla:liberada', manejarSincronizacionMision);
     socket.on('mision:asignada', manejarSincronizacionMision);
+    socket.on('recurso:actualizado', manejarSincronizacionMision);
     socket.on('mision:rechazada', manejarMisionRechazada);
     socket.on('recuperacion:actualizada', manejarSincronizacionMision);
     if (typeof document !== 'undefined') {
@@ -112,6 +116,7 @@ export function useTerrenoSocket(): void {
       socket.off('cuadrilla:actualizada', manejarSincronizacionMision);
       socket.off('patrulla:liberada', manejarSincronizacionMision);
       socket.off('mision:asignada', manejarSincronizacionMision);
+      socket.off('recurso:actualizado', manejarSincronizacionMision);
       socket.off('mision:rechazada', manejarMisionRechazada);
       socket.off('recuperacion:actualizada', manejarSincronizacionMision);
       if (typeof document !== 'undefined') {

@@ -226,6 +226,59 @@ export type CrearReporteVerificacionPayload = NonNullable<
 >['content']['application/json'];
 
 // ========================================================
+// HU-33: Misiones de Prevención y Recursos Logísticos Asignados
+// ========================================================
+
+export type EventoPrevencionDetalleApi =
+  paths['/api/eventos-atp/prevencion/{id}']['get']['responses'][200]['content']['application/json']['data'];
+
+export type RecursoAsignadoPrevencionApi =
+  EventoPrevencionDetalleApi['recursosAsignados'][number];
+
+export type AsignarRecursosPrevencionResponseData =
+  paths['/api/eventos-atp/prevencion/{id}/recursos']['post']['responses'][200]['content']['application/json']['data'];
+
+export interface RecursoPrevencionLocal {
+  id?: string;
+  recursoId: string;
+  nombre: string;
+  esIndividual: boolean;
+  cantidadAsignada: number;
+  cantidadEnUso?: number;
+  estadoRecurso?: string;
+  unidad?: string | null;
+  misionId?: string | null;
+  creadoEn?: string;
+}
+
+export interface PuntoCriticoPrevencionLocal {
+  id: string;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  tipoRiesgo?: string | null;
+  prioridad?: string | null;
+  latitud?: number | null;
+  longitud?: number | null;
+  delegacionNombre?: string | null;
+}
+
+export interface EventoPrevencionResumenLocal {
+  id: string;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  sector?: string | null;
+  direccionTexto?: string | null;
+  estado?: string | null;
+  prioridad?: string | null;
+  latitud?: number | null;
+  longitud?: number | null;
+  delegacionNombre?: string | null;
+  fechaEstimadaFin?: string | null;
+}
+
+// ========================================================
 // HU-68: Cierre de Misión e Informe Técnico Final de Cuadrilla
 // ========================================================
 
@@ -297,6 +350,4 @@ export interface ReporteCierreCuadrillaLocal extends CierreMisionCuadrillaForm {
   creadoEn: string;
   sincronizado: boolean;
 }
-
-
 
