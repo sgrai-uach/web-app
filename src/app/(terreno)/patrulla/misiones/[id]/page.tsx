@@ -282,6 +282,13 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     unidadActiva && esDespachada && tienePermisoVerificar;
 
   const esRecuperacion = mision.tipoMision === 'RECUPERACION';
+  const tieneReporteRecuperacion = Boolean(
+    (
+      mision.datosAdicionales?.recuperacion as
+        | { reportePatrulla?: unknown }
+        | undefined
+    )?.reportePatrulla
+  );
   const trabajoTexto =
     (mision.datosAdicionales?.trabajo as string) || mision.direccion;
   const esPrevencion = esMisionDePrevencion(mision);
@@ -512,7 +519,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
           }
           sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
           mensajeOffline={
-            esRecuperacion
+            esRecuperacion && tieneReporteRecuperacion
               ? 'Pendiente de sincronizar: El reporte de cierre de recuperación fue guardado en la cola local y se enviará automáticamente al recuperar conexión.'
               : 'Pendiente de sincronizar: Los cambios de esta misión fueron guardados en la cola local del dispositivo y se enviarán automáticamente al recuperar conexión.'
           }

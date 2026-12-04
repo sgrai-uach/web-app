@@ -42,8 +42,8 @@ Este manual describe cómo el personal de **Patrulla Verificadora** visualiza en
 ## 4. Permisos del dispositivo
 
 - **Ubicación / GPS (Geolocation API):**
-  - Se utiliza de forma no bloqueante al aceptar la misión (`Aceptar Misión`) y para telemetría operativa mientras la misión está `EN_CURSO`.
+  - Se utiliza de forma no bloqueante al aceptar la misión (`Aceptar Misión`), al enviar el reporte de cierre en terreno (`reportarCierreRecuperacionTerreno` para adjuntar coordenadas GPS opcionales al hito de cierre) y para telemetría operativa mientras la misión está `EN_CURSO`.
   - Para autorizarlo en dispositivos móviles (Android / iOS):
     1. Al aparecer el diálogo del navegador *"¿Permitir que el sitio acceda a tu ubicación?"*, seleccione **Permitir mientras se usa la app**.
     2. Si fue denegado previamente, toque el icono de candado/ajustes junto a la barra de direcciones, ingrese a **Permisos > Ubicación** y cámbielo a **Permitir**.
-- **Cámara:** No requerida para el seguimiento pasivo de misiones de recuperación en `sgrai-pwa`.
+- **Cámara:** No requerida para el seguimiento y reporte de cierre de misiones de recuperación en `sgrai-pwa`.

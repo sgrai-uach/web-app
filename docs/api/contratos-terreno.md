@@ -487,8 +487,7 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
 #### Response Exitosa (`200 OK`)
 ```json
 {
-  "exito": true,
-  "mensaje": "Reporte de cierre enviado al Centro de Mando. Pendiente de confirmación formal.",
+  "message": "Reporte de cierre enviado al Centro de Mando. Pendiente de confirmación formal.",
   "data": {
     "misionId": "10000000-0000-4000-8000-000000000001",
     "recuperacionId": "30000000-0000-4000-8000-000000000001",
@@ -505,6 +504,15 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
         "id": "40000000-0000-4000-8000-000000000001",
         "nombre": "Juan Silva"
       }
+    },
+    "hito": {
+      "id": "50000000-0000-4000-8000-000000000001",
+      "hito": "REPORTE_CIERRE_RECUPERACION",
+      "descripcion": "Patrulla reportó término de operativo de recuperación en terreno.",
+      "registradoPorId": "40000000-0000-4000-8000-000000000001",
+      "latitud": -39.8142,
+      "longitud": -73.2459,
+      "creadoEn": "2026-12-01T18:30:00.000Z"
     }
   }
 }

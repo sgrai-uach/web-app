@@ -1168,8 +1168,21 @@ describe('useConnectivity hook', () => {
       vi.fn().mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            exito: true,
-            data: { misionId, recuperacionId: 'rec-200', reportePatrulla: reporteServidor },
+            message: 'Reporte de cierre enviado al Centro de Mando.',
+            data: {
+              misionId,
+              recuperacionId: 'rec-200',
+              reportePatrulla: reporteServidor,
+              hito: {
+                id: 'hito-rec-200',
+                hito: 'REPORTE_CIERRE_RECUPERACION',
+                descripcion: 'Patrulla reportó cierre de operativo en terreno.',
+                registradoPorId: 'u-1',
+                latitud: null,
+                longitud: null,
+                creadoEn: '2026-12-01T10:12:00.000Z',
+              },
+            },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         )
@@ -1230,12 +1243,15 @@ describe('useConnectivity hook', () => {
         timestamp: '2026-12-01T10:10:00.000Z',
         intentos: 0,
       });
-      expect(ok).toBe(false);
-      return { total: 1, exitosas: 0, fallidas: 1 };
+      expect(ok).toBe(true);
+      return { total: 1, exitosas: 1, fallidas: 0 };
     });
 
     const syncErrorSpy = vi.fn();
+    const outboxSyncedSpy = vi.fn();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     window.addEventListener('sgrai:sync-error', syncErrorSpy);
+    window.addEventListener('sgrai:outbox-synced', outboxSyncedSpy);
 
     const { result } = renderHook(() => useConnectivity());
     await act(async () => {
@@ -1248,7 +1264,11 @@ describe('useConnectivity hook', () => {
     expect(offlineQueue.eliminarAccionOutbox).toHaveBeenCalledWith('out-rec-409');
     expect(obtenerDetalleMision).toHaveBeenCalledWith(misionId);
     expect(syncErrorSpy).toHaveBeenCalledTimes(1);
+    expect(outboxSyncedSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).not.toHaveBeenCalled();
 
+    warnSpy.mockRestore();
     window.removeEventListener('sgrai:sync-error', syncErrorSpy);
+    window.removeEventListener('sgrai:outbox-synced', outboxSyncedSpy);
   });
 });

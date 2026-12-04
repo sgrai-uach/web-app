@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -46,6 +46,10 @@ export function RecuperacionReporteCierreCard({
   deshabilitado = false,
 }: RecuperacionReporteCierreCardProps) {
   const toast = useToastOptional();
+  const toastRef = useRef(toast);
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
   const recuperacion = useMemo(
     () => obtenerRecuperacionDeMision(misionActual),
     [misionActual]
@@ -92,6 +96,31 @@ export function RecuperacionReporteCierreCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [misionActual.id, firmaRecursos]);
 
+  useEffect(() => {
+    const handleSyncError = (event: Event) => {
+      const customEv = event as CustomEvent<{
+        tipo?: string;
+        misionId?: string;
+        mensaje?: string;
+      }>;
+      const det = customEv.detail;
+      if (
+        det?.tipo === 'REPORTAR_CIERRE_RECUPERACION' &&
+        det?.misionId === misionActual.id
+      ) {
+        const msg =
+          det.mensaje ||
+          'El reporte de cierre de recuperación enviado sin conexión fue rechazado por el servidor. Corrige los datos y vuelve a enviarlo.';
+        setFeedback({ tipo: 'error', texto: msg });
+        toastRef.current?.showError(msg, 'Error al sincronizar reporte');
+      }
+    };
+    window.addEventListener('sgrai:sync-error', handleSyncError);
+    return () => {
+      window.removeEventListener('sgrai:sync-error', handleSyncError);
+    };
+  }, [misionActual.id]);
+
   const obtenerValorNumericoConsumo = (rec: (typeof recursos)[number]): number => {
     if (rec.esIndividual) return 0;
     const raw = consumosPorRecurso[rec.recursoId];
@@ -104,10 +133,10 @@ export function RecuperacionReporteCierreCard({
     let asignado = 0;
     let consumido = 0;
     for (const rec of recursos) {
+      if (rec.esIndividual) continue;
       const raw = consumosPorRecurso[rec.recursoId];
-      const val = rec.esIndividual
-        ? 0
-        : raw === undefined
+      const val =
+        raw === undefined
           ? rec.cantidadAsignada
           : raw.trim() === ''
             ? 0
@@ -149,14 +178,19 @@ export function RecuperacionReporteCierreCard({
             const consumoReportado = reporteExistente.consumos.find(
               (c) => c.recursoId === rec.recursoId
             );
-            const cantConsumida =
-              consumoReportado?.cantidadConsumida ?? rec.cantidadAsignada;
+            const cantConsumida = rec.esIndividual
+              ? 0
+              : (consumoReportado?.cantidadConsumida ?? rec.cantidadAsignada);
             const cantDevuelta = Math.max(0, rec.cantidadAsignada - cantConsumida);
             return (
               <CampoResumenReporte
                 key={rec.recursoId}
                 label={rec.nombre}
-                valor={`Consumido: ${cantConsumida} / ${rec.cantidadAsignada} un. (Devolver: ${cantDevuelta} un.)`}
+                valor={
+                  rec.esIndividual
+                    ? `Consumido: 0 / ${rec.cantidadAsignada} un. (Devolver: ${cantDevuelta} un. · Activo individual)`
+                    : `Consumido: ${cantConsumida} / ${rec.cantidadAsignada} un. (Devolver: ${cantDevuelta} un.)`
+                }
               />
             );
           })}

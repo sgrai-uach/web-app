@@ -181,4 +181,46 @@ describe('PatrullaMisionDetailPage — Misión de Recuperación (H75)', () => {
       screen.getByRole('button', { name: /Enviar Reporte de Cierre/i })
     ).toBeDisabled();
   });
+
+  it('BUG-H75-PWA-08: no muestra aviso de reporte de cierre en cola si sincronizacionPendiente es true sin reportePatrulla', async () => {
+    vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValueOnce({
+      id: 'mis-rec-3',
+      incidenteId: '',
+      codigoIncidente: 'MIS-REC-003',
+      tipoMision: 'RECUPERACION',
+      tipologia: 'Entrega de kits',
+      direccion: 'Sector Collico',
+      prioridad: 'MEDIA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-11-20T12:00:00Z',
+      fechaInicio: '2026-11-20T12:10:00Z',
+      sincronizacionPendiente: true,
+      actualizadoEn: '2026-11-20T12:10:00Z',
+      datosAdicionales: {
+        recuperacion: {
+          id: 'rec-3',
+          codigo: 'REC-003',
+          estado: 'EN_EJECUCION',
+          sector: 'Collico',
+          recursos: [],
+          reportePatrulla: null,
+        },
+      },
+    });
+
+    await act(async () => {
+      render(
+        <Suspense fallback={<div>Cargando...</div>}>
+          <PatrullaMisionDetailPage params={Promise.resolve({ id: 'mis-rec-3' })} />
+        </Suspense>
+      );
+    });
+
+    expect(
+      await screen.findByText(/Los cambios de esta misión fueron guardados en la cola local/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/El reporte de cierre de recuperación fue guardado en la cola local/i)
+    ).not.toBeInTheDocument();
+  });
 });

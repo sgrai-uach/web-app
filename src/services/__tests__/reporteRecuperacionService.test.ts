@@ -4,6 +4,7 @@ import * as offlineQueue from '@/services/offlineQueue';
 import * as misionesService from '@/services/misionesService';
 import { reportarCierreRecuperacionTerreno } from '../reporteRecuperacionService';
 import type { MisionLocal } from '@/types/offline';
+import type { components } from '@/types/api-generated';
 
 vi.mock('@/lib/api/client', () => ({
   default: {
@@ -70,33 +71,46 @@ describe('reporteRecuperacionService', () => {
   });
 
   it('envía reporte online con POST y guarda la misión localmente sin marca pendiente', async () => {
-    vi.mocked(apiClient.POST).mockResolvedValueOnce({
+    const respuestaContrato: components['schemas']['ReportarCierreRecuperacionResponse'] = {
+      message: 'Reporte de cierre enviado al Centro de Mando.',
       data: {
-        exito: true,
-        mensaje: 'Reporte enviado.',
-        data: {
+        misionId: misionBase.id,
+        recuperacionId: '30000000-0000-4000-8000-000000000001',
+        reportePatrulla: {
+          resumen: 'Entrega de 12 planchas completada.',
+          consumos: [
+            {
+              recursoId: '20000000-0000-4000-8000-000000000010',
+              cantidadConsumida: 12,
+            },
+            {
+              recursoId: '20000000-0000-4000-8000-000000000020',
+              cantidadConsumida: 0,
+            },
+          ],
+          reportadoEn: '2026-12-01T12:00:00.000Z',
+          reportadoPor: { id: 'u-1', nombre: 'Mario Patrullero' },
+        },
+        hito: {
+          id: '50000000-0000-4000-8000-000000000001',
           misionId: misionBase.id,
-          recuperacionId: '30000000-0000-4000-8000-000000000001',
-          reportePatrulla: {
-            resumen: 'Entrega de 12 planchas completada.',
-            consumos: [
-              {
-                recursoId: '20000000-0000-4000-8000-000000000010',
-                cantidadConsumida: 12,
-              },
-              {
-                recursoId: '20000000-0000-4000-8000-000000000020',
-                cantidadConsumida: 0,
-              },
-            ],
-            reportadoEn: '2026-12-01T12:00:00.000Z',
-            reportadoPor: { id: 'u-1', nombre: 'Mario Patrullero' },
-          },
+          hito: 'REPORTE_CIERRE_RECUPERACION',
+          descripcion: 'Patrulla reportó término de operativo en terreno.',
+          registradoPorId: 'u-1',
+          latitud: null,
+          longitud: null,
+          creadoEn: '2026-12-01T12:00:00.000Z',
         },
       },
-      error: undefined,
-      response: { ok: true, status: 200 } as Response,
-    } as unknown as never);
+    };
+
+    vi.mocked(apiClient.POST).mockImplementationOnce(
+      (async () => ({
+        data: respuestaContrato,
+        error: undefined,
+        response: { ok: true, status: 200 } as Response,
+      })) as typeof apiClient.POST
+    );
 
     const res = await reportarCierreRecuperacionTerreno(misionBase.id, {
       resumenCierre: 'Entrega de 12 planchas completada.',
@@ -114,6 +128,7 @@ describe('reporteRecuperacionService', () => {
     });
 
     expect(res.enColaOffline).toBe(false);
+    expect(res.mensaje).toBe('Reporte de cierre enviado al Centro de Mando.');
     expect(res.mision.sincronizacionPendiente).toBe(false);
     expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledTimes(1);
     expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
@@ -177,11 +192,13 @@ describe('reporteRecuperacionService', () => {
   });
 
   it('propaga MisionServiceError 409 cuando el servidor rechaza el reporte', async () => {
-    vi.mocked(apiClient.POST).mockResolvedValueOnce({
-      data: undefined,
-      error: { message: 'El operativo ya fue cerrado.' } as unknown as never,
-      response: { ok: false, status: 409 } as Response,
-    });
+    vi.mocked(apiClient.POST).mockImplementationOnce(
+      (async () => ({
+        data: undefined,
+        error: { message: 'El operativo ya fue cerrado.' },
+        response: { ok: false, status: 409 } as Response,
+      })) as typeof apiClient.POST
+    );
 
     await expect(
       reportarCierreRecuperacionTerreno(misionBase.id, {

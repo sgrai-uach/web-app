@@ -961,7 +961,13 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
         sincronizacionPendiente: mantenerOptimista,
         datosAdicionales:
           mantenerOptimista && previa?.datosAdicionales
-            ? { ...datosBaseMision, ...previa.datosAdicionales }
+            ? {
+                ...datosBaseMision,
+                ...previa.datosAdicionales,
+                ...(datosBaseMision.recuperacion !== undefined
+                  ? { recuperacion: datosBaseMision.recuperacion }
+                  : {}),
+              }
             : datosBaseMision,
         actualizadoEn: d.actualizadoEn,
       };
