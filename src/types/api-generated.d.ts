@@ -1662,6 +1662,8 @@ export interface paths {
                     fecha?: string;
                     /** @description Filtrar únicamente incidentes registrados en el día actual (zona horaria Chile) */
                     soloHoy?: boolean | null;
+                    /** @description Filtrar incidentes vinculados a un Evento ATP específico */
+                    eventoAtpId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -1719,6 +1721,28 @@ export interface paths {
                                 totalReportesTerreno?: number;
                                 /** @description Indica si se requiere derivación para ficha FIBE */
                                 requiereAsistenciaSocial: boolean;
+                                /**
+                                 * @description Cantidad de personas afectadas constatadas en terreno o asistencia social (HU-25)
+                                 * @example 4
+                                 */
+                                personasAfectadas?: number;
+                                /** @description Resumen del evento activo de asistencia social DGRD/FIBE vinculado al incidente (HU-25) */
+                                eventoAsistenciaSocial?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @example AS-2026-0001 */
+                                    codigo: string;
+                                    /** @enum {string} */
+                                    estado: "PENDIENTE" | "ASIGNADO" | "EN_EVALUACION_FIBE" | "FINALIZADO" | "DESCARTADO";
+                                    /** Format: uuid */
+                                    asistenteSocialId: string | null;
+                                    asistenteSocialNombre: string | null;
+                                    personasAfectadas: number;
+                                    familiasAfectadas: number;
+                                    /** @enum {string} */
+                                    prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                                    actualizadoEn: string;
+                                } | null;
                                 /** @description Fecha y hora de cierre del incidente (si aplica) */
                                 fechaCierre?: string | null;
                                 /** @description Motivo fundado cuando el incidente fue declarado NO_ABORDABLE */
@@ -1736,6 +1760,11 @@ export interface paths {
                                 delegacionNombre: string | null;
                                 /** @description Cantidad de misiones tácticas despachadas o generadas para este incidente */
                                 totalMisiones: number;
+                                /**
+                                 * Format: uuid
+                                 * @description UUID del Evento ATP vinculado, o null si no está agrupado
+                                 */
+                                eventoAtpId: string | null;
                                 /** @description Indica si el incidente posee una misión en estado PLANIFICADA o DESPACHADA pendiente de confirmación en terreno */
                                 tieneMisionDespachada?: boolean;
                                 /** @description Indica si el incidente posee una misión en estado EN_CURSO activa en terreno */
@@ -1889,6 +1918,28 @@ export interface paths {
                                 /** @description Justificación técnica de cambio de prioridad en terreno (HU-38) */
                                 justificacionPrioridad?: string | null;
                                 requiereAsistenciaSocial: boolean;
+                                /**
+                                 * @description Cantidad de personas afectadas constatadas en terreno o asistencia social (HU-25)
+                                 * @example 4
+                                 */
+                                personasAfectadas?: number;
+                                /** @description Resumen del evento activo de asistencia social DGRD/FIBE vinculado al incidente (HU-25) */
+                                eventoAsistenciaSocial?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @example AS-2026-0001 */
+                                    codigo: string;
+                                    /** @enum {string} */
+                                    estado: "PENDIENTE" | "ASIGNADO" | "EN_EVALUACION_FIBE" | "FINALIZADO" | "DESCARTADO";
+                                    /** Format: uuid */
+                                    asistenteSocialId: string | null;
+                                    asistenteSocialNombre: string | null;
+                                    personasAfectadas: number;
+                                    familiasAfectadas: number;
+                                    /** @enum {string} */
+                                    prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                                    actualizadoEn: string;
+                                } | null;
                                 /** @description Fecha y hora de cierre del incidente (ej. al declararse NO_ABORDABLE o RESUELTO) */
                                 fechaCierre?: string | null;
                                 /** @description Motivo técnico fundado registrado por la patrulla verificadora si fue declarado NO_ABORDABLE (HU-39 / HU-86) */
@@ -1990,6 +2041,11 @@ export interface paths {
                                     /** @description Nombre de la cuadrilla que tiene asignado el recurso */
                                     cuadrillaNombre: string | null;
                                 }[];
+                                /**
+                                 * Format: uuid
+                                 * @description UUID del Evento ATP vinculado, o null si no está agrupado
+                                 */
+                                eventoAtpId: string | null;
                                 /** @description Historial cronológico de reportes de evaluación en terreno enviados por la patrulla (incluyendo reporte inicial #1 y rectificaciones posteriores #2+) */
                                 reportesEvaluacionTerreno?: {
                                     /** Format: uuid */
@@ -2110,6 +2166,8 @@ export interface paths {
                                     versionReporte: number | null;
                                     esRectificacion: boolean;
                                 } | null;
+                                /** @description Bitácora cronológica de hitos de las misiones del incidente (mision_hito), incluyendo derivaciones a Asistencia Social (DGRD) */
+                                bitacoraHitos?: components["schemas"]["HitoIncidenteDetalle"][];
                                 creadoEn: string;
                                 actualizadoEn: string;
                             };
@@ -3393,7 +3451,7 @@ export interface paths {
         };
         /**
          * Listar misiones operativas con filtros y paginación
-         * @description Retorna una lista paginada de misiones operativas del SGRAI para el Encargado. Admite filtros combinados por estado, tipo táctico, prioridad, delegación territorial (vía incidente o patrulla/cuadrilla) y búsqueda textual libre.
+         * @description Retorna una lista paginada de misiones operativas del SGRAI para el Encargado. Admite filtros combinados por estado, tipo táctico, prioridad, delegación territorial (vía incidente o patrulla/cuadrilla), Evento ATP (vía incidente, prevención o recuperación asociados) y búsqueda textual libre.
          */
         get: {
             parameters: {
@@ -3416,6 +3474,8 @@ export interface paths {
                     cuadrillaId?: string;
                     /** @description Filtrar por UUID de patrulla verificadora asignada */
                     patrullaId?: string;
+                    /** @description Filtrar misiones cuya entidad de origen (incidente, prevención o recuperación) está vinculada a un Evento ATP */
+                    eventoAtpId?: string;
                     /** @description Búsqueda textual sobre código, título o descripción de la misión */
                     busqueda?: string;
                     /** @description Campo de ordenamiento */
@@ -3423,10 +3483,7 @@ export interface paths {
                     /** @description Dirección de ordenamiento */
                     orden?: "asc" | "desc";
                 };
-                header: {
-                    /** @description Token Bearer JWT de sesión */
-                    authorization: string;
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
@@ -3644,17 +3701,15 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Confirmar y aceptar misión asignada desde terreno (HU-36)
-         * @description Permite a la patrulla verificadora confirmar y aceptar la misión asignada desde su dispositivo móvil (PWA). Ejecuta una transición atómica actualizando mision.estado de DESPACHADA a EN_CURSO, fijando mision.fecha_inicio = CURRENT_TIMESTAMP y registrando el hito 'Misión Aceptada por Patrulla' (código 'MISION_ACEPTADA') en mision_hito. Mantiene patrulla_verificadora.estado en EN_VERIFICACION e incidente.estado en VERIFICANDO, y emite el evento WebSocket 'mision:actualizada' hacia la sala 'encargado'. Requiere el permiso RBAC 'misiones:terreno:verificar'.
+         * Confirmar y aceptar misión asignada desde terreno (HU-36 / HU-40)
+         * @description Permite al Delegado de Cuadrilla (HU-40) o a la patrulla verificadora (HU-36) confirmar y aceptar la misión asignada desde su dispositivo móvil (PWA). Para cuadrillas (`ATENCION_CUADRILLA`, requiere permiso `misiones:terreno:ejecutar`): ejecuta una transacción atómica que (1) actualiza `mision.estado` de `DESPACHADA` a `EN_CURSO` fijando `fecha_inicio = CURRENT_TIMESTAMP`, (2) actualiza `cuadrilla.estado = 'EN_MISION'`, (3) actualiza `incidente.estado = 'EN_ATENCION'`, (4) registra el hito `'Asignación Aceptada por Cuadrilla'` (`MISION_ACEPTADA`) en `mision_hito`, y emite los eventos WebSocket `incidente:actualizado` y `mision:actualizada` hacia el Centro de Mando. Para patrullas verificadoras (`VERIFICACION`, requiere permiso `misiones:terreno:verificar`), mantiene `patrulla_verificadora.estado = 'EN_VERIFICACION'` e `incidente.estado = 'VERIFICANDO'` registrando `'Misión Aceptada por Patrulla'`.
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Token Bearer JWT de sesión de la patrulla verificadora */
+                    /** @description Token Bearer JWT de sesión de terreno (Delegado de Cuadrilla o Patrulla) */
                     authorization?: string;
-                    /** @description UUID del usuario autenticado con permiso misiones:terreno:verificar */
-                    "x-user-id"?: string;
                 };
                 path: {
                     /** @description Identificador único UUID de la misión */
@@ -3662,7 +3717,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            /** @description Coordenadas GPS opcionales al momento de confirmar la salida en la PWA */
+            /** @description Coordenadas GPS opcionales al momento de confirmar la aceptación en la PWA */
             requestBody?: {
                 content: {
                     "application/json": components["schemas"]["AceptarMisionInput"];
@@ -3692,7 +3747,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Se requiere el permiso 'misiones:terreno:verificar' y pertenecer a la patrulla asignada */
+                /** @description Acceso denegado. Se requiere el permiso 'misiones:terreno:ejecutar' (cuadrilla) o 'misiones:terreno:verificar' (patrulla) y pertenecer a la unidad asignada */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3706,7 +3761,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflicto de estado: la misión no se encuentra en estado 'DESPACHADA' (ej. ya fue aceptada o cancelada) */
+                /** @description Conflicto de estado: la misión no se encuentra en estado 'DESPACHADA' (ej. ya fue aceptada o cancelada), la unidad está dada de baja o el incidente está cerrado */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5193,7 +5248,7 @@ export interface paths {
         };
         /**
          * Listar operativos de recuperación post-desastre (H73 / H34)
-         * @description Retorna una lista paginada y filtrable de todos los operativos de recuperación registrados para seguimiento en el Centro de Incidentes bajo el estándar H34 (page, limit, total, totalPages), incluyendo desglose de insumos y recursos.
+         * @description Retorna una lista paginada y filtrable de todos los operativos de recuperación registrados para seguimiento en el Centro de Incidentes bajo el estándar H34 (page, limit, total, totalPages), con soporte de filtro por Evento ATP (eventoAtpId) y desglose de insumos y recursos.
          */
         get: {
             parameters: {
@@ -5214,6 +5269,8 @@ export interface paths {
                     prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                     /** @description Búsqueda textual insensible a mayúsculas por código (REC-XXXX), título o sector */
                     busqueda?: string;
+                    /** @description Filtrar operativos de recuperación vinculados a un Evento ATP */
+                    eventoAtpId?: string;
                     /** @description Fecha mínima de registro (filtro temporal ISO 8601) */
                     fechaDesde?: string;
                     /** @description Fecha máxima de registro (filtro temporal ISO 8601) */
@@ -5271,6 +5328,11 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
+                                /**
+                                 * Format: uuid
+                                 * @description Evento ATP vinculado
+                                 */
+                                eventoAtpId?: string | null;
                                 /** @example 4 */
                                 familiasAfectadas: number;
                                 /** @description Delegación municipal territorial asociada */
@@ -5343,7 +5405,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Se requiere permiso 'recuperacion:leer', 'misiones:leer', 'recuperacion:crear' o 'misiones:asignar' */
+                /** @description Acceso denegado. Se requiere permiso 'recuperacion:leer', 'misiones:leer', 'recuperacion:crear', 'misiones:asignar' o 'eventos_atp:vincular' */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5454,6 +5516,12 @@ export interface paths {
                              */
                             cantidad: number;
                         }[];
+                        /**
+                         * Format: uuid
+                         * @description Evento ATP al que se vincula el operativo de recuperación (H60)
+                         * @example 50000000-0000-4000-8000-000000000001
+                         */
+                        eventoAtpId?: string | null;
                     };
                 };
             };
@@ -5555,6 +5623,11 @@ export interface paths {
                                 }[];
                                 /**
                                  * Format: uuid
+                                 * @description Evento ATP vinculado (H60)
+                                 */
+                                eventoAtpId?: string | null;
+                                /**
+                                 * Format: uuid
                                  * @description Identificador del Encargado que creó el evento
                                  */
                                 creadoPorId: string;
@@ -5594,14 +5667,14 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Patrulla o recurso no encontrado en el sistema */
+                /** @description Patrulla, recurso o Evento ATP no encontrado en el sistema */
                 404: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description Conflicto operativo: Patrulla no disponible o stock insuficiente en bodega */
+                /** @description Conflicto operativo: Patrulla no disponible, stock insuficiente en bodega o Evento ATP no está ACTIVO */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5632,7 +5705,7 @@ export interface paths {
         };
         /**
          * Obtener detalle completo de operativo de recuperación (HU-32 / HU-73 / HU-74)
-         * @description Retorna la información exhaustiva de un operativo de recuperación: recursos detallados asignados, misión táctica, patrulla en terreno, fecha estimada de término y la línea de tiempo unificada del historial.
+         * @description Retorna la información exhaustiva de un operativo de recuperación: recursos detallados asignados, eventoAtpId vinculado, misión táctica, patrulla en terreno, fecha estimada de término y la línea de tiempo unificada del historial.
          */
         get: {
             parameters: {
@@ -5689,6 +5762,11 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
+                                /**
+                                 * Format: uuid
+                                 * @description Evento ATP vinculado
+                                 */
+                                eventoAtpId?: string | null;
                                 /** @example 4 */
                                 familiasAfectadas: number;
                                 /** @description Delegación territorial asignada */
@@ -5834,7 +5912,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Se requiere permiso 'recuperacion:leer' */
+                /** @description Acceso denegado. Se requiere permiso 'recuperacion:leer', 'misiones:leer', 'recuperacion:crear', 'misiones:asignar' o 'eventos_atp:vincular' */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -6010,6 +6088,11 @@ export interface paths {
                                     /** @example 10 */
                                     cantidadAsignada: number;
                                 }[];
+                                /**
+                                 * Format: uuid
+                                 * @description Evento ATP vinculado (H60)
+                                 */
+                                eventoAtpId?: string | null;
                                 /**
                                  * Format: uuid
                                  * @description Identificador del Encargado que creó el evento
@@ -6269,7 +6352,7 @@ export interface paths {
         };
         /**
          * Listar eventos de asistencia social
-         * @description Listar eventos de asistencia social para el panel de eventos pendientes para levantamiento de FIBE.
+         * @description Listar eventos de asistencia social para el panel de eventos pendientes para levantamiento de FIBE, con soporte de filtro por Evento ATP (eventoAtpId).
          */
         get: {
             parameters: {
@@ -6286,13 +6369,14 @@ export interface paths {
                     prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                     /** @description Búsqueda textual insensible a mayúsculas por código, descripción, dirección o contacto */
                     busqueda?: string;
+                    /** @description Filtrar por UUID de incidente vinculado */
+                    incidenteId?: string;
+                    /** @description Filtrar por UUID del asistente social asignado */
+                    asistenteSocialId?: string;
+                    /** @description Filtrar casos vinculados a un Evento ATP específico (H60) */
+                    eventoAtpId?: string;
                 };
-                header?: {
-                    /** @description Token Bearer del usuario con permiso 'asistencia_social:leer' */
-                    authorization?: string;
-                    /** @description UUID del usuario autenticado */
-                    "x-user-id"?: string;
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
@@ -6356,12 +6440,55 @@ export interface paths {
                                  */
                                 incidenteId: string | null;
                                 /**
+                                 * @description Código del incidente vinculado si aplica
+                                 * @example INC-2026-0006
+                                 */
+                                incidenteCodigo?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @example null
+                                 */
+                                eventoAtpId?: string | null;
+                                /**
                                  * Format: uuid
                                  * @example null
                                  */
                                 asistenteSocialId: string | null;
                                 /** @example null */
                                 asistenteSocialNombre: string | null;
+                                /** @description Desglose demográfico por familia y condición habitacional (null en modo aproximado) */
+                                detallesEvaluacion: {
+                                    familias?: {
+                                        id?: string;
+                                        referencia?: string;
+                                        nucleoFamiliarTotal: number;
+                                        /** @default 0 */
+                                        cantidadNinos: number | null;
+                                        /** @default 0 */
+                                        cantidadAdultosMayores: number | null;
+                                        /** @default 0 */
+                                        personasDiscapacitadas: number | null;
+                                        /** @default 0 */
+                                        personasElectrodependientes: number | null;
+                                        /** @default 0 */
+                                        mascotasAfectadas: number | null;
+                                        /** @enum {string|null} */
+                                        nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                                        contactoNombre?: string | null;
+                                        contactoTelefono?: string | null;
+                                        contactoRut?: string | null;
+                                    }[];
+                                    nucleoFamiliarTotal?: number | null;
+                                    familiasAfectadas?: number | null;
+                                    cantidadNinos?: number | null;
+                                    cantidadAdultosMayores?: number | null;
+                                    personasDiscapacitadas?: number | null;
+                                    personasElectrodependientes?: number | null;
+                                    mascotasAfectadas?: number | null;
+                                    /** @enum {string|null} */
+                                    nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                                    danosEstimados?: string | null;
+                                } | null;
                                 /** @description Funcionario responsable de la creación del evento */
                                 creadoPor: {
                                     /**
@@ -6427,17 +6554,12 @@ export interface paths {
         put?: never;
         /**
          * Crear evento de asistencia social
-         * @description Registrar un nuevo evento excepcional de asistencia social para levantamiento de FIBE sin vincular a un incidente previo.
+         * @description Registrar un nuevo evento excepcional de asistencia social para levantamiento de FIBE sin vincular a un incidente previo, con vinculación opcional a un Evento ATP ACTIVO.
          */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Token Bearer del usuario con permiso 'asistencia_social:crear' */
-                    authorization?: string;
-                    /** @description UUID del usuario autenticado (Encargado o Administrador) */
-                    "x-user-id"?: string;
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
@@ -6516,6 +6638,51 @@ export interface paths {
                          * @example null
                          */
                         incidenteId?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description Identificador opcional de un usuario con rol ASISTENTE_SOCIAL disponible para asignación inmediata al crear el evento (H31 Opción A)
+                         * @example null
+                         */
+                        asistenteSocialId?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description Evento ATP al que se vincula el caso de asistencia social (H60)
+                         * @example 50000000-0000-4000-8000-000000000001
+                         */
+                        eventoAtpId?: string | null;
+                        /** @description Desglose demográfico por familia y condición habitacional opcional (homologado con H38/H39). Si incluye familias, sus totales sobrescriben personasAfectadas y familiasAfectadas. */
+                        detallesEvaluacion?: {
+                            familias?: {
+                                id?: string;
+                                referencia?: string;
+                                nucleoFamiliarTotal: number;
+                                /** @default 0 */
+                                cantidadNinos?: number | null;
+                                /** @default 0 */
+                                cantidadAdultosMayores?: number | null;
+                                /** @default 0 */
+                                personasDiscapacitadas?: number | null;
+                                /** @default 0 */
+                                personasElectrodependientes?: number | null;
+                                /** @default 0 */
+                                mascotasAfectadas?: number | null;
+                                /** @enum {string|null} */
+                                nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                                contactoNombre?: string | null;
+                                contactoTelefono?: string | null;
+                                contactoRut?: string | null;
+                            }[];
+                            nucleoFamiliarTotal?: number | null;
+                            familiasAfectadas?: number | null;
+                            cantidadNinos?: number | null;
+                            cantidadAdultosMayores?: number | null;
+                            personasDiscapacitadas?: number | null;
+                            personasElectrodependientes?: number | null;
+                            mascotasAfectadas?: number | null;
+                            /** @enum {string|null} */
+                            nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                            danosEstimados?: string | null;
+                        } | null;
                     };
                 };
             };
@@ -6579,12 +6746,55 @@ export interface paths {
                                  */
                                 incidenteId: string | null;
                                 /**
+                                 * @description Código del incidente vinculado si aplica
+                                 * @example INC-2026-0006
+                                 */
+                                incidenteCodigo?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @example null
+                                 */
+                                eventoAtpId?: string | null;
+                                /**
                                  * Format: uuid
                                  * @example null
                                  */
                                 asistenteSocialId: string | null;
                                 /** @example null */
                                 asistenteSocialNombre: string | null;
+                                /** @description Desglose demográfico por familia y condición habitacional (null en modo aproximado) */
+                                detallesEvaluacion: {
+                                    familias?: {
+                                        id?: string;
+                                        referencia?: string;
+                                        nucleoFamiliarTotal: number;
+                                        /** @default 0 */
+                                        cantidadNinos: number | null;
+                                        /** @default 0 */
+                                        cantidadAdultosMayores: number | null;
+                                        /** @default 0 */
+                                        personasDiscapacitadas: number | null;
+                                        /** @default 0 */
+                                        personasElectrodependientes: number | null;
+                                        /** @default 0 */
+                                        mascotasAfectadas: number | null;
+                                        /** @enum {string|null} */
+                                        nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                                        contactoNombre?: string | null;
+                                        contactoTelefono?: string | null;
+                                        contactoRut?: string | null;
+                                    }[];
+                                    nucleoFamiliarTotal?: number | null;
+                                    familiasAfectadas?: number | null;
+                                    cantidadNinos?: number | null;
+                                    cantidadAdultosMayores?: number | null;
+                                    personasDiscapacitadas?: number | null;
+                                    personasElectrodependientes?: number | null;
+                                    mascotasAfectadas?: number | null;
+                                    /** @enum {string|null} */
+                                    nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                                    danosEstimados?: string | null;
+                                } | null;
                                 /** @description Funcionario responsable de la creación del evento */
                                 creadoPor: {
                                     /**
@@ -6630,6 +6840,346 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Asistente social o Evento ATP especificado no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description El usuario seleccionado no posee rol ASISTENTE_SOCIAL disponible, el Evento ATP no está ACTIVO, o el incidente ya tiene un evento de asistencia social activo */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/eventos-atp/asistencia-social/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Asignar asistente social a evento de asistencia social
+         * @description Asigna un asistente social disponible (rol ASISTENTE_SOCIAL) a un evento de asistencia social en estado PENDIENTE, realizando la transición atómica a ASIGNADO y emitiendo el evento WebSocket asistencia_social:actualizada.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Token Bearer del usuario con permiso 'asistencia_social:crear' */
+                    authorization?: string;
+                    /** @description UUID del usuario autenticado (Encargado o Administrador) */
+                    "x-user-id"?: string;
+                };
+                path: {
+                    /** @description UUID del evento de asistencia social */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description UUID del asistente social disponible a asignar */
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description UUID del usuario con rol ASISTENTE_SOCIAL en estado disponible
+                         * @example 00000000-0000-4000-8000-000000000006
+                         */
+                        asistenteSocialId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Asistente social asignado exitosamente; evento actualizado a estado ASIGNADO */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Asistente social asignado exitosamente al evento de asistencia social. */
+                            message: string;
+                            data: {
+                                /**
+                                 * Format: uuid
+                                 * @example 70000000-0000-4000-8000-000000000001
+                                 */
+                                id: string;
+                                /** @example AS-2026-0001 */
+                                codigo: string;
+                                /** @example Familia de 4 integrantes con vivienda inundada. */
+                                descripcion: string;
+                                /** @example VIVIENDA_ANEGADA */
+                                tipoAfectacion: string;
+                                /** @example 4 */
+                                personasAfectadas: number;
+                                /** @example 1 */
+                                familiasAfectadas: number;
+                                /** @example Calle Los Alerces 1420, Sector Collico */
+                                direccionTexto: string;
+                                /** @example -39.8234 */
+                                latitud: number;
+                                /** @example -73.2189 */
+                                longitud: number;
+                                /**
+                                 * @example ALTA
+                                 * @enum {string}
+                                 */
+                                prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                                /**
+                                 * @example PENDIENTE
+                                 * @enum {string}
+                                 */
+                                estado: "PENDIENTE" | "ASIGNADO" | "EN_EVALUACION_FIBE" | "FINALIZADO" | "DESCARTADO";
+                                /** @example María González */
+                                contactoNombre: string | null;
+                                /** @example +56912345678 */
+                                contactoTelefono: string | null;
+                                /** @example 12.345.678-9 */
+                                contactoRut: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @example 30000000-0000-4000-8000-000000000001
+                                 */
+                                delegacionId: string | null;
+                                /** @example Delegación Municipal Costa */
+                                delegacionNombre: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @example null
+                                 */
+                                incidenteId: string | null;
+                                /**
+                                 * @description Código del incidente vinculado si aplica
+                                 * @example INC-2026-0006
+                                 */
+                                incidenteCodigo?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @example null
+                                 */
+                                eventoAtpId?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @example null
+                                 */
+                                asistenteSocialId: string | null;
+                                /** @example null */
+                                asistenteSocialNombre: string | null;
+                                /** @description Desglose demográfico por familia y condición habitacional (null en modo aproximado) */
+                                detallesEvaluacion: {
+                                    familias?: {
+                                        id?: string;
+                                        referencia?: string;
+                                        nucleoFamiliarTotal: number;
+                                        /** @default 0 */
+                                        cantidadNinos: number | null;
+                                        /** @default 0 */
+                                        cantidadAdultosMayores: number | null;
+                                        /** @default 0 */
+                                        personasDiscapacitadas: number | null;
+                                        /** @default 0 */
+                                        personasElectrodependientes: number | null;
+                                        /** @default 0 */
+                                        mascotasAfectadas: number | null;
+                                        /** @enum {string|null} */
+                                        nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                                        contactoNombre?: string | null;
+                                        contactoTelefono?: string | null;
+                                        contactoRut?: string | null;
+                                    }[];
+                                    nucleoFamiliarTotal?: number | null;
+                                    familiasAfectadas?: number | null;
+                                    cantidadNinos?: number | null;
+                                    cantidadAdultosMayores?: number | null;
+                                    personasDiscapacitadas?: number | null;
+                                    personasElectrodependientes?: number | null;
+                                    mascotasAfectadas?: number | null;
+                                    /** @enum {string|null} */
+                                    nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                                    danosEstimados?: string | null;
+                                } | null;
+                                /** @description Funcionario responsable de la creación del evento */
+                                creadoPor: {
+                                    /**
+                                     * Format: uuid
+                                     * @example 00000000-0000-4000-8000-000000000003
+                                     */
+                                    id: string;
+                                    /** @example Encargado de Operaciones */
+                                    nombre: string;
+                                };
+                                /**
+                                 * Format: date-time
+                                 * @example 2026-10-05T12:00:00.000Z
+                                 */
+                                creadoEn: string;
+                                /**
+                                 * Format: date-time
+                                 * @example 2026-10-05T12:00:00.000Z
+                                 */
+                                actualizadoEn: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Identificador o cuerpo de solicitud inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Se requiere permiso 'asistencia_social:crear' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Evento de asistencia social o usuario asistente social no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflicto de estado (evento no está en PENDIENTE) o el usuario seleccionado no tiene rol ASISTENTE_SOCIAL / no está disponible */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/incidentes/{id}/asistencia-social": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Derivar incidente resuelto a Asistencia Social (FIBE / DGRD) (HU-25)
+         * @description Deriva un incidente en estado RESUELTO con afectación a personas (personas_afectadas > 0) o marca social (requiere_asistencia_social = true) hacia Asistencia Social (DGRD / FIBE), creando o actualizando un registro en evento_asistencia_social en estado ASIGNADO, copiando contacto y dirección del incidente, registrando el hito DERIVACION_ASISTENCIA_SOCIAL en mision_hito y emitiendo asistencia_social:creada vía WebSocket.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Token Bearer del usuario con permiso 'asistencia_social:crear' */
+                    authorization?: string;
+                };
+                path: {
+                    /** @description UUID del incidente resuelto */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description UUID del asistente social disponible a asignar y observaciones/prioridad opcionales */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DerivarAsistenciaSocialIncidenteInput"];
+                };
+            };
+            responses: {
+                /** @description Evento de asistencia social previo en estado PENDIENTE o ASIGNADO actualizado y profesional asignado en estado ASIGNADO */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DerivarAsistenciaSocialIncidenteResponse"];
+                    };
+                };
+                /** @description Nuevo evento de asistencia social creado en estado ASIGNADO a partir del incidente resuelto */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DerivarAsistenciaSocialIncidenteResponse"];
+                    };
+                };
+                /** @description Identificador de incidente o cuerpo de solicitud inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Se requiere permiso 'asistencia_social:crear' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Incidente o usuario asistente social no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Incidente no está en estado RESUELTO, no registra afectación/marca social, el profesional no posee rol ASISTENTE_SOCIAL disponible o el evento social vinculado ya está en evaluación FIBE / finalizado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description Error interno del servidor */
                 500: {
                     headers: {
@@ -6654,7 +7204,7 @@ export interface paths {
         };
         /**
          * Listar eventos y misiones de prevención con paginación y filtros (H76 / H34)
-         * @description Retorna el listado paginado de eventos de prevención desplegados en puntos críticos comunales bajo el estándar H34, incluyendo delegación, estado, misión, patrulla o cuadrilla a cargo, recursos asignados y detalle georreferenciado PostGIS del punto crítico.
+         * @description Retorna el listado paginado de eventos de prevención desplegados en puntos críticos comunales bajo el estándar H34, incluyendo delegación, estado, eventoAtpId, misión, patrulla o cuadrilla a cargo, recursos asignados y detalle georreferenciado PostGIS del punto crítico. Permite filtrar por eventoAtpId (H60).
          */
         get: {
             parameters: {
@@ -6669,6 +7219,8 @@ export interface paths {
                     estado?: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
                     /** @description Búsqueda textual insensible a mayúsculas por código, nombre, sector o punto crítico asociado */
                     busqueda?: string;
+                    /** @description Filtrar eventos de prevención vinculados a un Evento ATP */
+                    eventoAtpId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -6812,6 +7364,11 @@ export interface paths {
                                     cantidadAsignada: number;
                                 }[];
                                 fechaEstimadaFin?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description Evento ATP vinculado
+                                 */
+                                eventoAtpId?: string | null;
                                 /** Format: uuid */
                                 creadoPorId: string;
                                 /** Format: uuid */
@@ -6836,7 +7393,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Parámetros de consulta inválidos (delegacionId, estado o paginación) */
+                /** @description Parámetros de consulta inválidos (delegacionId, estado, eventoAtpId o paginación) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6850,7 +7407,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Se requiere permiso 'prevencion:eventos:leer' */
+                /** @description Acceso denegado. Se requiere permiso 'prevencion:eventos:leer' o 'eventos_atp:vincular' */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -6959,6 +7516,12 @@ export interface paths {
                          * @example 2026-11-25T18:00:00.000Z
                          */
                         fechaEstimadaFin?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description Evento ATP al que se vincula el evento de prevención (H60)
+                         * @example 50000000-0000-4000-8000-000000000001
+                         */
+                        eventoAtpId?: string | null;
                     };
                 };
             };
@@ -7063,6 +7626,11 @@ export interface paths {
                                 fechaEstimadaFin?: string | null;
                                 /**
                                  * Format: uuid
+                                 * @description Evento ATP vinculado (H60)
+                                 */
+                                eventoAtpId: string | null;
+                                /**
+                                 * Format: uuid
                                  * @description Identificador del Encargado que creó el evento
                                  */
                                 creadoPorId: string;
@@ -7100,14 +7668,14 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Patrulla, delegación, punto crítico o recurso no encontrado */
+                /** @description Patrulla, delegación, punto crítico, recurso o Evento ATP no encontrado */
                 404: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description Conflicto: la patrulla verificadora no está disponible o stock insuficiente */
+                /** @description Conflicto: la patrulla verificadora no está disponible, stock insuficiente o el Evento ATP no está ACTIVO */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7477,6 +8045,11 @@ export interface paths {
                                 }[];
                                 /** @description Fecha estimada de finalización ISO 8601 */
                                 fechaEstimadaFin?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description Evento ATP vinculado (H60)
+                                 */
+                                eventoAtpId: string | null;
                                 /**
                                  * Format: uuid
                                  * @description Identificador del Encargado que creó el evento
@@ -10871,7 +11444,178 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Listar Eventos ATP
+         * @description Lista los Eventos ATP con filtros por estado, delegación y búsqueda textual. Alimenta los selectores de vinculación y el listado administrativo. Requiere el permiso eventos_atp:vincular o un permiso de consulta del módulo.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Número de página (inicia en 1) */
+                    page?: number;
+                    /** @description Cantidad de elementos por página (máximo 100) */
+                    limit?: number;
+                    /** @description Filtrar por estado del ciclo de vida del Evento ATP */
+                    estado?: "ACTIVO" | "FINALIZADO" | "CANCELADO";
+                    /** @description Filtrar por delegación territorial afectada */
+                    delegacionId?: string;
+                    /** @description Búsqueda textual por código o nombre del evento */
+                    busqueda?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Listado paginado de Eventos ATP */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Listado de Eventos ATP obtenido exitosamente. */
+                            message: string;
+                            data: {
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador único del Evento ATP
+                                 * @example 50000000-0000-4000-8000-000000000001
+                                 */
+                                id: string;
+                                /**
+                                 * @description Código único del Evento ATP
+                                 * @example ATP-2026-0001
+                                 */
+                                codigo: string;
+                                /**
+                                 * @description Nombre del evento
+                                 * @example Sistema Frontal Mayo 2026
+                                 */
+                                nombre: string;
+                                /** @description Descripción detallada del evento */
+                                descripcion: string;
+                                /**
+                                 * @description Tipo de amenaza del evento
+                                 * @example METEOROLOGICA
+                                 * @enum {string}
+                                 */
+                                tipoAmenaza: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+                                /**
+                                 * @description Nivel de alerta comunal
+                                 * @example AMARILLA
+                                 * @enum {string}
+                                 */
+                                nivelAlerta: "VERDE" | "AMARILLA" | "ROJA";
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de inicio en formato ISO-8601
+                                 * @example 2026-05-01T10:00:00.000Z
+                                 */
+                                fechaInicio: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de término estimada en formato ISO-8601
+                                 * @example 2026-05-03T18:00:00.000Z
+                                 */
+                                fechaTermino: string;
+                                /**
+                                 * @description Estado actual del Evento ATP
+                                 * @example ACTIVO
+                                 * @enum {string}
+                                 */
+                                estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
+                                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                                delegaciones: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador único de la delegación municipal
+                                     * @example 30000000-0000-4000-8000-000000000001
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código institucional de la delegación
+                                     * @example DEL_NORTE
+                                     */
+                                    codigo: string;
+                                    /**
+                                     * @description Nombre legible de la delegación
+                                     * @example Delegación Municipal Norte
+                                     */
+                                    nombre: string;
+                                }[];
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador del usuario que registró el evento
+                                 * @example 00000000-0000-4000-8000-000000000001
+                                 */
+                                creadoPorId: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de creación en formato ISO-8601
+                                 * @example 2026-05-01T09:55:00.000Z
+                                 */
+                                creadoEn: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de última actualización en formato ISO-8601
+                                 * @example 2026-05-01T09:55:00.000Z
+                                 */
+                                actualizadoEn: string;
+                                /**
+                                 * @description Cantidad total de entidades vinculadas al Evento ATP
+                                 * @example 12
+                                 */
+                                totalVinculados: number;
+                            }[];
+                            meta: {
+                                /** @description Total de registros coincidentes */
+                                total: number;
+                                /** @description Página actual */
+                                page: number;
+                                /** @description Elementos por página */
+                                limit: number;
+                                /** @description Total de páginas */
+                                totalPages: number;
+                                /** @description ¿Existe página siguiente? */
+                                hasNext: boolean;
+                                /** @description ¿Existe página anterior? */
+                                hasPrev: boolean;
+                            };
+                        };
+                    };
+                };
+                /** @description Parámetros de consulta inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso eventos_atp:vincular o un permiso de consulta del módulo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         put?: never;
         /**
          * Crear Evento de Alerta Temprana Preventiva (ATP)
@@ -10996,7 +11740,7 @@ export interface paths {
                                  * @example ACTIVO
                                  * @enum {string}
                                  */
-                                estado: "ACTIVO" | "CERRADO" | "CANCELADO";
+                                estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
                                 /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
                                 delegaciones: {
                                     /**
@@ -11076,6 +11820,543 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/eventos-atp/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detalle de Evento ATP
+         * @description Obtiene el detalle de un Evento ATP junto con las entidades vinculadas agrupadas por tipo (incidentes, prevención, recuperación y asistencia social). Requiere el permiso eventos_atp:vincular o un permiso de consulta del módulo.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del Evento ATP */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle del Evento ATP */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Evento ATP obtenido exitosamente. */
+                            message: string;
+                            data: {
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador único del Evento ATP
+                                 * @example 50000000-0000-4000-8000-000000000001
+                                 */
+                                id: string;
+                                /**
+                                 * @description Código único del Evento ATP
+                                 * @example ATP-2026-0001
+                                 */
+                                codigo: string;
+                                /**
+                                 * @description Nombre del evento
+                                 * @example Sistema Frontal Mayo 2026
+                                 */
+                                nombre: string;
+                                /** @description Descripción detallada del evento */
+                                descripcion: string;
+                                /**
+                                 * @description Tipo de amenaza del evento
+                                 * @example METEOROLOGICA
+                                 * @enum {string}
+                                 */
+                                tipoAmenaza: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+                                /**
+                                 * @description Nivel de alerta comunal
+                                 * @example AMARILLA
+                                 * @enum {string}
+                                 */
+                                nivelAlerta: "VERDE" | "AMARILLA" | "ROJA";
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de inicio en formato ISO-8601
+                                 * @example 2026-05-01T10:00:00.000Z
+                                 */
+                                fechaInicio: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de término estimada en formato ISO-8601
+                                 * @example 2026-05-03T18:00:00.000Z
+                                 */
+                                fechaTermino: string;
+                                /**
+                                 * @description Estado actual del Evento ATP
+                                 * @example ACTIVO
+                                 * @enum {string}
+                                 */
+                                estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
+                                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                                delegaciones: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador único de la delegación municipal
+                                     * @example 30000000-0000-4000-8000-000000000001
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código institucional de la delegación
+                                     * @example DEL_NORTE
+                                     */
+                                    codigo: string;
+                                    /**
+                                     * @description Nombre legible de la delegación
+                                     * @example Delegación Municipal Norte
+                                     */
+                                    nombre: string;
+                                }[];
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador del usuario que registró el evento
+                                 * @example 00000000-0000-4000-8000-000000000001
+                                 */
+                                creadoPorId: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de creación en formato ISO-8601
+                                 * @example 2026-05-01T09:55:00.000Z
+                                 */
+                                creadoEn: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de última actualización en formato ISO-8601
+                                 * @example 2026-05-01T09:55:00.000Z
+                                 */
+                                actualizadoEn: string;
+                                vinculos: {
+                                    incidentes: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        estado: string | null;
+                                        /** Format: date-time */
+                                        creadoEn: string;
+                                    }[];
+                                    eventosPrevencion: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        estado: string | null;
+                                        /** Format: date-time */
+                                        creadoEn: string;
+                                    }[];
+                                    recuperaciones: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        estado: string | null;
+                                        /** Format: date-time */
+                                        creadoEn: string;
+                                    }[];
+                                    eventosAsistenciaSocial: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        estado: string | null;
+                                        /** Format: date-time */
+                                        creadoEn: string;
+                                    }[];
+                                };
+                                totalVinculados: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Identificador inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso eventos_atp:vincular o un permiso de consulta del módulo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Evento ATP no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/eventos-atp/{id}/vinculos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vincular entidades a un Evento ATP
+         * @description Vincula en lote incidentes, eventos de prevención, operativos de recuperación y casos de asistencia social a un Evento ATP ACTIVO. Reasigna entidades que pertenecían a otro Evento ATP y las reporta en reasignadas. Emite evento_atp:vinculado a las salas encargado, sala:encargados, supervisor y mapa. Requiere el permiso eventos_atp:vincular.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del Evento ATP */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @default [] */
+                        incidenteIds?: string[];
+                        /** @default [] */
+                        eventoPrevencionIds?: string[];
+                        /** @default [] */
+                        recuperacionIds?: string[];
+                        /** @default [] */
+                        eventoAsistenciaSocialIds?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Entidades vinculadas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Entidades vinculadas al Evento ATP exitosamente. */
+                            message: string;
+                            data: {
+                                /** Format: uuid */
+                                eventoAtpId: string;
+                                /** @enum {string} */
+                                accion: "VINCULADO" | "DESVINCULADO";
+                                entidades: {
+                                    incidentes: {
+                                        /** @enum {string} */
+                                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        /** Format: uuid */
+                                        eventoAtpIdAnterior?: string | null;
+                                    }[];
+                                    eventosPrevencion: {
+                                        /** @enum {string} */
+                                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        /** Format: uuid */
+                                        eventoAtpIdAnterior?: string | null;
+                                    }[];
+                                    recuperaciones: {
+                                        /** @enum {string} */
+                                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        /** Format: uuid */
+                                        eventoAtpIdAnterior?: string | null;
+                                    }[];
+                                    eventosAsistenciaSocial: {
+                                        /** @enum {string} */
+                                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        /** Format: uuid */
+                                        eventoAtpIdAnterior?: string | null;
+                                    }[];
+                                };
+                                reasignadas: {
+                                    /** @enum {string} */
+                                    tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                    /** Format: uuid */
+                                    id: string;
+                                    codigo: string;
+                                    nombre: string | null;
+                                    /** Format: uuid */
+                                    eventoAtpIdAnterior?: string | null;
+                                }[];
+                                noEncontradas: {
+                                    /** @enum {string} */
+                                    tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                    id: string;
+                                }[];
+                                noDesvinculadas: {
+                                    /** @enum {string} */
+                                    tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                    /** Format: uuid */
+                                    id: string;
+                                    codigo: string;
+                                    nombre: string | null;
+                                    /** Format: uuid */
+                                    eventoAtpIdAnterior?: string | null;
+                                }[];
+                                /** Format: uuid */
+                                vinculadoPorId: string;
+                                /** Format: date-time */
+                                ocurridoEn: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Solicitud inválida o sin entidades */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso eventos_atp:vincular */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Evento ATP no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description El Evento ATP no está ACTIVO */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /**
+         * Desvincular entidades de un Evento ATP
+         * @description Establece evento_atp_id = NULL en las entidades indicadas sin eliminar sus registros. Solo desvincula registros que pertenecen al Evento ATP señalado y reporta el resto en noDesvinculadas. Emite evento_atp:vinculado con acción DESVINCULADO. Requiere el permiso eventos_atp:vincular.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del Evento ATP */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @default [] */
+                        incidenteIds?: string[];
+                        /** @default [] */
+                        eventoPrevencionIds?: string[];
+                        /** @default [] */
+                        recuperacionIds?: string[];
+                        /** @default [] */
+                        eventoAsistenciaSocialIds?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Entidades desvinculadas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Entidades vinculadas al Evento ATP exitosamente. */
+                            message: string;
+                            data: {
+                                /** Format: uuid */
+                                eventoAtpId: string;
+                                /** @enum {string} */
+                                accion: "VINCULADO" | "DESVINCULADO";
+                                entidades: {
+                                    incidentes: {
+                                        /** @enum {string} */
+                                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        /** Format: uuid */
+                                        eventoAtpIdAnterior?: string | null;
+                                    }[];
+                                    eventosPrevencion: {
+                                        /** @enum {string} */
+                                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        /** Format: uuid */
+                                        eventoAtpIdAnterior?: string | null;
+                                    }[];
+                                    recuperaciones: {
+                                        /** @enum {string} */
+                                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        /** Format: uuid */
+                                        eventoAtpIdAnterior?: string | null;
+                                    }[];
+                                    eventosAsistenciaSocial: {
+                                        /** @enum {string} */
+                                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string | null;
+                                        /** Format: uuid */
+                                        eventoAtpIdAnterior?: string | null;
+                                    }[];
+                                };
+                                reasignadas: {
+                                    /** @enum {string} */
+                                    tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                    /** Format: uuid */
+                                    id: string;
+                                    codigo: string;
+                                    nombre: string | null;
+                                    /** Format: uuid */
+                                    eventoAtpIdAnterior?: string | null;
+                                }[];
+                                noEncontradas: {
+                                    /** @enum {string} */
+                                    tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                    id: string;
+                                }[];
+                                noDesvinculadas: {
+                                    /** @enum {string} */
+                                    tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                                    /** Format: uuid */
+                                    id: string;
+                                    codigo: string;
+                                    nombre: string | null;
+                                    /** Format: uuid */
+                                    eventoAtpIdAnterior?: string | null;
+                                }[];
+                                /** Format: uuid */
+                                vinculadoPorId: string;
+                                /** Format: date-time */
+                                ocurridoEn: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Solicitud inválida o sin entidades */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso eventos_atp:vincular */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Evento ATP no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -13848,6 +15129,28 @@ export interface components {
                 totalReportesTerreno?: number;
                 /** @description Indica si se requiere derivación para ficha FIBE */
                 requiereAsistenciaSocial: boolean;
+                /**
+                 * @description Cantidad de personas afectadas constatadas en terreno o asistencia social (HU-25)
+                 * @example 4
+                 */
+                personasAfectadas?: number;
+                /** @description Resumen del evento activo de asistencia social DGRD/FIBE vinculado al incidente (HU-25) */
+                eventoAsistenciaSocial?: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @example AS-2026-0001 */
+                    codigo: string;
+                    /** @enum {string} */
+                    estado: "PENDIENTE" | "ASIGNADO" | "EN_EVALUACION_FIBE" | "FINALIZADO" | "DESCARTADO";
+                    /** Format: uuid */
+                    asistenteSocialId: string | null;
+                    asistenteSocialNombre: string | null;
+                    personasAfectadas: number;
+                    familiasAfectadas: number;
+                    /** @enum {string} */
+                    prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                    actualizadoEn: string;
+                } | null;
                 /** @description Fecha y hora de cierre del incidente (si aplica) */
                 fechaCierre?: string | null;
                 /** @description Motivo fundado cuando el incidente fue declarado NO_ABORDABLE */
@@ -13865,6 +15168,11 @@ export interface components {
                 delegacionNombre: string | null;
                 /** @description Cantidad de misiones tácticas despachadas o generadas para este incidente */
                 totalMisiones: number;
+                /**
+                 * Format: uuid
+                 * @description UUID del Evento ATP vinculado, o null si no está agrupado
+                 */
+                eventoAtpId: string | null;
                 /** @description Indica si el incidente posee una misión en estado PLANIFICADA o DESPACHADA pendiente de confirmación en terreno */
                 tieneMisionDespachada?: boolean;
                 /** @description Indica si el incidente posee una misión en estado EN_CURSO activa en terreno */
@@ -13949,6 +15257,28 @@ export interface components {
                 /** @description Justificación técnica de cambio de prioridad en terreno (HU-38) */
                 justificacionPrioridad?: string | null;
                 requiereAsistenciaSocial: boolean;
+                /**
+                 * @description Cantidad de personas afectadas constatadas en terreno o asistencia social (HU-25)
+                 * @example 4
+                 */
+                personasAfectadas?: number;
+                /** @description Resumen del evento activo de asistencia social DGRD/FIBE vinculado al incidente (HU-25) */
+                eventoAsistenciaSocial?: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @example AS-2026-0001 */
+                    codigo: string;
+                    /** @enum {string} */
+                    estado: "PENDIENTE" | "ASIGNADO" | "EN_EVALUACION_FIBE" | "FINALIZADO" | "DESCARTADO";
+                    /** Format: uuid */
+                    asistenteSocialId: string | null;
+                    asistenteSocialNombre: string | null;
+                    personasAfectadas: number;
+                    familiasAfectadas: number;
+                    /** @enum {string} */
+                    prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                    actualizadoEn: string;
+                } | null;
                 /** @description Fecha y hora de cierre del incidente (ej. al declararse NO_ABORDABLE o RESUELTO) */
                 fechaCierre?: string | null;
                 /** @description Motivo técnico fundado registrado por la patrulla verificadora si fue declarado NO_ABORDABLE (HU-39 / HU-86) */
@@ -14050,6 +15380,11 @@ export interface components {
                     /** @description Nombre de la cuadrilla que tiene asignado el recurso */
                     cuadrillaNombre: string | null;
                 }[];
+                /**
+                 * Format: uuid
+                 * @description UUID del Evento ATP vinculado, o null si no está agrupado
+                 */
+                eventoAtpId: string | null;
                 /** @description Historial cronológico de reportes de evaluación en terreno enviados por la patrulla (incluyendo reporte inicial #1 y rectificaciones posteriores #2+) */
                 reportesEvaluacionTerreno?: {
                     /** Format: uuid */
@@ -14170,6 +15505,8 @@ export interface components {
                     versionReporte: number | null;
                     esRectificacion: boolean;
                 } | null;
+                /** @description Bitácora cronológica de hitos de las misiones del incidente (mision_hito), incluyendo derivaciones a Asistencia Social (DGRD) */
+                bitacoraHitos?: components["schemas"]["HitoIncidenteDetalle"][];
                 creadoEn: string;
                 actualizadoEn: string;
             };
@@ -14201,6 +15538,20 @@ export interface components {
             stockAnterior?: number;
             /** @description Stock en inventario posterior al descuento */
             stockPosterior?: number;
+        };
+        HitoIncidenteDetalle: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            misionId: string;
+            misionCodigo: string;
+            hito: string;
+            descripcion: string;
+            registradoPor: string | null;
+            metadatos?: {
+                [key: string]: unknown;
+            } | null;
+            creadoEn: string;
         };
         CrearIncidenteManualInput: {
             /**
@@ -14397,7 +15748,7 @@ export interface components {
             };
         };
         EvaluacionTerrenoInput: {
-            /** @description Listado de familias u hogares individualizados con su vivienda asociada */
+            /** @description Listado de familias u hogares preliminares individualizados con su vivienda y contacto opcional */
             familias?: components["schemas"]["FamiliaAfectadaInput"][];
             /**
              * @description Cantidad total de integrantes del núcleo familiar o personas afectadas en el punto
@@ -14515,10 +15866,16 @@ export interface components {
             personas_electrodependientes?: number;
             mascotasAfectadas?: number;
             mascotas_afectadas?: number;
-            /** @enum {string} */
-            nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE";
-            /** @enum {string} */
-            nivel_compromiso_vivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE";
+            /** @enum {string|null} */
+            nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+            /** @enum {string|null} */
+            nivel_compromiso_vivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+            contactoNombre?: string | null;
+            contacto_nombre?: string | null;
+            contactoTelefono?: string | null;
+            contacto_telefono?: string | null;
+            contactoRut?: string | null;
+            contacto_rut?: string | null;
         };
         RiesgosActivosEvaluacion: {
             riesgoElectrico?: boolean;
@@ -14530,7 +15887,109 @@ export interface components {
             aislamientoVial?: boolean;
             aislamiento_vial?: boolean;
         };
-        CalcularPrioridadInput: components["schemas"]["EvaluacionTerrenoInput"] & {
+        CalcularPrioridadInput: {
+            /** @description Listado de familias u hogares preliminares individualizados con su vivienda y contacto opcional */
+            familias?: components["schemas"]["FamiliaAfectadaInput"][];
+            /**
+             * @description Cantidad total de integrantes del núcleo familiar o personas afectadas en el punto
+             * @example 4
+             */
+            nucleoFamiliarTotal?: number;
+            nucleo_familiar_total?: number;
+            personasAfectadas?: number;
+            personas_afectadas?: number;
+            /**
+             * @description Cantidad de núcleos familiares u hogares afectados
+             * @example 1
+             */
+            familiasAfectadas?: number;
+            familias_afectadas?: number;
+            /**
+             * @description Cantidad de niños, niñas y adolescentes (< 14 años) afectados
+             * @example 2
+             */
+            cantidadNinos?: number;
+            cantidad_ninos?: number;
+            /**
+             * @description Cantidad de personas adultas mayores (>= 65 años) afectadas
+             * @example 1
+             */
+            cantidadAdultosMayores?: number;
+            cantidad_adultos_mayores?: number;
+            /**
+             * @description Cantidad de personas con discapacidad o movilidad reducida afectadas
+             * @example 1
+             */
+            personasDiscapacitadas?: number;
+            personas_discapacitadas?: number;
+            /**
+             * @description Cantidad de pacientes electrodependientes con soporte vital en el lugar
+             * @example 0
+             */
+            personasElectrodependientes?: number;
+            personas_electrodependientes?: number;
+            /**
+             * @description Cantidad de mascotas o animales domésticos afectados o en riesgo
+             * @example 2
+             */
+            mascotasAfectadas?: number;
+            mascotas_afectadas?: number;
+            /**
+             * @description Cantidad de inmuebles/viviendas con algún grado de afectación
+             * @example 1
+             */
+            viviendasAfectadas?: number;
+            viviendas_afectadas?: number;
+            /**
+             * @description Nivel de daño estructural o habitacional constatado
+             * @example MODERADO
+             * @enum {string}
+             */
+            nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE";
+            /** @enum {string} */
+            nivel_compromiso_vivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE";
+            /**
+             * @description Indica si se requiere evacuación preventiva o inmediata de los ocupantes
+             * @example false
+             */
+            requiereEvacuacion?: boolean;
+            requiere_evacuacion?: boolean;
+            /**
+             * @deprecated
+             * @description (Deprecado) Indica si la patrulla solicita despacho de cuadrilla pesada o recursos adicionales
+             * @example false
+             */
+            requiereApoyoAdicional?: boolean;
+            requiere_apoyo_adicional?: boolean;
+            riesgosActivos?: components["schemas"]["RiesgosActivosEvaluacion"];
+            riesgos_activos?: components["schemas"]["RiesgosActivosEvaluacion"];
+            riesgoElectrico?: boolean;
+            riesgo_electrico?: boolean;
+            riesgoEstructural?: boolean;
+            riesgo_estructural?: boolean;
+            riesgoQuimicoSanitario?: boolean;
+            riesgo_quimico_sanitario?: boolean;
+            aislamientoVial?: boolean;
+            aislamiento_vial?: boolean;
+            /**
+             * @description Observaciones detalladas y notas técnicas levantadas por la patrulla en terreno
+             * @example Ingreso de agua a primer nivel de vivienda. Adulto mayor requiere traslado asistido.
+             */
+            detallesAdicionales?: string | null;
+            detalles_adicionales?: string | null;
+            observaciones?: string | null;
+            /**
+             * @description Maniobras preliminares ejecutadas por la patrulla verificadora
+             * @example Corte preventivo de suministro eléctrico e inspección perimetral.
+             */
+            accionesRealizadas?: string | null;
+            acciones_realizadas?: string | null;
+            /**
+             * @description Descripción preliminar de daños materiales constatados
+             * @example Anegamiento de piso flotante y pérdida de enseres menores.
+             */
+            danosEstimados?: string | null;
+            danos_estimados?: string | null;
             evaluacion?: components["schemas"]["EvaluacionTerrenoInput"];
         };
         CalcularPrioridadResponse: {
@@ -14583,7 +16042,109 @@ export interface components {
                 };
             };
         };
-        ActualizarPrioridadIncidenteInput: components["schemas"]["EvaluacionTerrenoInput"] & {
+        ActualizarPrioridadIncidenteInput: {
+            /** @description Listado de familias u hogares preliminares individualizados con su vivienda y contacto opcional */
+            familias?: components["schemas"]["FamiliaAfectadaInput"][];
+            /**
+             * @description Cantidad total de integrantes del núcleo familiar o personas afectadas en el punto
+             * @example 4
+             */
+            nucleoFamiliarTotal?: number;
+            nucleo_familiar_total?: number;
+            personasAfectadas?: number;
+            personas_afectadas?: number;
+            /**
+             * @description Cantidad de núcleos familiares u hogares afectados
+             * @example 1
+             */
+            familiasAfectadas?: number;
+            familias_afectadas?: number;
+            /**
+             * @description Cantidad de niños, niñas y adolescentes (< 14 años) afectados
+             * @example 2
+             */
+            cantidadNinos?: number;
+            cantidad_ninos?: number;
+            /**
+             * @description Cantidad de personas adultas mayores (>= 65 años) afectadas
+             * @example 1
+             */
+            cantidadAdultosMayores?: number;
+            cantidad_adultos_mayores?: number;
+            /**
+             * @description Cantidad de personas con discapacidad o movilidad reducida afectadas
+             * @example 1
+             */
+            personasDiscapacitadas?: number;
+            personas_discapacitadas?: number;
+            /**
+             * @description Cantidad de pacientes electrodependientes con soporte vital en el lugar
+             * @example 0
+             */
+            personasElectrodependientes?: number;
+            personas_electrodependientes?: number;
+            /**
+             * @description Cantidad de mascotas o animales domésticos afectados o en riesgo
+             * @example 2
+             */
+            mascotasAfectadas?: number;
+            mascotas_afectadas?: number;
+            /**
+             * @description Cantidad de inmuebles/viviendas con algún grado de afectación
+             * @example 1
+             */
+            viviendasAfectadas?: number;
+            viviendas_afectadas?: number;
+            /**
+             * @description Nivel de daño estructural o habitacional constatado
+             * @example MODERADO
+             * @enum {string}
+             */
+            nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE";
+            /** @enum {string} */
+            nivel_compromiso_vivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE";
+            /**
+             * @description Indica si se requiere evacuación preventiva o inmediata de los ocupantes
+             * @example false
+             */
+            requiereEvacuacion?: boolean;
+            requiere_evacuacion?: boolean;
+            /**
+             * @deprecated
+             * @description (Deprecado) Indica si la patrulla solicita despacho de cuadrilla pesada o recursos adicionales
+             * @example false
+             */
+            requiereApoyoAdicional?: boolean;
+            requiere_apoyo_adicional?: boolean;
+            riesgosActivos?: components["schemas"]["RiesgosActivosEvaluacion"];
+            riesgos_activos?: components["schemas"]["RiesgosActivosEvaluacion"];
+            riesgoElectrico?: boolean;
+            riesgo_electrico?: boolean;
+            riesgoEstructural?: boolean;
+            riesgo_estructural?: boolean;
+            riesgoQuimicoSanitario?: boolean;
+            riesgo_quimico_sanitario?: boolean;
+            aislamientoVial?: boolean;
+            aislamiento_vial?: boolean;
+            /**
+             * @description Observaciones detalladas y notas técnicas levantadas por la patrulla en terreno
+             * @example Ingreso de agua a primer nivel de vivienda. Adulto mayor requiere traslado asistido.
+             */
+            detallesAdicionales?: string | null;
+            detalles_adicionales?: string | null;
+            observaciones?: string | null;
+            /**
+             * @description Maniobras preliminares ejecutadas por la patrulla verificadora
+             * @example Corte preventivo de suministro eléctrico e inspección perimetral.
+             */
+            accionesRealizadas?: string | null;
+            acciones_realizadas?: string | null;
+            /**
+             * @description Descripción preliminar de daños materiales constatados
+             * @example Anegamiento de piso flotante y pérdida de enseres menores.
+             */
+            danosEstimados?: string | null;
+            danos_estimados?: string | null;
             /**
              * @description Nivel de prioridad asignado por la patrulla verificadora
              * @example CRITICA
@@ -14659,6 +16220,11 @@ export interface components {
              * @description UUID de la misión de verificación asociada
              */
             misionId: string;
+            /**
+             * @description Naturaleza del reporte de terreno
+             * @example EVALUACION_PRIORIDAD
+             */
+            tipoReporte?: string;
             /**
              * @description Número correlativo de envío del reporte dentro de la misión (1 = inicial, 2+ = rectificaciones)
              * @example 1
@@ -14800,6 +16366,8 @@ export interface components {
              */
             requiereAsistenciaSocial?: boolean;
             requiere_asistencia_social?: boolean;
+            /** @description Desglose preliminar por familia u hogar afectado. Cuando requiere_asistencia_social es true, se exige al menos 1 familia coherente con nombre y teléfono de contacto preliminares (no constituye una FIBE). */
+            familias?: components["schemas"]["FamiliaAfectadaInput"][];
             /** @description Listado opcional de UUIDs de evidencias fotográficas previamente cargadas (integración preparada para HU-43) */
             adjuntoIds?: string[];
             adjunto_ids?: string[];
@@ -15014,13 +16582,13 @@ export interface components {
              */
             hito: string;
             /**
-             * @description Glosa descriptiva del hito operativo
-             * @example Misión Aceptada por Patrulla
+             * @description Glosa descriptiva del hito operativo ('Asignación Aceptada por Cuadrilla' en HU-40 o 'Misión Aceptada por Patrulla' en HU-36)
+             * @example Asignación Aceptada por Cuadrilla
              */
             descripcion: string;
             /**
              * Format: uuid
-             * @description UUID del funcionario de patrulla en sesión que confirmó la salida
+             * @description UUID del funcionario en sesión (Delegado de Cuadrilla o líder de patrulla) que confirmó la aceptación
              */
             registradoPorId: string | null;
             /** @description Latitud reportada al momento del hito */
@@ -15097,6 +16665,13 @@ export interface components {
              * @example false
              */
             requiere_asistencia_social: boolean;
+            /**
+             * @description Cantidad de personas afectadas constatadas o actualizadas al cerrar la misión de cuadrilla (opcional; si se omite hereda reportes previos del incidente)
+             * @example 4
+             */
+            personas_afectadas?: number;
+            /** @description Desglose preliminar opcional por familia afectada para derivación social DGRD / FIBE */
+            familias?: components["schemas"]["FamiliaAfectadaInput"][];
             /** @description Listado opcional de UUIDs de evidencias multimedia cargadas vía POST /api/evidencia/adjuntos */
             adjunto_ids?: string[];
             /** @description Metadatos opcionales de archivos multimedia asociados al informe técnico final */
@@ -15663,6 +17238,58 @@ export interface components {
              */
             eliminadoPorId: string;
         };
+        FamiliaAfectadaSocial: {
+            id?: string;
+            referencia?: string;
+            nucleoFamiliarTotal: number;
+            /** @default 0 */
+            cantidadNinos: number | null;
+            /** @default 0 */
+            cantidadAdultosMayores: number | null;
+            /** @default 0 */
+            personasDiscapacitadas: number | null;
+            /** @default 0 */
+            personasElectrodependientes: number | null;
+            /** @default 0 */
+            mascotasAfectadas: number | null;
+            /** @enum {string|null} */
+            nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+            contactoNombre?: string | null;
+            contactoTelefono?: string | null;
+            contactoRut?: string | null;
+        };
+        DetallesEvaluacionSocial: {
+            familias?: {
+                id?: string;
+                referencia?: string;
+                nucleoFamiliarTotal: number;
+                /** @default 0 */
+                cantidadNinos: number | null;
+                /** @default 0 */
+                cantidadAdultosMayores: number | null;
+                /** @default 0 */
+                personasDiscapacitadas: number | null;
+                /** @default 0 */
+                personasElectrodependientes: number | null;
+                /** @default 0 */
+                mascotasAfectadas: number | null;
+                /** @enum {string|null} */
+                nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                contactoNombre?: string | null;
+                contactoTelefono?: string | null;
+                contactoRut?: string | null;
+            }[];
+            nucleoFamiliarTotal?: number | null;
+            familiasAfectadas?: number | null;
+            cantidadNinos?: number | null;
+            cantidadAdultosMayores?: number | null;
+            personasDiscapacitadas?: number | null;
+            personasElectrodependientes?: number | null;
+            mascotasAfectadas?: number | null;
+            /** @enum {string|null} */
+            nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+            danosEstimados?: string | null;
+        };
         CrearEventoAsistenciaSocialInput: {
             /**
              * @description Descripción de la situación de excepcionalidad y motivos del levantamiento de FIBE
@@ -15735,6 +17362,51 @@ export interface components {
              * @example null
              */
             incidenteId?: string | null;
+            /**
+             * Format: uuid
+             * @description Identificador opcional de un usuario con rol ASISTENTE_SOCIAL disponible para asignación inmediata al crear el evento (H31 Opción A)
+             * @example null
+             */
+            asistenteSocialId?: string | null;
+            /**
+             * Format: uuid
+             * @description Evento ATP al que se vincula el caso de asistencia social (H60)
+             * @example 50000000-0000-4000-8000-000000000001
+             */
+            eventoAtpId?: string | null;
+            /** @description Desglose demográfico por familia y condición habitacional opcional (homologado con H38/H39). Si incluye familias, sus totales sobrescriben personasAfectadas y familiasAfectadas. */
+            detallesEvaluacion?: {
+                familias?: {
+                    id?: string;
+                    referencia?: string;
+                    nucleoFamiliarTotal: number;
+                    /** @default 0 */
+                    cantidadNinos: number | null;
+                    /** @default 0 */
+                    cantidadAdultosMayores: number | null;
+                    /** @default 0 */
+                    personasDiscapacitadas: number | null;
+                    /** @default 0 */
+                    personasElectrodependientes: number | null;
+                    /** @default 0 */
+                    mascotasAfectadas: number | null;
+                    /** @enum {string|null} */
+                    nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                    contactoNombre?: string | null;
+                    contactoTelefono?: string | null;
+                    contactoRut?: string | null;
+                }[];
+                nucleoFamiliarTotal?: number | null;
+                familiasAfectadas?: number | null;
+                cantidadNinos?: number | null;
+                cantidadAdultosMayores?: number | null;
+                personasDiscapacitadas?: number | null;
+                personasElectrodependientes?: number | null;
+                mascotasAfectadas?: number | null;
+                /** @enum {string|null} */
+                nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                danosEstimados?: string | null;
+            } | null;
         };
         EventoAsistenciaSocialResponse: {
             /**
@@ -15787,12 +17459,55 @@ export interface components {
              */
             incidenteId: string | null;
             /**
+             * @description Código del incidente vinculado si aplica
+             * @example INC-2026-0006
+             */
+            incidenteCodigo?: string | null;
+            /**
+             * Format: uuid
+             * @example null
+             */
+            eventoAtpId?: string | null;
+            /**
              * Format: uuid
              * @example null
              */
             asistenteSocialId: string | null;
             /** @example null */
             asistenteSocialNombre: string | null;
+            /** @description Desglose demográfico por familia y condición habitacional (null en modo aproximado) */
+            detallesEvaluacion: {
+                familias?: {
+                    id?: string;
+                    referencia?: string;
+                    nucleoFamiliarTotal: number;
+                    /** @default 0 */
+                    cantidadNinos: number | null;
+                    /** @default 0 */
+                    cantidadAdultosMayores: number | null;
+                    /** @default 0 */
+                    personasDiscapacitadas: number | null;
+                    /** @default 0 */
+                    personasElectrodependientes: number | null;
+                    /** @default 0 */
+                    mascotasAfectadas: number | null;
+                    /** @enum {string|null} */
+                    nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                    contactoNombre?: string | null;
+                    contactoTelefono?: string | null;
+                    contactoRut?: string | null;
+                }[];
+                nucleoFamiliarTotal?: number | null;
+                familiasAfectadas?: number | null;
+                cantidadNinos?: number | null;
+                cantidadAdultosMayores?: number | null;
+                personasDiscapacitadas?: number | null;
+                personasElectrodependientes?: number | null;
+                mascotasAfectadas?: number | null;
+                /** @enum {string|null} */
+                nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                danosEstimados?: string | null;
+            } | null;
             /** @description Funcionario responsable de la creación del evento */
             creadoPor: {
                 /**
@@ -15866,12 +17581,55 @@ export interface components {
                  */
                 incidenteId: string | null;
                 /**
+                 * @description Código del incidente vinculado si aplica
+                 * @example INC-2026-0006
+                 */
+                incidenteCodigo?: string | null;
+                /**
+                 * Format: uuid
+                 * @example null
+                 */
+                eventoAtpId?: string | null;
+                /**
                  * Format: uuid
                  * @example null
                  */
                 asistenteSocialId: string | null;
                 /** @example null */
                 asistenteSocialNombre: string | null;
+                /** @description Desglose demográfico por familia y condición habitacional (null en modo aproximado) */
+                detallesEvaluacion: {
+                    familias?: {
+                        id?: string;
+                        referencia?: string;
+                        nucleoFamiliarTotal: number;
+                        /** @default 0 */
+                        cantidadNinos: number | null;
+                        /** @default 0 */
+                        cantidadAdultosMayores: number | null;
+                        /** @default 0 */
+                        personasDiscapacitadas: number | null;
+                        /** @default 0 */
+                        personasElectrodependientes: number | null;
+                        /** @default 0 */
+                        mascotasAfectadas: number | null;
+                        /** @enum {string|null} */
+                        nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                        contactoNombre?: string | null;
+                        contactoTelefono?: string | null;
+                        contactoRut?: string | null;
+                    }[];
+                    nucleoFamiliarTotal?: number | null;
+                    familiasAfectadas?: number | null;
+                    cantidadNinos?: number | null;
+                    cantidadAdultosMayores?: number | null;
+                    personasDiscapacitadas?: number | null;
+                    personasElectrodependientes?: number | null;
+                    mascotasAfectadas?: number | null;
+                    /** @enum {string|null} */
+                    nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                    danosEstimados?: string | null;
+                } | null;
                 /** @description Funcionario responsable de la creación del evento */
                 creadoPor: {
                     /**
@@ -15901,6 +17659,190 @@ export interface components {
             limite: number;
             /** @example 1 */
             totalPaginas: number;
+        };
+        EventoAsistenciaSocialResumen: {
+            /** Format: uuid */
+            id: string;
+            /** @example AS-2026-0001 */
+            codigo: string;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "ASIGNADO" | "EN_EVALUACION_FIBE" | "FINALIZADO" | "DESCARTADO";
+            /** Format: uuid */
+            asistenteSocialId: string | null;
+            asistenteSocialNombre: string | null;
+            personasAfectadas: number;
+            familiasAfectadas: number;
+            /** @enum {string} */
+            prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+            actualizadoEn: string;
+        };
+        DerivarAsistenciaSocialIncidenteInput: {
+            /**
+             * Format: uuid
+             * @description UUID del usuario con rol ASISTENTE_SOCIAL en estado disponible
+             * @example 00000000-0000-4000-8000-000000000019
+             */
+            asistenteSocialId: string;
+            /**
+             * @description Observaciones operativas del Encargado para orientar el levantamiento de la Ficha Básica de Emergencia (FIBE) por la DGRD
+             * @example Priorizar visita domiciliaria para levantamiento de FIBE.
+             */
+            observaciones?: string | null;
+            /**
+             * @description Prioridad social opcional; si se omite se hereda la prioridad vigente del incidente
+             * @example ALTA
+             * @enum {string}
+             */
+            prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+        };
+        HitoDerivacionSocial: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            misionId: string;
+            /** @example DERIVACION_ASISTENCIA_SOCIAL */
+            hito: string;
+            /** @example Incidente INC-2026-0006 derivado a Asistencia Social (DGRD / FIBE) mediante evento AS-2026-0001, asignado a Claudia Rojas Vidal. */
+            descripcion: string;
+            /** Format: uuid */
+            registradoPorId: string | null;
+            metadatos?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            creadoEn: string;
+        };
+        DerivarAsistenciaSocialIncidenteResponse: {
+            /** @example Incidente derivado a Asistencia Social y profesional asignado para levantamiento de ficha FIBE. */
+            message: string;
+            /**
+             * @description Indica si se creó un nuevo registro en evento_asistencia_social o se actualizó uno previo en PENDIENTE/ASIGNADO
+             * @example CREADO
+             * @enum {string}
+             */
+            accion: "CREADO" | "ACTUALIZADO";
+            data: {
+                /**
+                 * Format: uuid
+                 * @example 70000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example AS-2026-0001 */
+                codigo: string;
+                /** @example Familia de 4 integrantes con vivienda inundada. */
+                descripcion: string;
+                /** @example VIVIENDA_ANEGADA */
+                tipoAfectacion: string;
+                /** @example 4 */
+                personasAfectadas: number;
+                /** @example 1 */
+                familiasAfectadas: number;
+                /** @example Calle Los Alerces 1420, Sector Collico */
+                direccionTexto: string;
+                /** @example -39.8234 */
+                latitud: number;
+                /** @example -73.2189 */
+                longitud: number;
+                /**
+                 * @example ALTA
+                 * @enum {string}
+                 */
+                prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                /**
+                 * @example PENDIENTE
+                 * @enum {string}
+                 */
+                estado: "PENDIENTE" | "ASIGNADO" | "EN_EVALUACION_FIBE" | "FINALIZADO" | "DESCARTADO";
+                /** @example María González */
+                contactoNombre: string | null;
+                /** @example +56912345678 */
+                contactoTelefono: string | null;
+                /** @example 12.345.678-9 */
+                contactoRut: string | null;
+                /**
+                 * Format: uuid
+                 * @example 30000000-0000-4000-8000-000000000001
+                 */
+                delegacionId: string | null;
+                /** @example Delegación Municipal Costa */
+                delegacionNombre: string | null;
+                /**
+                 * Format: uuid
+                 * @example null
+                 */
+                incidenteId: string | null;
+                /**
+                 * @description Código del incidente vinculado si aplica
+                 * @example INC-2026-0006
+                 */
+                incidenteCodigo?: string | null;
+                /**
+                 * Format: uuid
+                 * @example null
+                 */
+                eventoAtpId?: string | null;
+                /**
+                 * Format: uuid
+                 * @example null
+                 */
+                asistenteSocialId: string | null;
+                /** @example null */
+                asistenteSocialNombre: string | null;
+                /** @description Desglose demográfico por familia y condición habitacional (null en modo aproximado) */
+                detallesEvaluacion: {
+                    familias?: {
+                        id?: string;
+                        referencia?: string;
+                        nucleoFamiliarTotal: number;
+                        /** @default 0 */
+                        cantidadNinos: number | null;
+                        /** @default 0 */
+                        cantidadAdultosMayores: number | null;
+                        /** @default 0 */
+                        personasDiscapacitadas: number | null;
+                        /** @default 0 */
+                        personasElectrodependientes: number | null;
+                        /** @default 0 */
+                        mascotasAfectadas: number | null;
+                        /** @enum {string|null} */
+                        nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                        contactoNombre?: string | null;
+                        contactoTelefono?: string | null;
+                        contactoRut?: string | null;
+                    }[];
+                    nucleoFamiliarTotal?: number | null;
+                    familiasAfectadas?: number | null;
+                    cantidadNinos?: number | null;
+                    cantidadAdultosMayores?: number | null;
+                    personasDiscapacitadas?: number | null;
+                    personasElectrodependientes?: number | null;
+                    mascotasAfectadas?: number | null;
+                    /** @enum {string|null} */
+                    nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
+                    danosEstimados?: string | null;
+                } | null;
+                /** @description Funcionario responsable de la creación del evento */
+                creadoPor: {
+                    /**
+                     * Format: uuid
+                     * @example 00000000-0000-4000-8000-000000000003
+                     */
+                    id: string;
+                    /** @example Encargado de Operaciones */
+                    nombre: string;
+                };
+                /**
+                 * Format: date-time
+                 * @example 2026-10-05T12:00:00.000Z
+                 */
+                creadoEn: string;
+                /**
+                 * Format: date-time
+                 * @example 2026-10-05T12:00:00.000Z
+                 */
+                actualizadoEn: string;
+            };
+            hito: components["schemas"]["HitoDerivacionSocial"] & unknown;
         };
         CrearEventoAtpInput: {
             /**
@@ -15999,7 +17941,7 @@ export interface components {
              * @example ACTIVO
              * @enum {string}
              */
-            estado: "ACTIVO" | "CERRADO" | "CANCELADO";
+            estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
             /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
             delegaciones: {
                 /**
@@ -16089,7 +18031,7 @@ export interface components {
                  * @example ACTIVO
                  * @enum {string}
                  */
-                estado: "ACTIVO" | "CERRADO" | "CANCELADO";
+                estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
                 /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
                 delegaciones: {
                     /**
@@ -16716,7 +18658,7 @@ export interface components {
             longitud?: number;
         };
         AceptarMisionResponse: {
-            /** @example Misión aceptada exitosamente. La patrulla se encuentra en trayecto para iniciar la evaluación. */
+            /** @example Asignación de misión aceptada exitosamente. La cuadrilla inicia el desplazamiento y asume la atención del incidente. */
             message: string;
             data: {
                 mision: {
@@ -16738,16 +18680,30 @@ export interface components {
                     incidenteId: string | null;
                     /** Format: uuid */
                     patrullaId: string | null;
+                    /** Format: uuid */
+                    cuadrillaId?: string | null;
                     /** @description Timestamp ISO 8601 fijado al momento de aceptar la misión */
                     fechaInicio: string;
                     actualizadoEn: string;
                 };
+                cuadrilla?: {
+                    /** Format: uuid */
+                    id: string;
+                    nombre: string;
+                    /**
+                     * @description Actualizado a EN_MISION al aceptar la asignación (HU-40)
+                     * @example EN_MISION
+                     */
+                    estado: string;
+                    /** Format: uuid */
+                    delegacionId?: string | null;
+                } | null;
                 patrulla: {
                     /** Format: uuid */
                     id: string;
                     nombre: string;
                     /**
-                     * @description Se mantiene en EN_VERIFICACION durante el trayecto y evaluación
+                     * @description Se mantiene en EN_VERIFICACION durante el trayecto y evaluación (HU-36)
                      * @example EN_VERIFICACION
                      */
                     estado: string;
@@ -16757,10 +18713,11 @@ export interface components {
                     id: string;
                     codigo: string;
                     /**
-                     * @description Permanece en estado canónico VERIFICANDO (no 'En camino')
-                     * @example VERIFICANDO
+                     * @description EN_ATENCION cuando acepta una cuadrilla (HU-40) o VERIFICANDO cuando acepta una patrulla (HU-36)
+                     * @example EN_ATENCION
                      */
                     estado: string;
+                    prioridad?: string;
                 } | null;
                 hito: components["schemas"]["MisionHitoRegistrado"];
             };
@@ -16916,6 +18873,12 @@ export interface components {
                  */
                 cantidad: number;
             }[];
+            /**
+             * Format: uuid
+             * @description Evento ATP al que se vincula el operativo de recuperación (H60)
+             * @example 50000000-0000-4000-8000-000000000001
+             */
+            eventoAtpId?: string | null;
         };
         EventoRecuperacion: {
             /**
@@ -17003,6 +18966,11 @@ export interface components {
                 /** @example 10 */
                 cantidadAsignada: number;
             }[];
+            /**
+             * Format: uuid
+             * @description Evento ATP vinculado (H60)
+             */
+            eventoAtpId?: string | null;
             /**
              * Format: uuid
              * @description Identificador del Encargado que creó el evento
@@ -17111,6 +19079,11 @@ export interface components {
                 }[];
                 /**
                  * Format: uuid
+                 * @description Evento ATP vinculado (H60)
+                 */
+                eventoAtpId?: string | null;
+                /**
+                 * Format: uuid
                  * @description Identificador del Encargado que creó el evento
                  */
                 creadoPorId: string;
@@ -17159,6 +19132,11 @@ export interface components {
              * @enum {string}
              */
             estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
+            /**
+             * Format: uuid
+             * @description Evento ATP vinculado
+             */
+            eventoAtpId?: string | null;
             /** @example 4 */
             familiasAfectadas: number;
             /** @description Delegación municipal territorial asociada */
@@ -17233,6 +19211,11 @@ export interface components {
                  * @enum {string}
                  */
                 estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
+                /**
+                 * Format: uuid
+                 * @description Evento ATP vinculado
+                 */
+                eventoAtpId?: string | null;
                 /** @example 4 */
                 familiasAfectadas: number;
                 /** @description Delegación municipal territorial asociada */
@@ -17326,6 +19309,11 @@ export interface components {
                  * @enum {string}
                  */
                 estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
+                /**
+                 * Format: uuid
+                 * @description Evento ATP vinculado
+                 */
+                eventoAtpId?: string | null;
                 /** @example 4 */
                 familiasAfectadas: number;
                 /** @description Delegación territorial asignada */
@@ -17579,6 +19567,11 @@ export interface components {
                 }[];
                 /**
                  * Format: uuid
+                 * @description Evento ATP vinculado (H60)
+                 */
+                eventoAtpId?: string | null;
+                /**
+                 * Format: uuid
                  * @description Identificador del Encargado que creó el evento
                  */
                 creadoPorId: string;
@@ -17771,6 +19764,12 @@ export interface components {
              * @example 2026-11-25T18:00:00.000Z
              */
             fechaEstimadaFin?: string | null;
+            /**
+             * Format: uuid
+             * @description Evento ATP al que se vincula el evento de prevención (H60)
+             * @example 50000000-0000-4000-8000-000000000001
+             */
+            eventoAtpId?: string | null;
         };
         CrearEventoPrevencionResponse: {
             /** @example Evento de prevención creado y patrulla despachada exitosamente. */
@@ -17866,6 +19865,11 @@ export interface components {
                 fechaEstimadaFin?: string | null;
                 /**
                  * Format: uuid
+                 * @description Evento ATP vinculado (H60)
+                 */
+                eventoAtpId: string | null;
+                /**
+                 * Format: uuid
                  * @description Identificador del Encargado que creó el evento
                  */
                 creadoPorId: string;
@@ -17910,6 +19914,12 @@ export interface components {
              * @example Angachilla
              */
             busqueda?: string;
+            /**
+             * Format: uuid
+             * @description Filtrar eventos de prevención vinculados a un Evento ATP
+             * @example 50000000-0000-4000-8000-000000000001
+             */
+            eventoAtpId?: string;
         };
         ListarEventosPrevencionResponse: {
             /** @example Eventos de prevención obtenidos exitosamente. */
@@ -18041,6 +20051,11 @@ export interface components {
                     cantidadAsignada: number;
                 }[];
                 fechaEstimadaFin?: string | null;
+                /**
+                 * Format: uuid
+                 * @description Evento ATP vinculado
+                 */
+                eventoAtpId?: string | null;
                 /** Format: uuid */
                 creadoPorId: string;
                 /** Format: uuid */
@@ -18179,6 +20194,11 @@ export interface components {
                 }[];
                 /** @description Fecha estimada de finalización ISO 8601 */
                 fechaEstimadaFin?: string | null;
+                /**
+                 * Format: uuid
+                 * @description Evento ATP vinculado (H60)
+                 */
+                eventoAtpId: string | null;
                 /**
                  * Format: uuid
                  * @description Identificador del Encargado que creó el evento
@@ -19387,6 +21407,337 @@ export interface components {
                 vehiculoLiberadoId?: string | null;
                 /** @description UUIDs de los funcionarios de terreno liberados a estado disponible */
                 personalLiberadoIds: string[];
+            };
+        };
+        ListarEventosAtpResponse: {
+            /** @example Listado de Eventos ATP obtenido exitosamente. */
+            message: string;
+            data: {
+                /**
+                 * Format: uuid
+                 * @description Identificador único del Evento ATP
+                 * @example 50000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /**
+                 * @description Código único del Evento ATP
+                 * @example ATP-2026-0001
+                 */
+                codigo: string;
+                /**
+                 * @description Nombre del evento
+                 * @example Sistema Frontal Mayo 2026
+                 */
+                nombre: string;
+                /** @description Descripción detallada del evento */
+                descripcion: string;
+                /**
+                 * @description Tipo de amenaza del evento
+                 * @example METEOROLOGICA
+                 * @enum {string}
+                 */
+                tipoAmenaza: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+                /**
+                 * @description Nivel de alerta comunal
+                 * @example AMARILLA
+                 * @enum {string}
+                 */
+                nivelAlerta: "VERDE" | "AMARILLA" | "ROJA";
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de inicio en formato ISO-8601
+                 * @example 2026-05-01T10:00:00.000Z
+                 */
+                fechaInicio: string;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de término estimada en formato ISO-8601
+                 * @example 2026-05-03T18:00:00.000Z
+                 */
+                fechaTermino: string;
+                /**
+                 * @description Estado actual del Evento ATP
+                 * @example ACTIVO
+                 * @enum {string}
+                 */
+                estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
+                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                delegaciones: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador único de la delegación municipal
+                     * @example 30000000-0000-4000-8000-000000000001
+                     */
+                    id: string;
+                    /**
+                     * @description Código institucional de la delegación
+                     * @example DEL_NORTE
+                     */
+                    codigo: string;
+                    /**
+                     * @description Nombre legible de la delegación
+                     * @example Delegación Municipal Norte
+                     */
+                    nombre: string;
+                }[];
+                /**
+                 * Format: uuid
+                 * @description Identificador del usuario que registró el evento
+                 * @example 00000000-0000-4000-8000-000000000001
+                 */
+                creadoPorId: string | null;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de creación en formato ISO-8601
+                 * @example 2026-05-01T09:55:00.000Z
+                 */
+                creadoEn: string;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de última actualización en formato ISO-8601
+                 * @example 2026-05-01T09:55:00.000Z
+                 */
+                actualizadoEn: string;
+                /**
+                 * @description Cantidad total de entidades vinculadas al Evento ATP
+                 * @example 12
+                 */
+                totalVinculados: number;
+            }[];
+            meta: {
+                /** @description Total de registros coincidentes */
+                total: number;
+                /** @description Página actual */
+                page: number;
+                /** @description Elementos por página */
+                limit: number;
+                /** @description Total de páginas */
+                totalPages: number;
+                /** @description ¿Existe página siguiente? */
+                hasNext: boolean;
+                /** @description ¿Existe página anterior? */
+                hasPrev: boolean;
+            };
+        };
+        ObtenerEventoAtpResponse: {
+            /** @example Evento ATP obtenido exitosamente. */
+            message: string;
+            data: {
+                /**
+                 * Format: uuid
+                 * @description Identificador único del Evento ATP
+                 * @example 50000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /**
+                 * @description Código único del Evento ATP
+                 * @example ATP-2026-0001
+                 */
+                codigo: string;
+                /**
+                 * @description Nombre del evento
+                 * @example Sistema Frontal Mayo 2026
+                 */
+                nombre: string;
+                /** @description Descripción detallada del evento */
+                descripcion: string;
+                /**
+                 * @description Tipo de amenaza del evento
+                 * @example METEOROLOGICA
+                 * @enum {string}
+                 */
+                tipoAmenaza: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+                /**
+                 * @description Nivel de alerta comunal
+                 * @example AMARILLA
+                 * @enum {string}
+                 */
+                nivelAlerta: "VERDE" | "AMARILLA" | "ROJA";
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de inicio en formato ISO-8601
+                 * @example 2026-05-01T10:00:00.000Z
+                 */
+                fechaInicio: string;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de término estimada en formato ISO-8601
+                 * @example 2026-05-03T18:00:00.000Z
+                 */
+                fechaTermino: string;
+                /**
+                 * @description Estado actual del Evento ATP
+                 * @example ACTIVO
+                 * @enum {string}
+                 */
+                estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
+                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                delegaciones: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador único de la delegación municipal
+                     * @example 30000000-0000-4000-8000-000000000001
+                     */
+                    id: string;
+                    /**
+                     * @description Código institucional de la delegación
+                     * @example DEL_NORTE
+                     */
+                    codigo: string;
+                    /**
+                     * @description Nombre legible de la delegación
+                     * @example Delegación Municipal Norte
+                     */
+                    nombre: string;
+                }[];
+                /**
+                 * Format: uuid
+                 * @description Identificador del usuario que registró el evento
+                 * @example 00000000-0000-4000-8000-000000000001
+                 */
+                creadoPorId: string | null;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de creación en formato ISO-8601
+                 * @example 2026-05-01T09:55:00.000Z
+                 */
+                creadoEn: string;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de última actualización en formato ISO-8601
+                 * @example 2026-05-01T09:55:00.000Z
+                 */
+                actualizadoEn: string;
+                vinculos: {
+                    incidentes: {
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string | null;
+                        estado: string | null;
+                        /** Format: date-time */
+                        creadoEn: string;
+                    }[];
+                    eventosPrevencion: {
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string | null;
+                        estado: string | null;
+                        /** Format: date-time */
+                        creadoEn: string;
+                    }[];
+                    recuperaciones: {
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string | null;
+                        estado: string | null;
+                        /** Format: date-time */
+                        creadoEn: string;
+                    }[];
+                    eventosAsistenciaSocial: {
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string | null;
+                        estado: string | null;
+                        /** Format: date-time */
+                        creadoEn: string;
+                    }[];
+                };
+                totalVinculados: number;
+            };
+        };
+        VincularEntidadesInput: {
+            /** @default [] */
+            incidenteIds: string[];
+            /** @default [] */
+            eventoPrevencionIds: string[];
+            /** @default [] */
+            recuperacionIds: string[];
+            /** @default [] */
+            eventoAsistenciaSocialIds: string[];
+        };
+        VincularEntidadesResponse: {
+            /** @example Entidades vinculadas al Evento ATP exitosamente. */
+            message: string;
+            data: {
+                /** Format: uuid */
+                eventoAtpId: string;
+                /** @enum {string} */
+                accion: "VINCULADO" | "DESVINCULADO";
+                entidades: {
+                    incidentes: {
+                        /** @enum {string} */
+                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string | null;
+                        /** Format: uuid */
+                        eventoAtpIdAnterior?: string | null;
+                    }[];
+                    eventosPrevencion: {
+                        /** @enum {string} */
+                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string | null;
+                        /** Format: uuid */
+                        eventoAtpIdAnterior?: string | null;
+                    }[];
+                    recuperaciones: {
+                        /** @enum {string} */
+                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string | null;
+                        /** Format: uuid */
+                        eventoAtpIdAnterior?: string | null;
+                    }[];
+                    eventosAsistenciaSocial: {
+                        /** @enum {string} */
+                        tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string | null;
+                        /** Format: uuid */
+                        eventoAtpIdAnterior?: string | null;
+                    }[];
+                };
+                reasignadas: {
+                    /** @enum {string} */
+                    tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                    /** Format: uuid */
+                    id: string;
+                    codigo: string;
+                    nombre: string | null;
+                    /** Format: uuid */
+                    eventoAtpIdAnterior?: string | null;
+                }[];
+                noEncontradas: {
+                    /** @enum {string} */
+                    tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                    id: string;
+                }[];
+                noDesvinculadas: {
+                    /** @enum {string} */
+                    tipo: "INCIDENTE" | "EVENTO_PREVENCION" | "RECUPERACION" | "EVENTO_ASISTENCIA_SOCIAL";
+                    /** Format: uuid */
+                    id: string;
+                    codigo: string;
+                    nombre: string | null;
+                    /** Format: uuid */
+                    eventoAtpIdAnterior?: string | null;
+                }[];
+                /** Format: uuid */
+                vinculadoPorId: string;
+                /** Format: date-time */
+                ocurridoEn: string;
             };
         };
         MensajeGenericoResponse: {

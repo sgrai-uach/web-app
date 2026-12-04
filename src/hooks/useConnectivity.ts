@@ -430,21 +430,97 @@ export function useConnectivity() {
                 if (local) {
                   let fechaInicioServidor =
                     local.fechaInicio || new Date().toISOString();
+                  let estadoCuadrillaServidor: string | undefined;
+                  let estadoPatrullaServidor: string | undefined;
+                  let estadoIncidenteServidor: string | undefined;
+                  let hitoAceptacionServidor: string | undefined;
                   if (esExito) {
                     try {
                       const bodyJson = await res.clone().json();
                       if (bodyJson?.data?.mision?.fechaInicio) {
                         fechaInicioServidor = bodyJson.data.mision.fechaInicio;
                       }
+                      if (typeof bodyJson?.data?.cuadrilla?.estado === 'string') {
+                        estadoCuadrillaServidor = bodyJson.data.cuadrilla.estado;
+                      }
+                      if (typeof bodyJson?.data?.patrulla?.estado === 'string') {
+                        estadoPatrullaServidor = bodyJson.data.patrulla.estado;
+                      }
+                      if (typeof bodyJson?.data?.incidente?.estado === 'string') {
+                        estadoIncidenteServidor = bodyJson.data.incidente.estado;
+                      }
+                      if (typeof bodyJson?.data?.hito?.descripcion === 'string') {
+                        hitoAceptacionServidor = bodyJson.data.hito.descripcion;
+                      }
                     } catch {
                       // Ignorar si la respuesta no contiene JSON
                     }
+                  } else if (esIdempotenteEnCurso) {
+                    try {
+                      const detalleServidor = await obtenerDetalleMision(misionId);
+                      if (detalleServidor) {
+                        if (detalleServidor.fechaInicio) {
+                          fechaInicioServidor = detalleServidor.fechaInicio;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.estadoCuadrilla === 'string') {
+                          estadoCuadrillaServidor = detalleServidor.datosAdicionales.estadoCuadrilla;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.estadoPatrulla === 'string') {
+                          estadoPatrullaServidor = detalleServidor.datosAdicionales.estadoPatrulla;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.estadoIncidente === 'string') {
+                          estadoIncidenteServidor = detalleServidor.datosAdicionales.estadoIncidente;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.hitoAceptacion === 'string') {
+                          hitoAceptacionServidor = detalleServidor.datosAdicionales.hitoAceptacion;
+                        }
+                      }
+                    } catch {
+                      // Ignorar fallo al consultar detalle
+                    }
+                    if (!hitoAceptacionServidor && typeof local.datosAdicionales?.hitoAceptacion === 'string') {
+                      hitoAceptacionServidor = local.datosAdicionales.hitoAceptacion.replace(
+                        /\s*\(Pendiente de sincronizar\)\s*$/i,
+                        ''
+                      );
+                    }
                   }
+                  const datosActualizados = {
+                    ...(local.datosAdicionales || {}),
+                    ...(typeof local.datosAdicionales?.hitoAceptacion === 'string'
+                      ? {
+                          hitoAceptacion: local.datosAdicionales.hitoAceptacion.replace(
+                            /\s*\(Pendiente de sincronizar\)\s*$/i,
+                            ''
+                          ),
+                        }
+                      : {}),
+                    ...(estadoCuadrillaServidor
+                      ? { estadoCuadrilla: estadoCuadrillaServidor }
+                      : {}),
+                    ...(estadoPatrullaServidor
+                      ? { estadoPatrulla: estadoPatrullaServidor }
+                      : {}),
+                    ...(estadoIncidenteServidor
+                      ? { estadoIncidente: estadoIncidenteServidor }
+                      : {}),
+                    ...(hitoAceptacionServidor
+                      ? {
+                          hitoAceptacion: hitoAceptacionServidor.replace(
+                            /\s*\(Pendiente de sincronizar\)\s*$/i,
+                            ''
+                          ),
+                        }
+                      : {}),
+                  };
                   await guardarMisionLocal({
                     ...local,
                     estado: 'EN_CURSO',
                     fechaInicio: fechaInicioServidor,
                     sincronizacionPendiente: false,
+                    ...(Object.keys(datosActualizados).length > 0
+                      ? { datosAdicionales: datosActualizados }
+                      : {}),
                     actualizadoEn: new Date().toISOString(),
                   });
                 }
