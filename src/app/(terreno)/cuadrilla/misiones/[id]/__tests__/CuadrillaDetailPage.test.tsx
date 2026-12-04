@@ -10,6 +10,10 @@ import {
   rechazarMision,
   MisionServiceError,
 } from '@/services/misionesService';
+import {
+  obtenerRecursosDisponiblesCuadrilla,
+  obtenerReporteCierreCuadrillaMision,
+} from '@/services/cierreCuadrillaService';
 import { ToastProvider } from '@/components/ui/Toast';
 import type { MisionLocal } from '@/types/offline';
 
@@ -239,22 +243,24 @@ describe('CuadrillaDetailPage — Telemetría GPS en faena activa (HU-70)', () =
   });
 });
 
-describe('CuadrillaMisionDetailPage — Rechazo Motivado (H41)', () => {
-  const misionDespachada = {
-    id: '70000000-0000-4000-8000-000000000001',
-    incidenteId: '30000000-0000-4000-8000-000000000001',
-    codigoIncidente: 'INC-2026-0001',
-    tipologia: 'Árbol caído en calzada',
-    direccion: 'Av. Ramón Picarte 1100, Valdivia',
-    coordenadas: { lat: -39.81422, lng: -73.24589 },
-    prioridad: 'ALTA',
-    estado: 'DESPACHADA',
-    fechaDespacho: '2026-11-16T22:00:00.000Z',
-    actualizadoEn: '2026-11-16T22:00:00.000Z',
-  };
+const misionDespachada: MisionLocal = {
+  id: '70000000-0000-4000-8000-000000000001',
+  incidenteId: '30000000-0000-4000-8000-000000000001',
+  codigoIncidente: 'INC-2026-0001',
+  tipologia: 'Árbol caído en calzada',
+  direccion: 'Av. Ramón Picarte 1100, Valdivia',
+  coordenadas: { lat: -39.81422, lng: -73.24589 },
+  prioridad: 'ALTA',
+  estado: 'DESPACHADA',
+  fechaDespacho: '2026-11-16T22:00:00.000Z',
+  actualizadoEn: '2026-11-16T22:00:00.000Z',
+};
 
+describe('CuadrillaMisionDetailPage — Rechazo Motivado (H41)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(obtenerRecursosDisponiblesCuadrilla).mockResolvedValue([]);
+    vi.mocked(obtenerReporteCierreCuadrillaMision).mockReturnValue(null);
     actualizarPendientesMock.mockResolvedValue(0);
     configurarConectividadMock();
 
@@ -849,5 +855,71 @@ describe('CuadrillaMisionDetailPage — Aceptación de Asignación (H40)', () =>
 
     const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
     expect(emojiRegex.test(container.textContent || '')).toBe(false);
+  });
+
+  it('BUG-H40-PWA-03: recarga detalle real en UI cuando aceptarMision lanza MisionServiceError 409 terminal', async () => {
+    vi.mocked(obtenerDetalleMision)
+      .mockResolvedValueOnce({
+        id: '70000000-0000-4000-8000-000000000001',
+        incidenteId: '30000000-0000-4000-8000-000000000001',
+        codigoIncidente: 'INC-2026-0001',
+        tipologia: 'Árbol caído',
+        direccion: 'Av. Ramón Picarte 1100',
+        prioridad: 'ALTA',
+        estado: 'DESPACHADA',
+        fechaDespacho: '2026-11-22T13:30:00Z',
+        fechaInicio: null,
+        sincronizacionPendiente: false,
+        datosAdicionales: {
+          titulo: 'Atención táctica',
+          tipoMision: 'ATENCION_CUADRILLA',
+        },
+        actualizadoEn: '2026-11-22T13:30:00Z',
+      })
+      .mockResolvedValueOnce({
+        id: '70000000-0000-4000-8000-000000000001',
+        incidenteId: '30000000-0000-4000-8000-000000000001',
+        codigoIncidente: 'INC-2026-0001',
+        tipologia: 'Árbol caído',
+        direccion: 'Av. Ramón Picarte 1100',
+        prioridad: 'ALTA',
+        estado: 'CANCELADA',
+        fechaDespacho: '2026-11-22T13:30:00Z',
+        fechaInicio: null,
+        sincronizacionPendiente: false,
+        datosAdicionales: {
+          titulo: 'Atención táctica',
+          tipoMision: 'ATENCION_CUADRILLA',
+        },
+        actualizadoEn: '2026-11-22T14:05:00Z',
+      });
+
+    vi.mocked(aceptarMision).mockRejectedValueOnce(
+      new MisionServiceError(
+        409,
+        'La misión fue cancelada previamente.'
+      )
+    );
+
+    render(
+      <ToastProvider>
+        <CuadrillaMisionDetailPage
+          params={{ id: '70000000-0000-4000-8000-000000000001' } as unknown as Promise<{ id: string }>}
+        />
+      </ToastProvider>
+    );
+
+    const btnAceptar = await screen.findByRole('button', {
+      name: /Aceptar Asignación/i,
+    });
+    fireEvent.click(btnAceptar);
+
+    await waitFor(() => {
+      expect(obtenerDetalleMision).toHaveBeenCalledTimes(2);
+    });
+
+    expect(
+      screen.queryByRole('button', { name: /Aceptar Asignación/i })
+    ).not.toBeInTheDocument();
   });
 });

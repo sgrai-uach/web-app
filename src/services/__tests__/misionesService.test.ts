@@ -967,6 +967,36 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
         error: { message: 'La misión ya se encuentra en estado EN_CURSO.' },
         response: new Response(null, { status: 409 }),
       } as never);
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          mision: {
+            id: misionCuadrillaDespachada.id,
+            codigo: 'MIS-2026-0005',
+            titulo: 'Atención táctica',
+            tipoMision: 'ATENCION_CUADRILLA',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            fechaInicio: '2026-11-22T14:00:00.000Z',
+            actualizadoEn: '2026-11-22T14:00:00.000Z',
+            incidente: {
+              id: misionCuadrillaDespachada.incidenteId,
+              codigo: 'INC-2026-0001',
+              estado: 'EN_ATENCION',
+              prioridad: 'ALTA',
+              direccion: 'Av. Ramón Picarte 1100, Valdivia',
+              tipoAfectacion: 'Árbol caído',
+            },
+            cuadrilla: {
+              id: '50000000-0000-4000-8000-000000000001',
+              nombre: 'Cuadrilla Vías y Canales 1',
+              estado: 'EN_MISION',
+            },
+            patrulla: null,
+          },
+        } as never,
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      } as never);
 
       const resultado = await aceptarMision(misionCuadrillaDespachada.id, {
         misionActual: misionCuadrillaDespachada,
@@ -2418,6 +2448,77 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       expect(detalle?.sincronizacionPendiente).toBe(true);
       expect(detalle?.datosAdicionales?.fechaCierre).toBe(fechaCierreLocal);
       expect(detalle?.datosAdicionales?.reporteCuadrillaEnviado).toBe(true);
+    });
+  });
+
+  describe('aceptarMision - idempotencia 409 EN_CURSO (BUG-H40-PWA-03)', () => {
+    it('reconcilia desde el servidor y limpia la nota "(Pendiente de sincronizar)" cuando la mision ya esta EN_CURSO', async () => {
+      const misionId = 'mision-409-idempotente';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: misionId,
+        estado: 'EN_CURSO',
+        tipo: 'ATENCION_CUADRILLA',
+        notas: 'Aceptada en terreno (Pendiente de sincronizar)',
+        datosAdicionales: {
+          sincronizacionPendiente: true,
+        },
+        sincronizacionPendiente: true,
+      } as never);
+
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: undefined,
+        error: { message: 'La misión ya se encuentra EN_CURSO' },
+        response: { ok: false, status: 409 } as Response,
+      } as never);
+
+      vi.mocked(apiClient.GET).mockResolvedValue({
+        data: {
+          mision: {
+            id: misionId,
+            tipo: 'ATENCION_CUADRILLA',
+            estado: 'EN_CURSO',
+            fechaAsignacion: '2026-04-01T10:00:00Z',
+            fechaAceptacion: '2026-04-01T10:05:00Z',
+            notas: 'Aceptada desde servidor',
+            incidente: {
+              id: 'inc-409',
+              codigo: 'INC-2026-0409',
+              direccionTexto: 'Av. Picarte 500',
+              tipoAfectacion: 'CORTE_CALZADA',
+              estado: 'EN_ATENCION',
+              prioridad: 'ALTA',
+              latitud: -39.81,
+              longitud: -73.24,
+              delegacionNombre: 'Centro',
+            },
+            cuadrilla: {
+              id: 'cua-1',
+              nombre: 'Cuadrilla 1',
+              estado: 'EN_MISION',
+            },
+            patrulla: null,
+            reportesTerreno: [],
+            bitacoraTiempos: [],
+            adjuntos: [],
+            evaluaciones: {},
+          },
+        } as never,
+        error: undefined,
+        response: { ok: true, status: 200 } as Response,
+      } as never);
+
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValue([]);
+
+      const res = await aceptarMision(misionId, {
+        tipoUnidad: 'cuadrilla',
+        coordenadas: { latitud: -39.81, longitud: -73.24 },
+      });
+
+      expect(res.yaAceptadaPreviamente).toBe(true);
+      expect(res.mision.estado).toBe('EN_CURSO');
+      expect(res.mision.sincronizacionPendiente).toBe(false);
+      expect(res.mision.datosAdicionales?.hitoAceptacion).not.toContain('(Pendiente de sincronizar)');
+      expect(apiClient.GET).toHaveBeenCalled();
     });
   });
 });
