@@ -339,7 +339,7 @@ export async function solicitarApoyoAdicional(
         );
       }
 
-      if (status >= 400 && status < 500) {
+      if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
         throw new SolicitarApoyoServiceError(
           status,
           extraerMensajeErrorApi(error, status)

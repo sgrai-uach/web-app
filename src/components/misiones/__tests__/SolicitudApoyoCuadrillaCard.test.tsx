@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { SolicitudApoyoCuadrillaCard } from '../SolicitudApoyoCuadrillaCard';
 import { ToastProvider } from '@/components/ui/Toast';
 import * as solicitudApoyoService from '@/services/solicitudApoyoService';
@@ -234,5 +234,92 @@ describe('SolicitudApoyoCuadrillaCard (HU-44)', () => {
     expect(
       screen.getByRole('checkbox', { name: /Requiere cuadrilla adicional/i })
     ).not.toBeChecked();
+  });
+
+  it('BUG-H44-PWA-04: limpia feedback previo al desmarcar la casilla y muestra feedback offline al encolar', async () => {
+    vi.mocked(solicitudApoyoService.solicitarApoyoAdicional).mockResolvedValueOnce({
+      enColaOffline: true,
+      mensaje:
+        'Sin conexión. La solicitud de apoyo fue guardada localmente y alertará a la central al recuperar señal.',
+      solicitud: {
+        localId: 'apoyo-local-off-1',
+        misionId: misionEnCurso.id,
+        requiereApoyoAdicional: true,
+        requiereCuadrillaAdicional: false,
+        detalleApoyoRequerido: 'Camión pluma adicional',
+        resumenTecnico: '',
+        observaciones: '',
+        creadoEn: '2026-11-23T18:30:00.000Z',
+        sincronizado: false,
+      },
+    });
+
+    const { container } = render(
+      <ToastProvider>
+        <SolicitudApoyoCuadrillaCard misionActual={misionEnCurso} />
+      </ToastProvider>
+    );
+
+    const checkApoyo = screen.getByRole('checkbox', {
+      name: /Requiere apoyo adicional/i,
+    });
+    fireEvent.click(checkApoyo);
+    fireEvent.change(screen.getByLabelText(/Detalle de apoyo requerido/i), {
+      target: { value: 'Camión pluma adicional' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Enviar Solicitud de Apoyo/i }));
+
+    await waitFor(() => {
+      expect(container.querySelector('[role="status"]')?.textContent).toMatch(
+        /guardada localmente/i
+      );
+    });
+
+    // Al marcar nuevamente y luego desmarcar, el feedback residual del card debe desaparecer
+    fireEvent.click(checkApoyo);
+    fireEvent.click(checkApoyo);
+    expect(container.querySelector('[role="status"]')).not.toBeInTheDocument();
+  });
+
+  it('BUG-H44-PWA-02: muestra alerta de error cuando llega evento sgrai:sync-error para esta misión', async () => {
+    const { container } = render(
+      <ToastProvider>
+        <SolicitudApoyoCuadrillaCard misionActual={misionEnCurso} />
+      </ToastProvider>
+    );
+
+    // Evento de otra misión no debe mostrarse
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('sgrai:sync-error', {
+          detail: {
+            tipo: 'SOLICITAR_APOYO',
+            misionId: 'otra-mision',
+            status: 409,
+            mensaje: 'Error de otra misión',
+          },
+        })
+      );
+    });
+    expect(screen.queryByText('Error de otra misión')).not.toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('sgrai:sync-error', {
+          detail: {
+            tipo: 'SOLICITAR_APOYO',
+            misionId: misionEnCurso.id,
+            status: 409,
+            mensaje: 'La misión ya fue cerrada en central',
+          },
+        })
+      );
+    });
+
+    await waitFor(() => {
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+        'La misión ya fue cerrada en central'
+      );
+    });
   });
 });

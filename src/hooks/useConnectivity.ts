@@ -12,6 +12,8 @@ import {
   eliminarAccionOutbox,
   revertirCierreCuadrillaOptimista,
   revertirReporteRecuperacionOptimista,
+  guardarNotificacionLocal,
+  obtenerNotificacionLocal,
 } from '@/services/offlineQueue';
 import {
   actualizarSaldosCatalogoRecursosLocal,
@@ -192,15 +194,15 @@ export function useConnectivity() {
             const clon: Record<string, unknown> = { ...accion.payload };
             const idsPendientes = Array.isArray(clon.__adjuntosLocalesPendientes)
               ? (clon.__adjuntosLocalesPendientes as unknown[]).filter(
-                  (id): id is string => typeof id === 'string' && id.length > 0
-                )
+                (id): id is string => typeof id === 'string' && id.length > 0
+              )
               : [];
             delete clon.__adjuntosLocalesPendientes;
 
             const idsOrig = Array.isArray(clon.adjuntoIds)
               ? (clon.adjuntoIds as unknown[]).filter(
-                  (id): id is string => typeof id === 'string' && id.length > 0
-                )
+                (id): id is string => typeof id === 'string' && id.length > 0
+              )
               : [];
             const adjsOrig = Array.isArray(clon.adjuntos)
               ? (clon.adjuntos as Array<Record<string, unknown>>)
@@ -419,11 +421,11 @@ export function useConnectivity() {
                 }
                 const reportesPrevios = Array.isArray(local.datosAdicionales?.reportesPrioridad)
                   ? (local.datosAdicionales.reportesPrioridad as Array<Record<string, unknown>>).map(
-                      (rep) => ({
-                        ...rep,
-                        sincronizado: esExito ? true : rep.sincronizado,
-                      })
-                    )
+                    (rep) => ({
+                      ...rep,
+                      sincronizado: esExito ? true : rep.sincronizado,
+                    })
+                  )
                   : local.datosAdicionales?.reportesPrioridad;
 
                 await guardarMisionLocal({
@@ -597,11 +599,11 @@ export function useConnectivity() {
                       ...local.datosAdicionales,
                       ...(reportePrevio
                         ? {
-                            reporteVerificacion: {
-                              ...reportePrevio,
-                              sincronizado: true,
-                            },
-                          }
+                          reporteVerificacion: {
+                            ...reportePrevio,
+                            sincronizado: true,
+                          },
+                        }
                         : {}),
                     },
                   });
@@ -727,8 +729,8 @@ export function useConnectivity() {
                     local.datosAdicionales?.reportesTerreno
                   )
                     ? (local.datosAdicionales.reportesTerreno as Array<
-                        Record<string, unknown>
-                      >)
+                      Record<string, unknown>
+                    >)
                     : [];
 
                   let reportesTerrenoActualizados = reportesTerrenoPrevios;
@@ -762,14 +764,14 @@ export function useConnectivity() {
                         : {}),
                       ...(reporteCuadrillaPrevio
                         ? {
-                            reporteCuadrilla: {
-                              ...reporteCuadrillaPrevio,
-                              ...(typeof reporteTerrenoIdServidor === 'string'
-                                ? { id: reporteTerrenoIdServidor }
-                                : {}),
-                              sincronizado: true,
-                            },
-                          }
+                          reporteCuadrilla: {
+                            ...reporteCuadrillaPrevio,
+                            ...(typeof reporteTerrenoIdServidor === 'string'
+                              ? { id: reporteTerrenoIdServidor }
+                              : {}),
+                            sincronizado: true,
+                          },
+                        }
                         : {}),
                     },
                   });
@@ -861,7 +863,7 @@ export function useConnectivity() {
                   const datosPrevios = local.datosAdicionales || {};
                   const recPrevia =
                     datosPrevios.recuperacion &&
-                    typeof datosPrevios.recuperacion === 'object'
+                      typeof datosPrevios.recuperacion === 'object'
                       ? (datosPrevios.recuperacion as Record<string, unknown>)
                       : undefined;
 
@@ -870,14 +872,14 @@ export function useConnectivity() {
                     sincronizacionPendiente: false,
                     ...(reporteServidor && recPrevia
                       ? {
-                          datosAdicionales: {
-                            ...datosPrevios,
-                            recuperacion: {
-                              ...recPrevia,
-                              reportePatrulla: reporteServidor,
-                            },
+                        datosAdicionales: {
+                          ...datosPrevios,
+                          recuperacion: {
+                            ...recPrevia,
+                            reportePatrulla: reporteServidor,
                           },
-                        }
+                        },
+                      }
                       : {}),
                     actualizadoEn: new Date().toISOString(),
                   });
@@ -961,8 +963,8 @@ export function useConnectivity() {
                     local.datosAdicionales?.solicitudesApoyoLocales
                   )
                     ? (local.datosAdicionales.solicitudesApoyoLocales as Array<
-                        Record<string, unknown>
-                      >)
+                      Record<string, unknown>
+                    >)
                     : [];
                   const listaActualizada = listaActual.map((item) => {
                     const coincide = localIdAccion
@@ -994,14 +996,30 @@ export function useConnectivity() {
               }
             } else if (esConflictoTerminal || esErrorIrrecuperable) {
               try {
+                if (typeof eliminarAccionOutbox === 'function') {
+                  await eliminarAccionOutbox(accion.id);
+                }
+
+                let mensajeError = 'La central rechazó la solicitud de apoyo adicional.';
+                try {
+                  const errJson = await res.clone().json();
+                  if (typeof errJson?.message === 'string' && errJson.message.trim()) {
+                    mensajeError = errJson.message.trim();
+                  } else if (typeof errJson?.error === 'string' && errJson.error.trim()) {
+                    mensajeError = errJson.error.trim();
+                  }
+                } catch {
+                  // Ignorar si la respuesta no contiene JSON
+                }
+
                 const local = await obtenerMisionLocalPorId(misionId);
                 if (local) {
                   const listaActual = Array.isArray(
                     local.datosAdicionales?.solicitudesApoyoLocales
                   )
                     ? (local.datosAdicionales.solicitudesApoyoLocales as Array<
-                        Record<string, unknown>
-                      >)
+                      Record<string, unknown>
+                    >)
                     : [];
                   const listaFiltrada = localIdAccion
                     ? listaActual.filter((item) => item.localId !== localIdAccion)
@@ -1009,16 +1027,43 @@ export function useConnectivity() {
                   const quedanPendientes = listaFiltrada.some(
                     (item) => item.sincronizado === false
                   );
+                  const requiereApoyoAdicional = listaFiltrada.length > 0;
+                  const requiereCuadrillaAdicional = listaFiltrada.some((item) =>
+                    Boolean(item.requiereCuadrillaAdicional)
+                  );
+                  const primerDetalle = listaFiltrada[0]?.detalleApoyoRequerido;
+                  const ultimoDetalleApoyoRequerido =
+                    typeof primerDetalle === 'string' && primerDetalle.trim()
+                      ? primerDetalle
+                      : null;
+
                   await guardarMisionLocal({
                     ...local,
                     sincronizacionPendiente: quedanPendientes,
                     actualizadoEn: new Date().toISOString(),
                     datosAdicionales: {
                       ...(local.datosAdicionales || {}),
+                      requiereApoyoAdicional,
+                      requiereCuadrillaAdicional,
+                      ultimoDetalleApoyoRequerido,
                       solicitudesApoyoLocales: listaFiltrada,
                     },
                   });
                 }
+
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('sgrai:sync-error', {
+                      detail: {
+                        tipo: 'SOLICITAR_APOYO',
+                        misionId,
+                        status: res.status,
+                        mensaje: mensajeError,
+                      },
+                    })
+                  );
+                }
+
                 await obtenerDetalleMision(misionId);
               } catch {
                 // Ignorar fallos al reconciliar con el servidor
@@ -1128,6 +1173,46 @@ export function useConnectivity() {
             }
           }
         }
+        if (procesada && accion.tipo === 'ACK_NOTIFICACION') {
+          const matchNotif = accion.url.match(
+            /\/api\/terreno\/notificaciones\/([^/]+)\/estado/
+          );
+          const notificacionId =
+            matchNotif?.[1] ||
+            (typeof accion.payload?.notificacionId === 'string'
+              ? accion.payload.notificacionId
+              : undefined);
+
+          if (notificacionId && (esExito || res.status === 404 || res.status === 409)) {
+            try {
+              const previa =
+                typeof obtenerNotificacionLocal === 'function'
+                  ? await obtenerNotificacionLocal(notificacionId)
+                  : undefined;
+              const estadoObjetivo: 'RECIBIDA' | 'LEIDA' =
+                accion.payload?.estado === 'LEIDA' || previa?.estado === 'LEIDA'
+                  ? 'LEIDA'
+                  : 'RECIBIDA';
+              const misionIdNotif =
+                previa?.misionId ||
+                (typeof accion.payload?.misionId === 'string'
+                  ? accion.payload.misionId
+                  : '');
+
+              if (typeof guardarNotificacionLocal === 'function') {
+                await guardarNotificacionLocal({
+                  notificacionId,
+                  misionId: misionIdNotif,
+                  estado: estadoObjetivo,
+                  procesadoEn: new Date().toISOString(),
+                });
+              }
+            } catch {
+              // Ignorar fallos de persistencia secundaria en notificaciones
+            }
+          }
+        }
+
         return procesada;
       });
 

@@ -268,4 +268,42 @@ describe('solicitudApoyoService (HU-44)', () => {
     expect(lista[0].id).toBe('rep-apoyo-real');
     expect(lista[0].detalleApoyoRequerido).toBe('Motobomba adicional 4"');
   });
+
+  it('BUG-H44-PWA-02: ante 408 o 429 cae a la cola offline en lugar de lanzar error terminal', async () => {
+    for (const status of [408, 429]) {
+      vi.mocked(apiClient.POST).mockResolvedValueOnce({
+        data: undefined,
+        error: { message: `HTTP ${status}` },
+        response: { ok: false, status } as Response,
+      } as never);
+
+      const resultado = await solicitarApoyoAdicional(
+        'mis-apoyo-retry',
+        {
+          requiereApoyoAdicional: true,
+          requiereCuadrillaAdicional: false,
+          detalleApoyoRequerido: 'Camión grúa por árbol de gran porte',
+        },
+        {
+          misionActual: {
+            id: 'mis-apoyo-retry',
+            incidenteId: 'inc-retry',
+            codigoIncidente: 'INC-2026-RETRY',
+            tipologia: 'Árbol caído',
+            direccion: 'Valdivia',
+            prioridad: 'ALTA',
+            estado: 'EN_CURSO',
+            fechaDespacho: '2026-11-23T18:00:00.000Z',
+            sincronizacionPendiente: false,
+            actualizadoEn: '2026-11-23T18:00:00.000Z',
+          },
+        }
+      );
+
+      expect(resultado.enColaOffline).toBe(true);
+      expect(resultado.solicitud.sincronizado).toBe(false);
+    }
+
+    expect(offlineQueue.encolarAccionOutbox).toHaveBeenCalledTimes(2);
+  });
 });

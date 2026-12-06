@@ -36,12 +36,12 @@ vi.mock('@/services/offlineQueue', () => ({
   fusionarDatosAdicionalesMision: vi.fn((mision, previos) =>
     previos
       ? {
-          ...mision,
-          datosAdicionales: {
-            ...previos,
-            ...(mision.datosAdicionales || {}),
-          },
-        }
+        ...mision,
+        datosAdicionales: {
+          ...previos,
+          ...(mision.datosAdicionales || {}),
+        },
+      }
       : mision
   ),
 }));
@@ -2691,6 +2691,89 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       expect(rec.recursos).toHaveLength(1);
       expect(rec.recursos[0].recursoId).toBe('rec-zinc');
       expect(rec.reportePatrulla?.resumen).toBe('Reporte optimista offline');
+    });
+
+    it('BUG-H44-PWA-01: obtenerDetalleMision mantiene sincronizacionPendiente=true cuando existe SOLICITAR_APOYO pendiente sin sobrescribir reportesTerreno remotos', async () => {
+      const misionId = 'mis-h44-sync-pendiente';
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'out-apoyo-h44',
+          tipo: 'SOLICITAR_APOYO',
+          url: `/api/misiones/${misionId}/apoyo`,
+          metodo: 'POST',
+          payload: {
+            requiereApoyoAdicional: true,
+            detalleApoyoRequerido: 'Camión aljibe',
+            _localId: 'apoyo-local-h44',
+          },
+          timestamp: '2026-11-24T10:00:00.000Z',
+          intentos: 0,
+        },
+      ]);
+
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        id: misionId,
+        incidenteId: 'inc-h44-1',
+        codigoIncidente: 'INC-2026-H44',
+        tipologia: 'Anegamiento',
+        direccion: 'Av. Francia 500',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-11-24T09:00:00.000Z',
+        sincronizacionPendiente: true,
+        actualizadoEn: '2026-11-24T10:00:00.000Z',
+        datosAdicionales: {
+          requiereApoyoAdicional: true,
+          solicitudesApoyoLocales: [
+            {
+              localId: 'apoyo-local-h44',
+              misionId,
+              requiereApoyoAdicional: true,
+              detalleApoyoRequerido: 'Camión aljibe',
+              creadoEn: '2026-11-24T10:00:00.000Z',
+              sincronizado: false,
+            },
+          ],
+          reportesTerreno: [{ id: 'rep-viejo', tipoReporte: 'VERIFICACION_CIERRE' }],
+        },
+      });
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          data: {
+            id: misionId,
+            codigo: 'MIS-H44',
+            titulo: 'Anegamiento',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            tipoMision: 'ATENCION_CUADRILLA',
+            creadoEn: '2026-11-24T09:00:00.000Z',
+            actualizadoEn: '2026-11-24T10:05:00.000Z',
+            incidente: {
+              id: 'inc-h44-1',
+              codigo: 'INC-2026-H44',
+              tipoAfectacion: 'ANEGAMIENTO',
+              direccion: 'Av. Francia 500',
+            },
+            bitacoraTiempos: [],
+            reportesTerreno: [
+              { id: 'rep-remoto-nuevo', tipoReporte: 'VERIFICACION_CIERRE' },
+            ],
+            adjuntos: [],
+            evaluaciones: {},
+          },
+        } as never,
+        error: undefined,
+        response: { ok: true } as Response,
+      });
+
+      const detalle = await obtenerDetalleMision(misionId);
+
+      expect(detalle?.sincronizacionPendiente).toBe(true);
+      expect(detalle?.datosAdicionales?.solicitudesApoyoLocales).toHaveLength(1);
+      expect(detalle?.datosAdicionales?.reportesTerreno).toEqual([
+        { id: 'rep-remoto-nuevo', tipoReporte: 'VERIFICACION_CIERRE' },
+      ]);
     });
   });
 });

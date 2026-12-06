@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useId, useMemo } from 'react';
+import React, { useState, useId, useMemo, useEffect } from 'react';
 import { LifeBuoy, Send, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -74,10 +74,41 @@ export function SolicitudApoyoCuadrillaCard({
       requiereCuadrillaAdicional: checked ? prev.requiereCuadrillaAdicional : false,
     }));
     setErrorValidacion(null);
-    if (checked) {
-      setFeedback(null);
-    }
+    setFeedback(null);
   };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleSyncError = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        tipo?: string;
+        misionId?: string;
+        status?: number;
+        mensaje?: string;
+      }>).detail;
+      if (detail?.tipo !== 'SOLICITAR_APOYO' || detail?.misionId !== misionActual.id) {
+        return;
+      }
+      const mensaje =
+        detail.mensaje ||
+        'La central rechazó la solicitud de apoyo adicional en espera.';
+      setFeedback({
+        tipo: 'error',
+        texto: mensaje,
+      });
+      if (toast) {
+        toast.showError(mensaje, 'Error al sincronizar apoyo', {
+          dedupKey: `apoyo-sync-error-${misionActual.id}-${detail.status ?? 'err'}`,
+        });
+      }
+    };
+
+    window.addEventListener('sgrai:sync-error', handleSyncError);
+    return () => {
+      window.removeEventListener('sgrai:sync-error', handleSyncError);
+    };
+  }, [misionActual.id, toast]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

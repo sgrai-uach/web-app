@@ -392,6 +392,31 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
 - Al recuperar conectividad, `useConnectivity` resuelve primero las mutaciones `SUBIR_EVIDENCIA` precedentes; si alguna falla transitoriamente, pospone `CERRAR_FAENA` sin perder evidencias.
 - Ante rechazo terminal (`400/403/404/409/422`), `useConnectivity` ejecuta `revertirCierreCuadrillaOptimista` (limpiando IndexedDB y `sgrai_evaluaciones_mision_v1`), reconcilia con `obtenerDetalleMision` y emite `sgrai:sync-error`.
 
+### 2.9 `POST /api/misiones/{id}/apoyo` — Solicitud de Apoyo Adicional desde Terreno (HU-44)
+
+#### Request Body
+```json
+{
+  "requiereApoyoAdicional": true,
+  "requiereCuadrillaAdicional": true,
+  "detalleApoyoRequerido": "Se solicita motoniveladora y cuadrilla adicional de despeje",
+  "resumenTecnico": "Árbol de gran porte bloqueando ambas pistas",
+  "observaciones": "Sector con tránsito suspendido"
+}
+```
+- **Reglas de validación:**
+  - `requiereApoyoAdicional`: obligatorio (`true`).
+  - `requiereCuadrillaAdicional`: booleano opcional (`false` por defecto).
+  - `detalleApoyoRequerido`: obligatorio cuando se solicita apoyo, entre `5` y `1000` caracteres útiles (`trim()`).
+
+#### Response Exitosa (`201 Created`)
+- Registra `reporte_terreno` (`tipo_reporte = 'SOLICITUD_APOYO'`) manteniendo la misión `EN_CURSO` sin interrumpir la faena.
+- Emite evento WebSocket `mision:apoyo_solicitado` hacia la sala `encargado` y actualiza el estado de alerta del incidente.
+
+#### Comportamiento Offline-First
+- Ante falta de conexión o códigos recuperables (`408`, `429`, `5xx` o error de red), `solicitudApoyoService` guarda la solicitud en `solicitudesApoyoLocales` (`sincronizado: false`) y encola `SOLICITAR_APOYO` en `outbox` sin deduplicar por `(tipo, url)` para preservar múltiples solicitudes consecutivas en orden FIFO.
+- Ante rechazo terminal (`400/403/404/409/422`) al drenar la cola, `useConnectivity` elimina la acción del `outbox`, revierte la solicitud fallida recalculando `requiereApoyoAdicional`, `requiereCuadrillaAdicional` y `ultimoDetalleApoyoRequerido`, emite `sgrai:sync-error` y reconcilia con `obtenerDetalleMision`.
+
 ---
 
 ## 3. Protocolo WebSocket en Tiempo Real
