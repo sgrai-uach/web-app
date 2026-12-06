@@ -101,6 +101,7 @@ export function useTerrenoSocket(): void {
     socket.on('mision:asignada', manejarSincronizacionMision);
     socket.on('recurso:actualizado', manejarSincronizacionMision);
     socket.on('mision:rechazada', manejarMisionRechazada);
+    socket.on('recuperacion:actualizada', manejarSincronizacionMision);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', manejarVisibilidad);
     }
@@ -117,6 +118,7 @@ export function useTerrenoSocket(): void {
       socket.off('mision:asignada', manejarSincronizacionMision);
       socket.off('recurso:actualizado', manejarSincronizacionMision);
       socket.off('mision:rechazada', manejarMisionRechazada);
+      socket.off('recuperacion:actualizada', manejarSincronizacionMision);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', manejarVisibilidad);
       }

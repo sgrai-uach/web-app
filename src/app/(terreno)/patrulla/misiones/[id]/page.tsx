@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, use } from 'react';
+import React, { useState, useEffect, useCallback, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -33,6 +33,7 @@ import { SeccionDesplegable } from '@/components/ui/SeccionDesplegable';
 import { EvaluacionTipologiaCard } from '@/components/misiones/EvaluacionTipologiaCard';
 import { EvaluacionPrioridadCard } from '@/components/misiones/EvaluacionPrioridadCard';
 import { EvaluacionReporteCierreCard } from '@/components/misiones/EvaluacionReporteCierreCard';
+import { RecuperacionMisionEstadoCard } from '@/components/misiones/RecuperacionMisionEstadoCard';
 import { RechazoMisionModal, type CoordenadasGPS } from '@/components/misiones/RechazoMisionModal';
 import { PrevencionMisionCard } from '@/components/misiones/PrevencionMisionCard';
 import { NotaInformativaReporte } from '@/components/misiones/ReporteTerrenoBase';
@@ -84,6 +85,14 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     tipo: 'success' | 'offline';
     texto: string;
   } | null>(null);
+  const estadoPrevioRef = useRef<string>('');
+  const tipoMisionRef = useRef<string | undefined>(undefined);
+  const sincronizandoDetalleRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    estadoPrevioRef.current = mision?.estado?.toUpperCase() || '';
+    tipoMisionRef.current = mision?.tipoMision;
+  }, [mision?.estado, mision?.tipoMision]);
 
   const cargarDetalle = useCallback(
     async (silencioso = false) => {
@@ -130,6 +139,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         } else {
           setMision(null);
         }
+        return encontrada;
       } finally {
         if (!silencioso) {
           setCargando(false);
@@ -148,8 +158,40 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     const handleOutboxSynced = () => {
       void cargarDetalle(true);
     };
-    const handleMisionSincronizada = () => {
-      void cargarDetalle(true);
+    const handleMisionSincronizada = async (event?: Event) => {
+      const detail = (event as CustomEvent<{ misionId?: string } | undefined> | undefined)
+        ?.detail;
+      if (detail?.misionId && detail.misionId !== misionId) {
+        return;
+      }
+      if (sincronizandoDetalleRef.current) {
+        return;
+      }
+
+      sincronizandoDetalleRef.current = true;
+      try {
+        const estadoAnterior = estadoPrevioRef.current;
+        const esRecup = tipoMisionRef.current === 'RECUPERACION';
+        const actualizada = await cargarDetalle(true);
+        const estadoNuevo = actualizada?.estado?.toUpperCase() || '';
+        const pasoAFinalizada =
+          estadoAnterior !== '' &&
+          estadoAnterior !== 'COMPLETADA' &&
+          estadoAnterior !== 'FINALIZADA' &&
+          estadoAnterior !== 'CERRADA' &&
+          (estadoNuevo === 'COMPLETADA' ||
+            estadoNuevo === 'FINALIZADA' ||
+            estadoNuevo === 'CERRADA');
+
+        if ((esRecup || actualizada?.tipoMision === 'RECUPERACION') && pasoAFinalizada) {
+          toast?.showSuccess(
+            'El operativo de recuperación fue declarado concluido. La patrulla quedó disponible.',
+            'Misión completada'
+          );
+        }
+      } finally {
+        sincronizandoDetalleRef.current = false;
+      }
     };
     window.addEventListener('sgrai:outbox-synced', handleOutboxSynced);
     window.addEventListener('sgrai:mision-sincronizada', handleMisionSincronizada);
@@ -159,7 +201,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
       window.removeEventListener('sgrai:mision-sincronizada', handleMisionSincronizada);
       window.removeEventListener('sgrai:mision-rechazada', handleMisionSincronizada);
     };
-  }, [cargarDetalle]);
+  }, [cargarDetalle, misionId, toast]);
 
   const handleAceptarMision = async () => {
     if (!mision || aceptando) return;
@@ -173,6 +215,11 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
       });
       setMision(resultado.mision);
       setMensajeConfirmacion(resultado.mensaje);
+      if (resultado.enColaOffline) {
+        toast?.showWarning(resultado.mensaje, 'Guardado sin conexión');
+      } else {
+        toast?.showSuccess(resultado.mensaje, 'Misión aceptada');
+      }
       await actualizarPendientes();
     } catch (err) {
       const msg =
@@ -234,6 +281,14 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
   const mostrarBotonAceptar =
     unidadActiva && esDespachada && tienePermisoVerificar;
 
+  const esRecuperacion = mision.tipoMision === 'RECUPERACION';
+  const tieneReporteRecuperacion = Boolean(
+    (
+      mision.datosAdicionales?.recuperacion as
+        | { reportePatrulla?: unknown }
+        | undefined
+    )?.reportePatrulla
+  );
   const trabajoTexto =
     (mision.datosAdicionales?.trabajo as string) || mision.direccion;
   const esPrevencion = esMisionDePrevencion(mision);
@@ -245,6 +300,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     estadoNormalizado === 'RECHAZADA';
   const esSoloLectura = !unidadActiva || esFinalizada;
   const mostrarFormulariosTecnicos =
+    !esRecuperacion &&
     !esPrevencion &&
     Boolean(mision.incidenteId) &&
     ((unidadActiva && esEnCurso) ||
@@ -385,9 +441,11 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
               : 'Acciones de Despacho'}
           </h2>
           <p className={styles.dispatchActionsDesc}>
-            {esPrevencion
-              ? 'Confirme el despliegue hacia el punto crítico con los recursos asignados o fundamente el rechazo si no es posible concurrir.'
-              : 'Confirme la salida a terreno para evaluar o fundamente el rechazo si no es posible concurrir.'}
+            {esRecuperacion
+              ? 'Confirme que la patrulla ha tomado conocimiento del operativo de recuperación y se dirige al sector, o fundamente el rechazo si no es posible concurrir.'
+              : esPrevencion
+                ? 'Confirme el despliegue hacia el punto crítico con los recursos asignados o fundamente el rechazo si no es posible concurrir.'
+                : 'Confirme la salida a terreno para evaluar o fundamente el rechazo si no es posible concurrir.'}
           </p>
 
           {errorAceptacion && (
@@ -431,9 +489,11 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
       {unidadActiva && esEnCurso && (
         <MisionEstadoActivoCard
           ariaLabel={
-            esPrevencion
-              ? 'Estado de operación preventiva'
-              : 'Estado de traslado y evaluación'
+            esRecuperacion
+              ? 'Estado de traslado y operativo de recuperación'
+              : esPrevencion
+                ? 'Estado de operación preventiva'
+                : 'Estado de traslado y evaluación'
           }
           icono={
             esPrevencion ? (
@@ -451,12 +511,18 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
             )
           }
           titulo={
-            esPrevencion
-              ? 'Operación Preventiva en Curso'
-              : 'En Trayecto / Evaluación'
+            esRecuperacion
+              ? 'En Trayecto / Recuperación'
+              : esPrevencion
+                ? 'Operación Preventiva en Curso'
+                : 'En Trayecto / Evaluación'
           }
           sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
-          mensajeOffline="Pendiente de sincronizar: Los cambios de esta misión fueron guardados en la cola local del dispositivo y se enviarán automáticamente al recuperar conexión."
+          mensajeOffline={
+            esRecuperacion && tieneReporteRecuperacion
+              ? 'Pendiente de sincronizar: El reporte de cierre de recuperación fue guardado en la cola local y se enviará automáticamente al recuperar conexión.'
+              : 'Pendiente de sincronizar: Los cambios de esta misión fueron guardados en la cola local del dispositivo y se enviarán automáticamente al recuperar conexión.'
+          }
           mensajeConfirmacion={mensajeConfirmacion}
           indicadorEstado={
             <TelemetryStatusBadge
@@ -474,15 +540,46 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
             { etiqueta: 'Misión', valor: 'En curso' },
             {
               etiqueta: 'Patrulla',
-              valor: esPrevencion ? 'En prevención' : 'En verificación',
+              valor: esRecuperacion
+                ? 'En recuperación'
+                : esPrevencion
+                  ? 'En prevención'
+                  : 'En verificación',
             },
             {
-              etiqueta: esPrevencion ? 'Operación' : 'Incidente',
-              valor: esPrevencion ? 'Evento Preventivo' : 'Verificando',
+              etiqueta: esRecuperacion
+                ? 'Operativo'
+                : esPrevencion
+                  ? 'Operación'
+                  : 'Incidente',
+              valor: esRecuperacion
+                ? 'En ejecución'
+                : esPrevencion
+                  ? 'Evento Preventivo'
+                  : 'Verificando',
             },
           ]}
         />
       )}
+
+      {esRecuperacion &&
+        ((unidadActiva && esEnCurso) || (tieneUnidadAsignada && esFinalizada)) && (
+          <section
+            className={styles.evaluationFormsSection}
+            aria-label="Estado de misión de recuperación"
+          >
+            <div className={styles.evaluationContent}>
+              <RecuperacionMisionEstadoCard
+                mision={mision}
+                deshabilitado={esSoloLectura || !tienePermisoCrearReporte}
+                onReporteEnviado={(misionActualizada) => {
+                  setMision(misionActualizada);
+                  void actualizarPendientes();
+                }}
+              />
+            </div>
+          </section>
+        )}
 
       {esPrevencion && (
         <>

@@ -14,11 +14,30 @@ export type AccionOutboxTipo =
   | 'SUBIR_EVIDENCIA'
   | 'SOLICITAR_APOYO'
   | 'CERRAR_FAENA'
+  | 'REPORTAR_CIERRE_RECUPERACION'
   | 'ACK_NOTIFICACION';
+
+type MisionDetalleRecuperacionApi = NonNullable<
+  NonNullable<
+    paths['/api/misiones/{id}']['get']['responses'][200]['content']['application/json']['data']
+  >['recuperacion']
+>;
+
+export type RecursoRecuperacionMisionItem =
+  MisionDetalleRecuperacionApi['recursos'][number];
+
+export type ReportePatrullaRecuperacionLocal = NonNullable<
+  MisionDetalleRecuperacionApi['reportePatrulla']
+>;
+
+export type RecuperacionMisionDetalleLocal = MisionDetalleRecuperacionApi;
 
 /**
  * Payload validado contra el contrato OpenAPI generado antes de encolarse en IndexedDB (GEMINI.md §5.3).
  */
+export type ReportarCierreRecuperacionPayload =
+  components['schemas']['ReportarCierreRecuperacionInput'];
+
 export type AceptarMisionPayload = NonNullable<
   paths['/api/misiones/{id}/aceptar']['post']['requestBody']
 >['content']['application/json'];
@@ -60,6 +79,10 @@ export interface AccionOutbox {
   errorUltimoIntento?: string;
 }
 
+export type TipoMisionOperativa = NonNullable<
+  paths['/api/misiones']['get']['responses'][200]['content']['application/json']['data'][number]['tipoMision']
+>;
+
 export interface MisionLocal {
   id: string;
   incidenteId: string;
@@ -75,13 +98,11 @@ export interface MisionLocal {
   estado: string;
   fechaDespacho: string;
   fechaInicio?: string | null;
+  fechaCierre?: string | null;
   sincronizacionPendiente?: boolean;
   datosAdicionales?: Record<string, unknown>;
   actualizadoEn: string;
 }
-
-export type TipoMisionOperativa =
-  paths['/api/misiones']['get']['responses'][200]['content']['application/json']['data'][number]['tipoMision'];
 
 export interface CatalogoLocal {
   clave: string; // ej: 'tipologias', 'prioridades'

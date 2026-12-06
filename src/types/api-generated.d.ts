@@ -3785,6 +3785,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/misiones/{id}/reportar-cierre-recuperacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reportar cierre de operativo de recuperación desde terreno (Patrulla)
+         * @description Permite a la patrulla asignada a un operativo de recuperación en ejecución enviar el resumen de cierre y el detalle de insumos consumidos, dejando el operativo listo para confirmación formal en el Centro de Mando.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Identificador único UUID de la misión */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReportarCierreRecuperacionInput"];
+                };
+            };
+            responses: {
+                /** @description Reporte de cierre registrado y notificado al Centro de Mando */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportarCierreRecuperacionResponse"];
+                    };
+                };
+                /** @description Datos inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Misión no encontrada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflicto de estado operativo */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/misiones/{id}": {
         parameters: {
             query?: never;
@@ -4022,6 +4110,34 @@ export interface paths {
                                         /** @description Estado actual del recurso en inventario */
                                         estadoRecurso?: string | null;
                                     }[];
+                                } | null;
+                                recuperacion?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    codigo: string;
+                                    estado: string;
+                                    sector: string;
+                                    recursos: {
+                                        /** Format: uuid */
+                                        recursoId: string;
+                                        nombre: string;
+                                        esIndividual?: boolean;
+                                        cantidadAsignada: number;
+                                    }[];
+                                    reportePatrulla?: {
+                                        resumen: string;
+                                        consumos: {
+                                            /** Format: uuid */
+                                            recursoId: string;
+                                            cantidadConsumida: number;
+                                        }[];
+                                        reportadoEn: string;
+                                        reportadoPor: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            nombre: string;
+                                        } | null;
+                                    } | null;
                                 } | null;
                                 /** @description Hitos cronológicos de tiempo de la misión para análisis táctico (HU-17) */
                                 bitacoraTiempos: {
@@ -5620,8 +5736,16 @@ export interface paths {
                                     recursoId: string;
                                     /** @example Sacos de Arena 25kg */
                                     nombre: string;
+                                    /** @example false */
+                                    esIndividual?: boolean;
                                     /** @example 10 */
                                     cantidadAsignada: number;
+                                    /** @example 7 */
+                                    cantidadConsumida?: number | null;
+                                    /** @example 3 */
+                                    cantidadDevuelta?: number | null;
+                                    /** @description Fecha ISO 8601 de reintegro al inventario */
+                                    devueltoEn?: string | null;
                                 }[];
                                 /**
                                  * Format: uuid
@@ -5640,6 +5764,30 @@ export interface paths {
                                  * @description Identificador del usuario que realizó la última edición
                                  */
                                 actualizadoPorId?: string | null;
+                                /** @description Fecha de conclusión formal ISO 8601 */
+                                fechaCierre?: string | null;
+                                /** @description Resumen de cierre del operativo */
+                                observacionesCierre?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador del usuario que cerró el operativo
+                                 */
+                                cerradoPorId?: string | null;
+                                /** @description Reporte de cierre enviado desde terreno por la patrulla (pendiente de confirmación en Centro de Mando) */
+                                reportePatrulla?: {
+                                    resumen: string;
+                                    consumos: {
+                                        /** Format: uuid */
+                                        recursoId: string;
+                                        cantidadConsumida: number;
+                                    }[];
+                                    reportadoEn: string;
+                                    reportadoPor: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        nombre: string;
+                                    } | null;
+                                } | null;
                                 /** @description Fecha de registro ISO 8601 */
                                 creadoEn: string;
                                 /** @description Fecha de actualización ISO 8601 */
@@ -5840,8 +5988,16 @@ export interface paths {
                                     recursoId: string;
                                     /** @example Sacos de Arena 25kg */
                                     nombre: string;
+                                    /** @example false */
+                                    esIndividual?: boolean;
                                     /** @example 10 */
                                     cantidadAsignada: number;
+                                    /** @example 7 */
+                                    cantidadConsumida?: number | null;
+                                    /** @example 3 */
+                                    cantidadDevuelta?: number | null;
+                                    /** @description Fecha ISO 8601 de reintegro al inventario */
+                                    devueltoEn?: string | null;
                                 }[];
                                 /** @default [] */
                                 recursosAsignados: {
@@ -5894,8 +6050,30 @@ export interface paths {
                                 creadoEn: string;
                                 /** @description Fecha de última actualización ISO 8601 */
                                 actualizadoEn: string;
+                                /** @description Fecha de finalización de entrega */
                                 fechaCierre?: string | null;
+                                /** @description Observaciones finales de cierre */
                                 observacionesCierre?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador del usuario que concluyó el operativo
+                                 */
+                                cerradoPorId?: string | null;
+                                /** @description Reporte de cierre enviado desde terreno por la patrulla */
+                                reportePatrulla?: {
+                                    resumen: string;
+                                    consumos: {
+                                        /** Format: uuid */
+                                        recursoId: string;
+                                        cantidadConsumida: number;
+                                    }[];
+                                    reportadoEn: string;
+                                    reportadoPor: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        nombre: string;
+                                    } | null;
+                                } | null;
                             };
                         };
                     };
@@ -6087,8 +6265,16 @@ export interface paths {
                                     recursoId: string;
                                     /** @example Sacos de Arena 25kg */
                                     nombre: string;
+                                    /** @example false */
+                                    esIndividual?: boolean;
                                     /** @example 10 */
                                     cantidadAsignada: number;
+                                    /** @example 7 */
+                                    cantidadConsumida?: number | null;
+                                    /** @example 3 */
+                                    cantidadDevuelta?: number | null;
+                                    /** @description Fecha ISO 8601 de reintegro al inventario */
+                                    devueltoEn?: string | null;
                                 }[];
                                 /**
                                  * Format: uuid
@@ -6107,6 +6293,30 @@ export interface paths {
                                  * @description Identificador del usuario que realizó la última edición
                                  */
                                 actualizadoPorId?: string | null;
+                                /** @description Fecha de conclusión formal ISO 8601 */
+                                fechaCierre?: string | null;
+                                /** @description Resumen de cierre del operativo */
+                                observacionesCierre?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador del usuario que cerró el operativo
+                                 */
+                                cerradoPorId?: string | null;
+                                /** @description Reporte de cierre enviado desde terreno por la patrulla (pendiente de confirmación en Centro de Mando) */
+                                reportePatrulla?: {
+                                    resumen: string;
+                                    consumos: {
+                                        /** Format: uuid */
+                                        recursoId: string;
+                                        cantidadConsumida: number;
+                                    }[];
+                                    reportadoEn: string;
+                                    reportadoPor: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        nombre: string;
+                                    } | null;
+                                } | null;
                                 /** @description Fecha de registro ISO 8601 */
                                 creadoEn: string;
                                 /** @description Fecha de actualización ISO 8601 */
@@ -6159,6 +6369,287 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/eventos-atp/recuperacion/{id}/cerrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Concluir formalmente un operativo de recuperación en ejecución (HU-75)
+         * @description Decreta la conclusión formal de un operativo de recuperación en estado EN_EJECUCION. Transiciona atómicamente el operativo a COMPLETADA registrando el resumen de cierre, reintegra los remanentes no consumidos al inventario (cantidad_inventario), cierra la misión táctica asociada, libera la patrulla verificadora si no tiene otras misiones activas y emite 'recuperacion:actualizada', 'recurso:actualizado', 'patrulla:actualizada' y 'mision:actualizada'.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del operativo de recuperación a consultar */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Resumen formal de cierre y detalle opcional de unidades consumidas por recurso */
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Resumen formal de las ayudas entregadas o rehabilitación del sector
+                         * @example Se entregaron 7 kits de emergencia y 3 quedaron sin uso; sector habilitado y despejado.
+                         */
+                        resumenCierre: string;
+                        /**
+                         * @description Detalle opcional de unidades consumidas por recurso. Los recursos no incluidos se asumen consumidos por completo (remanente 0).
+                         * @default []
+                         */
+                        consumos?: {
+                            /**
+                             * Format: uuid
+                             * @description UUID del recurso asignado al operativo
+                             * @example 00000000-0000-4000-8000-000000000001
+                             */
+                            recursoId: string;
+                            /**
+                             * @description Unidades consumidas en terreno (el remanente se reintegra al inventario)
+                             * @example 7
+                             */
+                            cantidadConsumida: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Operativo de recuperación concluido exitosamente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Operativo de recuperación concluido exitosamente. */
+                            message: string;
+                            data: {
+                                evento: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador único UUID del evento de recuperación
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código oficial único del evento (ej. REC-2026-0001)
+                                     * @example REC-2026-0001
+                                     */
+                                    codigo: string;
+                                    /** @example Entrega de frazadas y techumbre en Sector Collico */
+                                    nombre: string;
+                                    /** @example Familias afectadas por temporal de viento */
+                                    descripcion: string | null;
+                                    /** @example Collico */
+                                    sector: string;
+                                    /** @example Calle Balmaceda 1245 con Las Palmeras */
+                                    direccionTexto: string | null;
+                                    /**
+                                     * @example ALTA
+                                     * @enum {string}
+                                     */
+                                    prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                                    /** @example Juan Pérez (Presidente JJVV) */
+                                    contactoNombre: string | null;
+                                    /** @example +56912345678 */
+                                    contactoTelefono: string | null;
+                                    /** @example -39.8142 */
+                                    latitud: number;
+                                    /** @example -73.2459 */
+                                    longitud: number;
+                                    /**
+                                     * @example PLANIFICADA
+                                     * @enum {string}
+                                     */
+                                    estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
+                                    /** @example 4 */
+                                    familiasAfectadas: number;
+                                    /** @description Delegación territorial asignada */
+                                    delegacion: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string;
+                                    } | null;
+                                    /** @description Misión táctica despachada a terreno */
+                                    mision: {
+                                        /**
+                                         * Format: uuid
+                                         * @example 60000000-0000-4000-8000-000000000001
+                                         */
+                                        id: string;
+                                        /** @example MIS-2026-0042 */
+                                        codigo: string;
+                                        /** @example Entrega de frazadas y techumbre en Sector Collico */
+                                        titulo: string;
+                                        /** @example DESPACHADA */
+                                        estado: string;
+                                        /** @example RECUPERACION */
+                                        tipoMision: string;
+                                    } | null;
+                                    /** @description Patrulla asignada a la operación */
+                                    patrulla: {
+                                        /**
+                                         * Format: uuid
+                                         * @example 50000000-0000-4000-8000-000000000001
+                                         */
+                                        id: string;
+                                        /** @example Patrulla Verificadora Alfa */
+                                        nombre: string;
+                                        /** @example EN_RECUPERACION */
+                                        estado: string;
+                                    } | null;
+                                    /** @description Recursos reservados o descontados para la entrega */
+                                    recursos: {
+                                        /**
+                                         * Format: uuid
+                                         * @example 00000000-0000-4000-8000-000000000001
+                                         */
+                                        recursoId: string;
+                                        /** @example Sacos de Arena 25kg */
+                                        nombre: string;
+                                        /** @example false */
+                                        esIndividual?: boolean;
+                                        /** @example 10 */
+                                        cantidadAsignada: number;
+                                        /** @example 7 */
+                                        cantidadConsumida?: number | null;
+                                        /** @example 3 */
+                                        cantidadDevuelta?: number | null;
+                                        /** @description Fecha ISO 8601 de reintegro al inventario */
+                                        devueltoEn?: string | null;
+                                    }[];
+                                    /**
+                                     * Format: uuid
+                                     * @description Evento ATP vinculado (H60)
+                                     */
+                                    eventoAtpId?: string | null;
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador del Encargado que creó el evento
+                                     */
+                                    creadoPorId: string;
+                                    /** @description Fecha estimada de término ISO 8601 */
+                                    fechaEstimadaFin?: string | null;
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador del usuario que realizó la última edición
+                                     */
+                                    actualizadoPorId?: string | null;
+                                    /** @description Fecha de conclusión formal ISO 8601 */
+                                    fechaCierre?: string | null;
+                                    /** @description Resumen de cierre del operativo */
+                                    observacionesCierre?: string | null;
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador del usuario que cerró el operativo
+                                     */
+                                    cerradoPorId?: string | null;
+                                    /** @description Reporte de cierre enviado desde terreno por la patrulla (pendiente de confirmación en Centro de Mando) */
+                                    reportePatrulla?: {
+                                        resumen: string;
+                                        consumos: {
+                                            /** Format: uuid */
+                                            recursoId: string;
+                                            cantidadConsumida: number;
+                                        }[];
+                                        reportadoEn: string;
+                                        reportadoPor: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            nombre: string;
+                                        } | null;
+                                    } | null;
+                                    /** @description Fecha de registro ISO 8601 */
+                                    creadoEn: string;
+                                    /** @description Fecha de actualización ISO 8601 */
+                                    actualizadoEn: string;
+                                };
+                                recursosReintegrados: {
+                                    /** Format: uuid */
+                                    recursoId: string;
+                                    nombre: string;
+                                    esIndividual: boolean;
+                                    cantidadAsignada: number;
+                                    cantidadConsumida: number;
+                                    cantidadDevuelta: number;
+                                    cantidadInventario: number;
+                                    cantidadEnUso: number;
+                                    estadoRecurso: string;
+                                }[];
+                                mision: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    codigo: string;
+                                    estado: string;
+                                } | null;
+                                patrullaLiberada: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    nombre: string;
+                                    estado: string;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+                /** @description Datos de entrada inválidos, UUID inválido o consumo reportado inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado / sesión ausente o expirada */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Se requiere permiso 'recuperacion:cerrar' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Operativo de recuperación no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflicto: el operativo no se encuentra en estado EN_EJECUCION */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor al cerrar el operativo */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/eventos-atp/recuperacion/{id}/asignar": {
@@ -18937,6 +19428,42 @@ export interface components {
                 hito: components["schemas"]["MisionHitoRegistrado"];
             };
         };
+        ReportarCierreRecuperacionInput: {
+            /** @description Resumen de labores realizadas y ayudas entregadas en terreno por la patrulla */
+            resumenCierre: string;
+            /** @default [] */
+            consumos: {
+                /** Format: uuid */
+                recursoId: string;
+                cantidadConsumida: number;
+            }[];
+            latitud?: number;
+            longitud?: number;
+        };
+        ReportarCierreRecuperacionResponse: {
+            message: string;
+            data: {
+                /** Format: uuid */
+                misionId: string;
+                /** Format: uuid */
+                recuperacionId: string;
+                reportePatrulla: {
+                    resumen: string;
+                    consumos: {
+                        /** Format: uuid */
+                        recursoId: string;
+                        cantidadConsumida: number;
+                    }[];
+                    reportadoEn: string;
+                    reportadoPor: {
+                        /** Format: uuid */
+                        id: string;
+                        nombre: string;
+                    } | null;
+                };
+                hito: components["schemas"]["MisionHitoRegistrado"];
+            };
+        };
         PuntoCriticoItem: {
             /**
              * Format: uuid
@@ -19178,8 +19705,16 @@ export interface components {
                 recursoId: string;
                 /** @example Sacos de Arena 25kg */
                 nombre: string;
+                /** @example false */
+                esIndividual?: boolean;
                 /** @example 10 */
                 cantidadAsignada: number;
+                /** @example 7 */
+                cantidadConsumida?: number | null;
+                /** @example 3 */
+                cantidadDevuelta?: number | null;
+                /** @description Fecha ISO 8601 de reintegro al inventario */
+                devueltoEn?: string | null;
             }[];
             /**
              * Format: uuid
@@ -19198,6 +19733,30 @@ export interface components {
              * @description Identificador del usuario que realizó la última edición
              */
             actualizadoPorId?: string | null;
+            /** @description Fecha de conclusión formal ISO 8601 */
+            fechaCierre?: string | null;
+            /** @description Resumen de cierre del operativo */
+            observacionesCierre?: string | null;
+            /**
+             * Format: uuid
+             * @description Identificador del usuario que cerró el operativo
+             */
+            cerradoPorId?: string | null;
+            /** @description Reporte de cierre enviado desde terreno por la patrulla (pendiente de confirmación en Centro de Mando) */
+            reportePatrulla?: {
+                resumen: string;
+                consumos: {
+                    /** Format: uuid */
+                    recursoId: string;
+                    cantidadConsumida: number;
+                }[];
+                reportadoEn: string;
+                reportadoPor: {
+                    /** Format: uuid */
+                    id: string;
+                    nombre: string;
+                } | null;
+            } | null;
             /** @description Fecha de registro ISO 8601 */
             creadoEn: string;
             /** @description Fecha de actualización ISO 8601 */
@@ -19289,8 +19848,16 @@ export interface components {
                     recursoId: string;
                     /** @example Sacos de Arena 25kg */
                     nombre: string;
+                    /** @example false */
+                    esIndividual?: boolean;
                     /** @example 10 */
                     cantidadAsignada: number;
+                    /** @example 7 */
+                    cantidadConsumida?: number | null;
+                    /** @example 3 */
+                    cantidadDevuelta?: number | null;
+                    /** @description Fecha ISO 8601 de reintegro al inventario */
+                    devueltoEn?: string | null;
                 }[];
                 /**
                  * Format: uuid
@@ -19309,6 +19876,30 @@ export interface components {
                  * @description Identificador del usuario que realizó la última edición
                  */
                 actualizadoPorId?: string | null;
+                /** @description Fecha de conclusión formal ISO 8601 */
+                fechaCierre?: string | null;
+                /** @description Resumen de cierre del operativo */
+                observacionesCierre?: string | null;
+                /**
+                 * Format: uuid
+                 * @description Identificador del usuario que cerró el operativo
+                 */
+                cerradoPorId?: string | null;
+                /** @description Reporte de cierre enviado desde terreno por la patrulla (pendiente de confirmación en Centro de Mando) */
+                reportePatrulla?: {
+                    resumen: string;
+                    consumos: {
+                        /** Format: uuid */
+                        recursoId: string;
+                        cantidadConsumida: number;
+                    }[];
+                    reportadoEn: string;
+                    reportadoPor: {
+                        /** Format: uuid */
+                        id: string;
+                        nombre: string;
+                    } | null;
+                } | null;
                 /** @description Fecha de registro ISO 8601 */
                 creadoEn: string;
                 /** @description Fecha de actualización ISO 8601 */
@@ -19600,8 +20191,16 @@ export interface components {
                     recursoId: string;
                     /** @example Sacos de Arena 25kg */
                     nombre: string;
+                    /** @example false */
+                    esIndividual?: boolean;
                     /** @example 10 */
                     cantidadAsignada: number;
+                    /** @example 7 */
+                    cantidadConsumida?: number | null;
+                    /** @example 3 */
+                    cantidadDevuelta?: number | null;
+                    /** @description Fecha ISO 8601 de reintegro al inventario */
+                    devueltoEn?: string | null;
                 }[];
                 /** @default [] */
                 recursosAsignados: {
@@ -19654,8 +20253,30 @@ export interface components {
                 creadoEn: string;
                 /** @description Fecha de última actualización ISO 8601 */
                 actualizadoEn: string;
+                /** @description Fecha de finalización de entrega */
                 fechaCierre?: string | null;
+                /** @description Observaciones finales de cierre */
                 observacionesCierre?: string | null;
+                /**
+                 * Format: uuid
+                 * @description Identificador del usuario que concluyó el operativo
+                 */
+                cerradoPorId?: string | null;
+                /** @description Reporte de cierre enviado desde terreno por la patrulla */
+                reportePatrulla?: {
+                    resumen: string;
+                    consumos: {
+                        /** Format: uuid */
+                        recursoId: string;
+                        cantidadConsumida: number;
+                    }[];
+                    reportadoEn: string;
+                    reportadoPor: {
+                        /** Format: uuid */
+                        id: string;
+                        nombre: string;
+                    } | null;
+                } | null;
             };
         };
         EditarEventoRecuperacionInput: {
@@ -19777,8 +20398,16 @@ export interface components {
                     recursoId: string;
                     /** @example Sacos de Arena 25kg */
                     nombre: string;
+                    /** @example false */
+                    esIndividual?: boolean;
                     /** @example 10 */
                     cantidadAsignada: number;
+                    /** @example 7 */
+                    cantidadConsumida?: number | null;
+                    /** @example 3 */
+                    cantidadDevuelta?: number | null;
+                    /** @description Fecha ISO 8601 de reintegro al inventario */
+                    devueltoEn?: string | null;
                 }[];
                 /**
                  * Format: uuid
@@ -19797,10 +20426,228 @@ export interface components {
                  * @description Identificador del usuario que realizó la última edición
                  */
                 actualizadoPorId?: string | null;
+                /** @description Fecha de conclusión formal ISO 8601 */
+                fechaCierre?: string | null;
+                /** @description Resumen de cierre del operativo */
+                observacionesCierre?: string | null;
+                /**
+                 * Format: uuid
+                 * @description Identificador del usuario que cerró el operativo
+                 */
+                cerradoPorId?: string | null;
+                /** @description Reporte de cierre enviado desde terreno por la patrulla (pendiente de confirmación en Centro de Mando) */
+                reportePatrulla?: {
+                    resumen: string;
+                    consumos: {
+                        /** Format: uuid */
+                        recursoId: string;
+                        cantidadConsumida: number;
+                    }[];
+                    reportadoEn: string;
+                    reportadoPor: {
+                        /** Format: uuid */
+                        id: string;
+                        nombre: string;
+                    } | null;
+                } | null;
                 /** @description Fecha de registro ISO 8601 */
                 creadoEn: string;
                 /** @description Fecha de actualización ISO 8601 */
                 actualizadoEn: string;
+            };
+        };
+        CerrarRecuperacionInput: {
+            /**
+             * @description Resumen formal de las ayudas entregadas o rehabilitación del sector
+             * @example Se entregaron 7 kits de emergencia y 3 quedaron sin uso; sector habilitado y despejado.
+             */
+            resumenCierre: string;
+            /**
+             * @description Detalle opcional de unidades consumidas por recurso. Los recursos no incluidos se asumen consumidos por completo (remanente 0).
+             * @default []
+             */
+            consumos: {
+                /**
+                 * Format: uuid
+                 * @description UUID del recurso asignado al operativo
+                 * @example 00000000-0000-4000-8000-000000000001
+                 */
+                recursoId: string;
+                /**
+                 * @description Unidades consumidas en terreno (el remanente se reintegra al inventario)
+                 * @example 7
+                 */
+                cantidadConsumida: number;
+            }[];
+        };
+        CerrarRecuperacionResponse: {
+            /** @example Operativo de recuperación concluido exitosamente. */
+            message: string;
+            data: {
+                evento: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador único UUID del evento de recuperación
+                     */
+                    id: string;
+                    /**
+                     * @description Código oficial único del evento (ej. REC-2026-0001)
+                     * @example REC-2026-0001
+                     */
+                    codigo: string;
+                    /** @example Entrega de frazadas y techumbre en Sector Collico */
+                    nombre: string;
+                    /** @example Familias afectadas por temporal de viento */
+                    descripcion: string | null;
+                    /** @example Collico */
+                    sector: string;
+                    /** @example Calle Balmaceda 1245 con Las Palmeras */
+                    direccionTexto: string | null;
+                    /**
+                     * @example ALTA
+                     * @enum {string}
+                     */
+                    prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                    /** @example Juan Pérez (Presidente JJVV) */
+                    contactoNombre: string | null;
+                    /** @example +56912345678 */
+                    contactoTelefono: string | null;
+                    /** @example -39.8142 */
+                    latitud: number;
+                    /** @example -73.2459 */
+                    longitud: number;
+                    /**
+                     * @example PLANIFICADA
+                     * @enum {string}
+                     */
+                    estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
+                    /** @example 4 */
+                    familiasAfectadas: number;
+                    /** @description Delegación territorial asignada */
+                    delegacion: {
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string;
+                    } | null;
+                    /** @description Misión táctica despachada a terreno */
+                    mision: {
+                        /**
+                         * Format: uuid
+                         * @example 60000000-0000-4000-8000-000000000001
+                         */
+                        id: string;
+                        /** @example MIS-2026-0042 */
+                        codigo: string;
+                        /** @example Entrega de frazadas y techumbre en Sector Collico */
+                        titulo: string;
+                        /** @example DESPACHADA */
+                        estado: string;
+                        /** @example RECUPERACION */
+                        tipoMision: string;
+                    } | null;
+                    /** @description Patrulla asignada a la operación */
+                    patrulla: {
+                        /**
+                         * Format: uuid
+                         * @example 50000000-0000-4000-8000-000000000001
+                         */
+                        id: string;
+                        /** @example Patrulla Verificadora Alfa */
+                        nombre: string;
+                        /** @example EN_RECUPERACION */
+                        estado: string;
+                    } | null;
+                    /** @description Recursos reservados o descontados para la entrega */
+                    recursos: {
+                        /**
+                         * Format: uuid
+                         * @example 00000000-0000-4000-8000-000000000001
+                         */
+                        recursoId: string;
+                        /** @example Sacos de Arena 25kg */
+                        nombre: string;
+                        /** @example false */
+                        esIndividual?: boolean;
+                        /** @example 10 */
+                        cantidadAsignada: number;
+                        /** @example 7 */
+                        cantidadConsumida?: number | null;
+                        /** @example 3 */
+                        cantidadDevuelta?: number | null;
+                        /** @description Fecha ISO 8601 de reintegro al inventario */
+                        devueltoEn?: string | null;
+                    }[];
+                    /**
+                     * Format: uuid
+                     * @description Evento ATP vinculado (H60)
+                     */
+                    eventoAtpId?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Identificador del Encargado que creó el evento
+                     */
+                    creadoPorId: string;
+                    /** @description Fecha estimada de término ISO 8601 */
+                    fechaEstimadaFin?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Identificador del usuario que realizó la última edición
+                     */
+                    actualizadoPorId?: string | null;
+                    /** @description Fecha de conclusión formal ISO 8601 */
+                    fechaCierre?: string | null;
+                    /** @description Resumen de cierre del operativo */
+                    observacionesCierre?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Identificador del usuario que cerró el operativo
+                     */
+                    cerradoPorId?: string | null;
+                    /** @description Reporte de cierre enviado desde terreno por la patrulla (pendiente de confirmación en Centro de Mando) */
+                    reportePatrulla?: {
+                        resumen: string;
+                        consumos: {
+                            /** Format: uuid */
+                            recursoId: string;
+                            cantidadConsumida: number;
+                        }[];
+                        reportadoEn: string;
+                        reportadoPor: {
+                            /** Format: uuid */
+                            id: string;
+                            nombre: string;
+                        } | null;
+                    } | null;
+                    /** @description Fecha de registro ISO 8601 */
+                    creadoEn: string;
+                    /** @description Fecha de actualización ISO 8601 */
+                    actualizadoEn: string;
+                };
+                recursosReintegrados: {
+                    /** Format: uuid */
+                    recursoId: string;
+                    nombre: string;
+                    esIndividual: boolean;
+                    cantidadAsignada: number;
+                    cantidadConsumida: number;
+                    cantidadDevuelta: number;
+                    cantidadInventario: number;
+                    cantidadEnUso: number;
+                    estadoRecurso: string;
+                }[];
+                mision: {
+                    /** Format: uuid */
+                    id: string;
+                    codigo: string;
+                    estado: string;
+                } | null;
+                patrullaLiberada: {
+                    /** Format: uuid */
+                    id: string;
+                    nombre: string;
+                    estado: string;
+                } | null;
             };
         };
         AsignarRecursosRecuperacionInput: {
