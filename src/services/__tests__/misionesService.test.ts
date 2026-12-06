@@ -868,6 +868,58 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       const coordsSinGps = await obtenerCoordenadasOpcionales(10);
       expect(coordsSinGps).toEqual({});
     });
+
+    it('mantiene estadoPatrulla EN_RECUPERACION y no fuerza estadoIncidente al aceptar misión RECUPERACION', async () => {
+      const misionRecup = {
+        ...misionDespachada,
+        id: 'mis-rec-01',
+        incidenteId: '',
+        tipoMision: 'RECUPERACION',
+        codigoIncidente: 'REC-2026-0001',
+      };
+
+      vi.mocked(apiClient.POST).mockResolvedValueOnce({
+        data: {
+          message: 'Misión de recuperación aceptada.',
+          data: {
+            mision: {
+              id: 'mis-rec-01',
+              codigo: 'MIS-2026-0099',
+              estado: 'EN_CURSO',
+              tipoMision: 'RECUPERACION',
+              prioridad: 'ALTA',
+              incidenteId: null,
+              patrullaId: 'pat-1',
+              fechaInicio: '2026-11-21T00:10:00.000Z',
+              actualizadoEn: '2026-11-21T00:10:00.000Z',
+            },
+            patrulla: {
+              id: 'pat-1',
+              nombre: 'Patrulla Recuperación Sur',
+              estado: 'EN_RECUPERACION',
+            },
+            incidente: null,
+            hito: {
+              id: 'hito-rec-1',
+              hito: 'MISION_ACEPTADA',
+              descripcion: 'Misión Aceptada por Patrulla',
+              creadoEn: '2026-11-21T00:10:00.000Z',
+            },
+          },
+        },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      } as never);
+
+      const resultado = await aceptarMisionPatrulla('mis-rec-01', {
+        misionActual: misionRecup,
+        coordenadas: {},
+      });
+
+      expect(resultado.mision.estado).toBe('EN_CURSO');
+      expect(resultado.mision.datosAdicionales?.estadoPatrulla).toBe('EN_RECUPERACION');
+      expect(resultado.mision.datosAdicionales?.estadoIncidente).toBeUndefined();
+    });
   });
 
   describe('Sincronización de tipología y estado de evaluaciones desde backend', () => {
@@ -2124,6 +2176,102 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       expect(detalle?.sincronizacionPendiente).toBe(true);
       expect(detalle?.datosAdicionales?.fechaCierre).toBe(fechaCierreLocal);
       expect(detalle?.datosAdicionales?.reporteCuadrillaEnviado).toBe(true);
+    });
+
+    it('BUG-H75-PWA-08: preserva recursos de recuperacion del servidor junto con reportePatrulla optimista cuando mantenerOptimista es true', async () => {
+      const misionId = 'mis-rec-opt-1';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        id: misionId,
+        incidenteId: '',
+        codigoIncidente: 'MIS-REC-01',
+        tipoMision: 'RECUPERACION',
+        tipologia: 'Recuperación',
+        direccion: 'Collico',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-12-02T12:00:00.000Z',
+        sincronizacionPendiente: true,
+        actualizadoEn: '2026-12-02T12:20:00.000Z',
+        datosAdicionales: {
+          recuperacion: {
+            id: 'rec-1',
+            codigo: 'REC-01',
+            estado: 'EN_EJECUCION',
+            sector: 'Collico',
+            recursos: [],
+            reportePatrulla: {
+              resumen: 'Reporte optimista offline',
+              consumos: [],
+              reportadoEn: '2026-12-02T12:20:00.000Z',
+              reportadoPor: null,
+            },
+          },
+        },
+      });
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'out-rec-1',
+          tipo: 'REPORTAR_CIERRE_RECUPERACION',
+          url: `/api/misiones/${misionId}/reportar-cierre-recuperacion`,
+          metodo: 'POST',
+          payload: {},
+          timestamp: '2026-12-02T12:20:00.000Z',
+          intentos: 0,
+        },
+      ]);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'OK',
+          data: {
+            id: misionId,
+            codigo: 'MIS-REC-01',
+            titulo: 'Recuperación Collico',
+            descripcion: 'Entrega de planchas',
+            tipoMision: 'RECUPERACION',
+            prioridad: 'ALTA',
+            estado: 'EN_CURSO',
+            fechaInicio: '2026-12-02T12:05:00.000Z',
+            fechaCierre: null,
+            creadoEn: '2026-12-02T12:00:00.000Z',
+            actualizadoEn: '2026-12-02T12:10:00.000Z',
+            incidente: null,
+            patrulla: { id: 'pat-1', nombre: 'Patrulla 1', estado: 'EN_RECUPERACION' },
+            cuadrilla: null,
+            recuperacion: {
+              id: 'rec-1',
+              codigo: 'REC-01',
+              estado: 'EN_EJECUCION',
+              sector: 'Collico',
+              recursos: [
+                {
+                  recursoId: 'rec-zinc',
+                  nombre: 'Planchas de Zinc',
+                  esIndividual: false,
+                  cantidadAsignada: 20,
+                },
+              ],
+              reportePatrulla: null,
+            },
+            reportesTerreno: [],
+            bitacoraTiempos: [],
+            adjuntos: [],
+            evaluaciones: {},
+          },
+        } as never,
+        error: undefined,
+        response: { ok: true } as Response,
+      });
+
+      const detalle = await obtenerDetalleMision(misionId);
+      const rec = detalle?.datosAdicionales?.recuperacion as {
+        recursos: Array<{ recursoId: string }>;
+        reportePatrulla?: { resumen: string } | null;
+      };
+
+      expect(rec.recursos).toHaveLength(1);
+      expect(rec.recursos[0].recursoId).toBe('rec-zinc');
+      expect(rec.reportePatrulla?.resumen).toBe('Reporte optimista offline');
     });
   });
 });
