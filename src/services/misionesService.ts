@@ -285,8 +285,8 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
       },
       headers: token
         ? {
-          authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}`,
-        }
+            authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}`,
+          }
         : undefined,
     });
 
