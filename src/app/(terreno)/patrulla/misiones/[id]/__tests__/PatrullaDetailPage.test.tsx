@@ -5,7 +5,6 @@ import PatrullaMisionDetailPage from '../page';
 import * as AuthContextModule from '@/context/AuthContext';
 import * as misionesService from '@/services/misionesService';
 import * as useConnectivityModule from '@/hooks/useConnectivity';
-import { ToastProvider } from '@/components/ui/Toast';
 import type { MisionLocal } from '@/types/offline';
 
 vi.mock('@/context/AuthContext');
@@ -14,6 +13,16 @@ vi.mock('@/hooks/useConnectivity');
 vi.mock('@/components/maps/MapaModal', () => ({
   MapaModal: () => <div data-testid="mapa-modal-mock" />,
 }));
+
+const renderPage = async (params: { id: string }) => {
+  await act(async () => {
+    render(
+      <Suspense fallback={<div>Cargando...</div>}>
+        <PatrullaMisionDetailPage params={Promise.resolve(params)} />
+      </Suspense>
+    );
+  });
+};
 
 const misionDespachadaMock: MisionLocal = {
   id: '60000000-0000-4000-8000-000000000001',
@@ -168,13 +177,11 @@ describe('PatrullaMisionDetailPage — Confirmar y aceptar misión asignada (HU-
 
     await act(async () => {
       render(
-        <ToastProvider>
-          <Suspense fallback={<div>Cargando...</div>}>
-            <PatrullaMisionDetailPage
-              params={Promise.resolve({ id: misionDespachadaMock.id })}
-            />
-          </Suspense>
-        </ToastProvider>
+        <Suspense fallback={<div>Cargando...</div>}>
+          <PatrullaMisionDetailPage
+            params={Promise.resolve({ id: misionDespachadaMock.id })}
+          />
+        </Suspense>
       );
     });
 
@@ -191,8 +198,7 @@ describe('PatrullaMisionDetailPage — Confirmar y aceptar misión asignada (HU-
       expect.objectContaining({ misionActual: misionDespachadaMock })
     );
 
-    // El botón Aceptar Misión desaparece, se emite toast y se habilita la vista En Trayecto / Evaluación
-    expect(screen.getByText('Asignación aceptada')).toBeInTheDocument();
+    // El botón Aceptar Misión desaparece y se habilita la vista En Trayecto / Evaluación
     expect(
       screen.queryByRole('button', { name: /aceptar misi[oó]n/i })
     ).not.toBeInTheDocument();
@@ -351,45 +357,143 @@ describe('PatrullaMisionDetailPage — Confirmar y aceptar misión asignada (HU-
     ).not.toBeInTheDocument();
   });
 
-  it('emite el toast homologado "Asignación aceptada" al confirmar salida con ToastProvider activo', async () => {
-    configurarAuthMock({ unidadActiva: true, permisoVerificar: true });
-    vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValue(misionDespachadaMock);
+  it('acepta una misión de RECUPERACION mostrando texto de recuperación y vista En Trayecto / Recuperación', async () => {
+    configurarAuthMock();
+    const misionRecupDespachada = {
+      ...misionDespachadaMock,
+      id: 'mis-rec-detail-1',
+      incidenteId: '',
+      tipoMision: 'RECUPERACION',
+      codigoIncidente: 'MIS-REC-001',
+      tipologia: 'Recuperación / Entrega de ayudas',
+    };
 
-    vi.mocked(misionesService.aceptarMisionPatrulla).mockResolvedValueOnce({
-      mision: {
-        ...misionDespachadaMock,
-        estado: 'EN_CURSO',
-        fechaInicio: '2026-11-01T21:00:00.000Z',
-        sincronizacionPendiente: false,
+    const misionRecupEnCurso = {
+      ...misionRecupDespachada,
+      estado: 'EN_CURSO',
+      fechaInicio: '2026-11-21T00:10:00.000Z',
+      datosAdicionales: {
+        estadoPatrulla: 'EN_RECUPERACION',
       },
+    };
+
+    vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValue(misionRecupDespachada);
+    vi.mocked(misionesService.aceptarMisionPatrulla).mockResolvedValueOnce({
+      mision: misionRecupEnCurso,
       enColaOffline: false,
-      mensaje:
-        'Misión aceptada exitosamente. La patrulla se encuentra en trayecto para iniciar la evaluación.',
+      mensaje: 'Misión de recuperación aceptada exitosamente.',
     });
 
     await act(async () => {
       render(
-        <ToastProvider>
+        <Suspense fallback={<div>Cargando...</div>}>
+          <PatrullaMisionDetailPage
+            params={Promise.resolve({ id: misionRecupDespachada.id })}
+          />
+        </Suspense>
+      );
+    });
+
+    expect(
+      await screen.findByText(/ha tomado conocimiento del operativo de recuperación/i)
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /aceptar misi[oó]n/i }));
+
+    expect(
+      await screen.findByText('En Trayecto / Recuperación')
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('En recuperación').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('activa telemetría GPS ("GPS activo") en misión EN_CURSO y muestra aviso no bloqueante ante permiso denegado (HU-70)', async () => {
+    const originalGeolocation = navigator.geolocation;
+    const mockGetCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>((success) => {
+      success({
+        coords: {
+          latitude: -39.8142,
+          longitude: -73.2459,
+          heading: 120,
+          accuracy: 8,
+          speed: 5,
+          altitude: null,
+          altitudeAccuracy: null,
+          toJSON: () => ({}),
+        },
+        timestamp: Date.now(),
+        toJSON: () => ({}),
+      });
+    });
+
+    Object.defineProperty(navigator, 'geolocation', {
+      value: {
+        getCurrentPosition: mockGetCurrentPosition,
+        watchPosition: vi.fn(),
+        clearWatch: vi.fn(),
+      },
+      writable: true,
+      configurable: true,
+    });
+
+    try {
+      configurarAuthMock({ unidadActiva: true, permisoVerificar: true });
+      vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValue({
+        ...misionDespachadaMock,
+        estado: 'EN_CURSO',
+        fechaInicio: '2026-11-01T21:00:00.000Z',
+      });
+
+      const { unmount } = await act(async () =>
+        render(
           <Suspense fallback={<div>Cargando...</div>}>
             <PatrullaMisionDetailPage
               params={Promise.resolve({ id: misionDespachadaMock.id })}
             />
           </Suspense>
-        </ToastProvider>
+        )
       );
-    });
 
-    const botonAceptar = await screen.findByRole('button', {
-      name: /aceptar misi[oó]n/i,
-    });
+      await waitFor(() => {
+        expect(screen.getByText('GPS activo')).toBeInTheDocument();
+      });
+      unmount();
 
-    await act(async () => {
-      fireEvent.click(botonAceptar);
-    });
+      // Caso permiso denegado: banner no bloqueante y formularios siguen habilitados
+      mockGetCurrentPosition.mockImplementationOnce((_, error) => {
+        error?.({
+          code: 1,
+          message: 'User denied Geolocation',
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        });
+      });
 
-    await waitFor(() => {
-      expect(screen.getByText('Asignación aceptada')).toBeInTheDocument();
-    });
+      await act(async () => {
+        render(
+          <Suspense fallback={<div>Cargando...</div>}>
+            <PatrullaMisionDetailPage
+              params={Promise.resolve({ id: misionDespachadaMock.id })}
+            />
+          </Suspense>
+        );
+      });
+
+      await waitFor(() => {
+        expect(screen.getByText('Ubicación GPS no autorizada')).toBeInTheDocument();
+      });
+      expect(screen.getByTestId('formularios-reporte-tecnico')).toBeInTheDocument();
+    } finally {
+      if (originalGeolocation === undefined) {
+        delete (navigator as unknown as { geolocation?: Geolocation }).geolocation;
+      } else {
+        Object.defineProperty(navigator, 'geolocation', {
+          value: originalGeolocation,
+          writable: true,
+          configurable: true,
+        });
+      }
+    }
   });
 });
 
@@ -455,7 +559,7 @@ describe('PatrullaMisionDetailPage (H69 — Rechazo Motivado de Misión)', () =>
   });
 
   it('muestra el botón "Rechazar Misión" y el recuadro unificado de acciones de despacho cuando la misión está DESPACHADA', async () => {
-    render(<PatrullaMisionDetailPage params={{ id: 'mis-desp-1' } as unknown as Promise<{ id: string }>} />);
+    await renderPage({ id: 'mis-desp-1' });
 
     await waitFor(() => {
       expect(screen.getByText('INC-2026-00100')).toBeInTheDocument();
@@ -482,7 +586,7 @@ describe('PatrullaMisionDetailPage (H69 — Rechazo Motivado de Misión)', () =>
       },
     });
 
-    render(<PatrullaMisionDetailPage params={{ id: 'mis-desp-1' } as unknown as Promise<{ id: string }>} />);
+    await renderPage({ id: 'mis-desp-1' });
 
     await waitFor(() => {
       expect(screen.getByText('INC-2026-00100')).toBeInTheDocument();
@@ -551,7 +655,7 @@ describe('PatrullaMisionDetailPage (H69 — Rechazo Motivado de Misión)', () =>
       recargarSesion: vi.fn(),
     });
 
-    render(<PatrullaMisionDetailPage params={{ id: 'mis-desp-1' } as unknown as Promise<{ id: string }>} />);
+    await renderPage({ id: 'mis-desp-1' });
 
     await waitFor(() => {
       expect(screen.getByText('INC-2026-00100')).toBeInTheDocument();
@@ -571,7 +675,7 @@ describe('PatrullaMisionDetailPage (H69 — Rechazo Motivado de Misión)', () =>
     };
     vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValue(misionRechazada);
 
-    render(<PatrullaMisionDetailPage params={{ id: 'mis-desp-1' } as unknown as Promise<{ id: string }>} />);
+    await renderPage({ id: 'mis-desp-1' });
 
     await waitFor(() => {
       expect(screen.getByText(/Misión Rechazada por Patrulla Verificadora/i)).toBeInTheDocument();
@@ -612,7 +716,7 @@ describe('PatrullaMisionDetailPage (H69 — Rechazo Motivado de Misión)', () =>
       recargarSesion: vi.fn(),
     });
 
-    render(<PatrullaMisionDetailPage params={{ id: 'mis-desp-1' } as unknown as Promise<{ id: string }>} />);
+    await renderPage({ id: 'mis-desp-1' });
 
     await waitFor(() => {
       expect(screen.getByText('INC-2026-00100')).toBeInTheDocument();
@@ -624,7 +728,7 @@ describe('PatrullaMisionDetailPage (H69 — Rechazo Motivado de Misión)', () =>
   it('muestra la tarjeta de misión no encontrada cuando la misión no existe en local ni remoto', async () => {
     vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValue(null);
 
-    render(<PatrullaMisionDetailPage params={{ id: 'mis-inexistente' } as unknown as Promise<{ id: string }>} />);
+    await renderPage({ id: 'mis-inexistente' });
 
     await waitFor(() => {
       expect(screen.getByText('Misión no encontrada')).toBeInTheDocument();
@@ -634,6 +738,132 @@ describe('PatrullaMisionDetailPage (H69 — Rechazo Motivado de Misión)', () =>
     });
 
     expect(screen.getByRole('link', { name: /volver a la bandeja/i })).toBeInTheDocument();
+  });
+
+  it('muestra tarjeta preventiva y recursos en misión PREVENCION, acepta con estado EN_PREVENCION y excluye formularios H37/H38/H39 (HU-33 / §3.4)', async () => {
+    configurarAuthMock({ unidadActiva: true, permisoVerificar: true });
+
+    const misionPrevencionMock: MisionLocal = {
+      id: '60000000-0000-4000-8000-000000000033',
+      incidenteId: '',
+      codigoIncidente: 'MIS-PREV-033',
+      tipoMision: 'PREVENCION',
+      tipologia: 'Control preventivo sector Barrios Bajos',
+      direccion: 'Pérez Rosales 880, Valdivia',
+      coordenadas: { lat: -39.819, lng: -73.245 },
+      prioridad: 'ALTA',
+      estado: 'DESPACHADA',
+      fechaDespacho: '2026-11-19T14:00:00.000Z',
+      actualizadoEn: '2026-11-19T14:00:00.000Z',
+      sincronizacionPendiente: false,
+      datosAdicionales: {
+        eventoPrevencion: {
+          id: 'ev-33',
+          codigo: 'EVP-2026-33',
+          nombre: 'Operativo Preventivo Invierno',
+          estado: 'EN_CURSO',
+          prioridad: 'ALTA',
+        },
+        puntoCritico: {
+          id: 'pc-33',
+          codigo: 'PC-33',
+          nombre: 'Colector Barrios Bajos',
+          tipoRiesgo: 'Anegamiento',
+        },
+        recursosPrevencion: [
+          {
+            recursoId: 'rec-mb-1',
+            nombre: 'Motobomba Honda',
+            esIndividual: true,
+            cantidadAsignada: 1,
+            estadoRecurso: 'ASIGNADO',
+            misionId: '60000000-0000-4000-8000-000000000033',
+          },
+        ],
+      },
+    };
+
+    const misionPrevencionEnCurso: MisionLocal = {
+      ...misionPrevencionMock,
+      estado: 'EN_CURSO',
+      fechaInicio: '2026-11-19T14:05:00.000Z',
+      datosAdicionales: {
+        ...misionPrevencionMock.datosAdicionales,
+        estadoPatrulla: 'EN_PREVENCION',
+        estadoIncidente: null,
+      },
+    };
+
+    vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValue(
+      misionPrevencionMock
+    );
+    vi.mocked(misionesService.aceptarMisionPatrulla).mockResolvedValue({
+      mision: misionPrevencionEnCurso,
+      enColaOffline: false,
+      mensaje: 'Misión preventiva aceptada.',
+    });
+
+    await act(async () => {
+      render(
+        <Suspense fallback={<div>Cargando...</div>}>
+          <PatrullaMisionDetailPage
+            params={Promise.resolve({ id: misionPrevencionMock.id })}
+          />
+        </Suspense>
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('prevencion-mision-card')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('MIS-PREV-033')).toBeInTheDocument();
+    expect(screen.getAllByText('Prevención territorial').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Motobomba Honda')).toBeInTheDocument();
+    expect(screen.getByText(/Confirmación de despliegue preventivo/i)).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('formularios-reporte-tecnico')
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /aceptar misi[oó]n/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Operación Preventiva en Curso')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('En prevención')).toBeInTheDocument();
+    expect(screen.getByTestId('nota-operacion-preventiva')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('formularios-reporte-tecnico')
+    ).not.toBeInTheDocument();
+  });
+
+  it('muestra modo Solo lectura en misiones CANCELADA y RECHAZADA (BUG-H33-PWA-06)', async () => {
+    configurarAuthMock({ unidadActiva: true, permisoVerificar: true });
+
+    for (const estadoTerminal of ['CANCELADA', 'RECHAZADA'] as const) {
+      vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValueOnce({
+        ...misionDespachadaMock,
+        estado: estadoTerminal,
+      });
+
+      let unmountFn: () => void = () => {};
+      await act(async () => {
+        const { unmount } = render(
+          <Suspense fallback={<div>Cargando...</div>}>
+            <PatrullaMisionDetailPage
+              params={Promise.resolve({ id: misionDespachadaMock.id })}
+            />
+          </Suspense>
+        );
+        unmountFn = unmount;
+      });
+
+      await waitFor(() => {
+        expect(screen.getByText('Solo lectura')).toBeInTheDocument();
+      });
+      unmountFn();
+    }
   });
 });
 

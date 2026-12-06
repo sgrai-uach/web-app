@@ -260,4 +260,28 @@ describe('cierreCuadrillaService (H68)', () => {
     expect(extraido?.resumen_faenas).toBe('Faena finalizada sin novedades.');
     expect(extraido?.horas_hombre).toBe(5);
   });
+
+  it('BUG-H68-PWA-03: rechaza HTTP 422 Unprocessable Entity (y cualquier 4xx) sin encolar en outbox', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    vi.mocked(apiClient.POST).mockResolvedValueOnce({
+      data: undefined,
+      error: { message: 'Datos semánticos inválidos en el informe.' },
+      response: { status: 422, ok: false },
+    } as never);
+
+    await expect(
+      cerrarMisionCuadrilla(
+        misionMock.id,
+        {
+          resumen_faenas:
+            'Limpieza de colectores pluviales y retiro de residuos sólidos en terreno.',
+          horas_hombre: 3.5,
+          estado_terreno: 'ESTABLE',
+        },
+        misionMock
+      )
+    ).rejects.toThrow(CierreCuadrillaServiceError);
+
+    expect(encolarAccionOutbox).not.toHaveBeenCalled();
+  });
 });

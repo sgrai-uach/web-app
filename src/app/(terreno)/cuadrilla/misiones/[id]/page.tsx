@@ -84,10 +84,10 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
 
   const {
     usuario,
+    esCuadrilla,
     unidadActiva,
     tieneUnidadAsignada,
     estadoAsignacion,
-    esCuadrilla,
     tienePermiso,
   } = useAuth();
   const { status, pendientes, sincronizar, actualizarPendientes } = useConnectivity();
@@ -116,7 +116,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
 
   const { estado: estadoTelemetria, reintentar: reintentarTelemetria } = useTelemetry({
     unidadId: usuario?.unidadId ?? null,
-    tipoUnidad: 'CUADRILLA',
+    tipoUnidad: esCuadrilla ? 'CUADRILLA' : null,
     activa: misionActivaTelemetria,
   });
 
@@ -148,14 +148,16 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   });
 
   useEffect(() => {
-    const handleSync = () => {
+    const handleSincronizacion = () => {
       void cargarDetalle(true);
     };
-    window.addEventListener('sgrai:outbox-synced', handleSync);
-    window.addEventListener('sgrai:mision-sincronizada', handleSync);
+    window.addEventListener('sgrai:outbox-synced', handleSincronizacion);
+    window.addEventListener('sgrai:mision-sincronizada', handleSincronizacion);
+    window.addEventListener('sgrai:mision-rechazada', handleSincronizacion);
     return () => {
-      window.removeEventListener('sgrai:outbox-synced', handleSync);
-      window.removeEventListener('sgrai:mision-sincronizada', handleSync);
+      window.removeEventListener('sgrai:outbox-synced', handleSincronizacion);
+      window.removeEventListener('sgrai:mision-sincronizada', handleSincronizacion);
+      window.removeEventListener('sgrai:mision-rechazada', handleSincronizacion);
     };
   }, [cargarDetalle]);
 
@@ -287,13 +289,14 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   const esDespachada = estadoNormalizado === 'DESPACHADA';
   const esEnCurso =
     estadoNormalizado === 'EN_CURSO' ||
+    estadoNormalizado === 'EN_RUTA' ||
     estadoNormalizado === 'EN_TERRENO' ||
     estadoNormalizado === 'ACEPTADA';
+  const esMisionActiva = esEnCurso;
   const esFinalizada =
     estadoNormalizado === 'FINALIZADA' ||
     estadoNormalizado === 'COMPLETADA' ||
     estadoNormalizado === 'CERRADA';
-
   const tienePermisoEjecutar =
     typeof tienePermiso === 'function'
       ? tienePermiso('misiones:terreno:ejecutar')
@@ -307,8 +310,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   );
   const esRechazable = mostrarBotonAceptar;
 
-  const esMisionActiva = esEnCurso;
-
   // H42 se habilita una vez aceptada la misión (EN_CURSO) y mientras no haya arribo registrado
   const tieneLlegadaRegistrada = Boolean(
     mision.fechaLlegada || mision.datosAdicionales?.hitoLlegada
@@ -321,9 +322,24 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
       !tieneLlegadaRegistrada
   );
 
+  const adjuntosMision = extraerAdjuntosDeMision(mision);
+  const incidenteIdMision =
+    typeof mision.incidenteId === 'string' && mision.incidenteId.trim().length > 0
+      ? mision.incidenteId.trim()
+      : undefined;
+  const reporteTerrenoIdMision =
+    typeof mision.datosAdicionales?.reporteTerrenoId === 'string' &&
+    mision.datosAdicionales.reporteTerrenoId.trim().length > 0
+      ? mision.datosAdicionales.reporteTerrenoId.trim()
+      : undefined;
+
   // H43: Adjuntar evidencia multimedia en faena activa
   const puedeAdjuntarEvidencia = Boolean(
-    unidadActiva && esCuadrilla && tienePermisoEvidencia && esMisionActiva
+    unidadActiva &&
+      esCuadrilla &&
+      tienePermisoEvidencia &&
+      esMisionActiva &&
+      (incidenteIdMision || reporteTerrenoIdMision)
   );
 
   // H44: Solicitud de apoyo adicional en terreno (sin interrumpir la faena EN_CURSO)
@@ -354,11 +370,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     Boolean(reporteCierreExistente) ||
     Boolean(mision.datosAdicionales?.reporteCuadrillaEnviado) ||
     (tieneUnidadAsignada && esFinalizada);
-  const adjuntosMision = extraerAdjuntosDeMision(mision);
-  const reporteTerrenoIdMision =
-    typeof mision.datosAdicionales?.reporteTerrenoId === 'string'
-      ? mision.datosAdicionales.reporteTerrenoId
-      : undefined;
 
   const trabajoTexto =
     (mision.datosAdicionales?.trabajo as string) || mision.direccion;
@@ -397,15 +408,15 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     setMision((prev) =>
       prev
         ? {
-            ...prev,
-            estado: 'RECHAZADA',
-            sincronizacionPendiente: Boolean(res.modoOffline),
-            actualizadoEn: new Date().toISOString(),
-            datosAdicionales: {
-              ...prev.datosAdicionales,
-              justificacionRechazo: motivo,
-            },
-          }
+          ...prev,
+          estado: 'RECHAZADA',
+          sincronizacionPendiente: Boolean(res.modoOffline),
+          actualizadoEn: new Date().toISOString(),
+          datosAdicionales: {
+            ...prev.datosAdicionales,
+            justificacionRechazo: motivo,
+          },
+        }
         : null
     );
     setModalRechazoAbierto(false);
@@ -812,7 +823,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
             <CargaEvidenciaCard
               embebida
               misionId={mision.id}
-              incidenteId={mision.incidenteId}
+              incidenteId={incidenteIdMision}
               reporteTerrenoId={reporteTerrenoIdMision}
               adjuntos={adjuntosMision}
               soloLectura={!puedeAdjuntarEvidencia}

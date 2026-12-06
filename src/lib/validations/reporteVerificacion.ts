@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  familiaAfectadaSchema,
+  validarFamiliasRequerimientoSocial,
+} from './prioridad';
 import type { ReporteVerificacionTerrenoForm } from '@/types/offline';
 
 export const DICTAMENES_ATENCION = ['REQUIERE_CUADRILLA', 'NO_ABORDABLE'] as const;
@@ -18,10 +22,12 @@ export const VALORES_INICIALES_REPORTE_VERIFICACION: ReporteVerificacionTerrenoF
   dictamen: 'REQUIERE_CUADRILLA',
   motivo_no_abordable: '',
   resumen_tecnico: '',
+  estado_terreno: 'ESTABLE',
   personas_afectadas: 0,
   danos_estimados: '',
   observaciones: '',
   requiere_asistencia_social: false,
+  familias: [],
   adjuntoIds: [],
   adjuntos: [],
 };
@@ -55,11 +61,9 @@ export const crearReporteVerificacionSchema = z
         `El resumen técnico del siniestro es obligatorio y debe contener al menos ${RESUMEN_TECNICO_MIN} caracteres.`
       )
       .max(2000, 'El resumen técnico no puede exceder los 2000 caracteres.'),
-    estado_terreno: z
-      .enum(ESTADOS_TERRENO_VERIFICACION, {
-        message: 'Seleccione un estado del terreno válido.',
-      })
-      .optional(),
+    estado_terreno: z.enum(ESTADOS_TERRENO_VERIFICACION, {
+      message: 'Seleccione un estado del terreno válido.',
+    }),
     personas_afectadas: z
       .number({ message: 'La cantidad de personas afectadas debe ser un número entero.' })
       .int('La cantidad de personas afectadas debe ser un número entero.')
@@ -78,6 +82,7 @@ export const crearReporteVerificacionSchema = z
       .optional()
       .default(''),
     requiere_asistencia_social: z.boolean().default(false),
+    familias: z.array(familiaAfectadaSchema).optional().default([]),
     adjuntoIds: z
       .array(z.string().uuid('Cada identificador de adjunto debe ser un UUID válido.'))
       .max(20, 'No se pueden vincular más de 20 adjuntos por reporte.')
@@ -101,6 +106,10 @@ export const crearReporteVerificacionSchema = z
         path: ['motivo_no_abordable'],
         message: `El motivo de no abordabilidad es obligatorio y debe contener al menos ${MOTIVO_NO_ABORDABLE_MIN} caracteres.`,
       });
+    }
+
+    if (data.requiere_asistencia_social) {
+      validarFamiliasRequerimientoSocial(data.familias, ctx);
     }
   });
 

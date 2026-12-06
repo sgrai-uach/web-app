@@ -1,51 +1,33 @@
 import { io, type Socket } from 'socket.io-client';
-import type { MisionAsignadaPayload } from '@/types/notificaciones';
+import type {
+  MisionAsignadaPayload,
+  PrevencionActualizadaPayload,
+} from '@/types/notificaciones';
 import { getAuthCookie } from '@/lib/utils/cookieUtils';
 
 let socketInstance: Socket | null = null;
 let currentPatrullaId: string | null = null;
 let currentCuadrillaId: string | null = null;
 
-export function resolverUrlSocketTerreno(): string {
-  if (typeof window === 'undefined') return 'http://localhost:3001';
-
-  const configured =
-    process.env.NEXT_PUBLIC_SOCKET_URL || process.env.NEXT_PUBLIC_API_URL;
-
-  if (configured) {
-    try {
-      const parsed = new URL(configured);
-      const hostConfigurado = parsed.hostname;
-      const hostActual = window.location.hostname;
-      if (
-        (hostConfigurado === 'localhost' || hostConfigurado === '127.0.0.1') &&
-        hostActual &&
-        hostActual !== 'localhost' &&
-        hostActual !== '127.0.0.1'
-      ) {
-        parsed.hostname = hostActual;
-        return parsed.origin;
-      }
-    } catch {
-      // Conservar valor configurado si no es una URL absoluta estándar
-    }
-    return configured;
-  }
-
-  return window.location.origin || 'http://localhost:3001';
-}
-
 function resolveSocketUrl(): string {
-  return resolverUrlSocketTerreno();
+  if (process.env.NEXT_PUBLIC_SOCKET_URL) {
+    return process.env.NEXT_PUBLIC_SOCKET_URL;
+  }
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin;
+  }
+  return 'http://localhost:4001';
 }
 
 /**
  * Obtiene o inicializa la conexión cliente de Socket.IO para terreno.
  */
 export function getSocket(tokenOverride?: string): Socket {
-  const token = tokenOverride || getAuthCookie() || undefined;
-
   if (!socketInstance) {
+    const token = tokenOverride || getAuthCookie() || undefined;
     const socketUrl = resolveSocketUrl();
 
     socketInstance = io(socketUrl, {
@@ -67,39 +49,18 @@ export function getSocket(tokenOverride?: string): Socket {
         socketInstance?.emit('join', room);
         socketInstance?.emit('unirse', room);
       }
-      if (currentCuadrillaId) {
-        const room = `cuadrilla:${currentCuadrillaId}`;
-        socketInstance?.emit('join', room);
-        socketInstance?.emit('unirse', room);
-      }
     });
-  } else if (token) {
-    const authActual = (socketInstance.auth as { token?: string } | undefined)?.token;
-    if (authActual !== token) {
-      socketInstance.auth = { token };
-      if (socketInstance.connected || socketInstance.active) {
-        socketInstance.disconnect();
-        socketInstance.connect();
-      }
-    }
   }
 
   return socketInstance;
 }
 
 /**
- * Conecta el socket al servidor en tiempo real, refrescando el JWT si cambió desde la sesión anterior.
+ * Conecta el socket al servidor en tiempo real.
  */
 export function conectarSocket(token?: string): Socket {
-  const authPrevio = (socketInstance?.auth as { token?: string } | undefined)?.token;
-  const reconectadoPorCambioToken = Boolean(
-    socketInstance &&
-      token &&
-      authPrevio !== token &&
-      (socketInstance.connected || socketInstance.active)
-  );
   const socket = getSocket(token);
-  if (!socket.connected && !reconectadoPorCambioToken) {
+  if (!socket.connected) {
     socket.connect();
   }
   return socket;
@@ -115,16 +76,10 @@ export function desconectarSocket(): void {
       socketInstance.emit('leave', room);
       socketInstance.emit('salir', room);
     }
-    if (currentCuadrillaId) {
-      const room = `cuadrilla:${currentCuadrillaId}`;
-      socketInstance.emit('leave', room);
-      socketInstance.emit('salir', room);
-    }
     socketInstance.disconnect();
     socketInstance = null;
   }
   currentPatrullaId = null;
-  currentCuadrillaId = null;
 }
 
 /**
@@ -194,7 +149,7 @@ export function salirDeSalaCuadrilla(cuadrillaId: string): void {
 export function emitirAckNotificacionSocket(
   notificacionId: string,
   estado: 'RECIBIDA' | 'LEIDA'
-): Promise<{ ok: boolean; message?: string; error?: string; data?: unknown }> {
+): Promise<{ ok: boolean; message?: string; error?: string }> {
   return new Promise((resolve) => {
     const socket = getSocket();
 
@@ -210,7 +165,7 @@ export function emitirAckNotificacionSocket(
     socket.emit(
       'notificacion:ack',
       { notificacionId, estado },
-      (response: { ok: boolean; message?: string; error?: string; data?: unknown }) => {
+      (response: { ok: boolean; message?: string; error?: string }) => {
         clearTimeout(timer);
         resolve(response || { ok: true });
       }
@@ -229,6 +184,20 @@ export function onMisionAsignada(
   socket.on('mision:asignada', handler);
   return () => {
     socket.off('mision:asignada', handler);
+  };
+}
+
+/**
+ * Registra un callback para escuchar el evento `prevencion:actualizada` (HU-33).
+ * Devuelve una función para desuscribirse.
+ */
+export function onPrevencionActualizada(
+  handler: (payload: PrevencionActualizadaPayload) => void
+): () => void {
+  const socket = getSocket();
+  socket.on('prevencion:actualizada', handler);
+  return () => {
+    socket.off('prevencion:actualizada', handler);
   };
 }
 

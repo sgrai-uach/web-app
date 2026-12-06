@@ -3,8 +3,11 @@ import {
   VALORES_INICIALES_EVALUACION_PRIORIDAD,
   asignarPrioridadSchema,
   calcularPrioridadSugerida,
+  esFamiliaVaciaPlaceholder,
   familiaAfectadaSchema,
+  validarCoherenciaFamiliaTerreno,
 } from '../prioridad';
+import { validarRutChileno, formatearRut } from '../rut';
 
 describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
   describe('calcularPrioridadSugerida', () => {
@@ -16,7 +19,7 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
       expect(resultado.prioridadSugerida).toBe('BAJA');
       expect(resultado.factoresGatillantes).toEqual(
         expect.arrayContaining([
-          expect.stringMatching(/Sin personas vulnerables/i),
+          expect.stringMatching(/Sin afectación humana directa/i),
         ])
       );
     });
@@ -24,6 +27,7 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
     it('sugiere prioridad MEDIA cuando hay núcleo familiar afectado o daño leve en vivienda', () => {
       const resultado = calcularPrioridadSugerida({
         ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+        familias: [],
         nucleoFamiliarTotal: 3,
         cantidadNinos: 1,
         viviendasAfectadas: 1,
@@ -33,19 +37,19 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
       expect(resultado.prioridadSugerida).toBe('MEDIA');
       expect(resultado.factoresGatillantes).toEqual(
         expect.arrayContaining([
-          expect.stringMatching(/Presencia de 1 niño/i),
-          expect.stringMatching(/Núcleo familiar afectado/i),
-          expect.stringMatching(/Vivienda con daño leve/i),
+          expect.stringMatching(/Personas afectadas en el núcleo/i),
+          expect.stringMatching(/Niños afectados/i),
+          expect.stringMatching(/Compromiso de vivienda LEVE/i),
         ])
       );
     });
 
-    it('sugiere prioridad ALTA cuando hay personas con discapacidad, adultos mayores o daño moderado', () => {
+    it('sugiere prioridad ALTA cuando hay personas vulnerables y daño moderado', () => {
       const resultado = calcularPrioridadSugerida({
         ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+        familias: [],
         nucleoFamiliarTotal: 4,
         cantidadAdultosMayores: 1,
-        personasDiscapacitadas: 1,
         aislamientoVial: true,
         nivelCompromisoVivienda: 'MODERADO',
       });
@@ -53,9 +57,9 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
       expect(resultado.prioridadSugerida).toBe('ALTA');
       expect(resultado.factoresGatillantes).toEqual(
         expect.arrayContaining([
-          expect.stringMatching(/Personas con discapacidad afectadas/i),
           expect.stringMatching(/Adultos mayores afectados/i),
           expect.stringMatching(/Aislamiento vial/i),
+          expect.stringMatching(/Compromiso de vivienda MODERADO/i),
         ])
       );
     });
@@ -63,6 +67,7 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
     it('sugiere prioridad CRITICA cuando hay personas electrodependientes, riesgo eléctrico o vivienda inhabitable', () => {
       const resultado = calcularPrioridadSugerida({
         ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+        familias: [],
         personasElectrodependientes: 1,
         riesgoElectrico: true,
         nivelCompromisoVivienda: 'GRAVE_INHABITABLE',
@@ -71,11 +76,31 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
       expect(resultado.prioridadSugerida).toBe('CRITICA');
       expect(resultado.factoresGatillantes).toEqual(
         expect.arrayContaining([
-          expect.stringMatching(/Personas electrodependientes afectadas/i),
-          expect.stringMatching(/Peligro eléctrico activo/i),
-          expect.stringMatching(/Vivienda con daño grave o inhabitable/i),
+          expect.stringMatching(/electrodependientes/i),
+          expect.stringMatching(/Riesgo eléctrico activo/i),
+          expect.stringMatching(/GRAVE \/ INHABITABLE/i),
         ])
       );
+    });
+
+    it('homologa riesgoEstructural aislado a MEDIA (25 pts) igual que sgrai-api y permite decrementar a 0 en familia única', () => {
+      const resEstructural = calcularPrioridadSugerida({
+        ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+        riesgoEstructural: true,
+      });
+      expect(resEstructural.prioridadSugerida).toBe('MEDIA');
+
+      const trasDecremento = calcularPrioridadSugerida({
+        ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+        personasElectrodependientes: 1,
+        familias: [
+          {
+            ...VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0],
+            personasElectrodependientes: 0,
+          },
+        ],
+      });
+      expect(trasDecremento.prioridadSugerida).toBe('BAJA');
     });
     it('no considera requiereApoyoAdicional en el cálculo de prioridad sugerida', () => {
       const resultado = calcularPrioridadSugerida({
@@ -171,6 +196,122 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
         personasElectrodependientes: 4,
       });
       expect(resElectro.success).toBe(false);
+    });
+
+    it('BUG-H31-PWA-04: rechaza RUT con prefijos basura como "RUT: 12.345.678-5", normaliza con formatearRut y limita electrodependientes a 500', () => {
+      expect(validarRutChileno('RUT: 12.345.678-5')).toBe(false);
+      expect(validarRutChileno('12.345.678-5')).toBe(true);
+      expect(formatearRut('12.345.678-k', false)).toBe('12345678-K');
+
+      const resBasura = familiaAfectadaSchema.safeParse({
+        nucleoFamiliarTotal: 2,
+        cantidadNinos: 0,
+        cantidadAdultosMayores: 0,
+        personasDiscapacitadas: 0,
+        personasElectrodependientes: 0,
+        mascotasAfectadas: 0,
+        nivelCompromisoVivienda: 'SIN_DANO',
+        contactoRut: 'RUT: 12.345.678-5',
+      });
+      expect(resBasura.success).toBe(false);
+
+      const resNormalizado = familiaAfectadaSchema.safeParse({
+        nucleoFamiliarTotal: 2,
+        cantidadNinos: 0,
+        cantidadAdultosMayores: 0,
+        personasDiscapacitadas: 0,
+        personasElectrodependientes: 0,
+        mascotasAfectadas: 0,
+        nivelCompromisoVivienda: 'SIN_DANO',
+        contactoRut: '12.345.678-5',
+      });
+      expect(resNormalizado.success).toBe(true);
+      if (resNormalizado.success) {
+        expect(resNormalizado.data.contactoRut).toBe('12345678-5');
+      }
+
+      const resElectro501 = familiaAfectadaSchema.safeParse({
+        nucleoFamiliarTotal: 600,
+        cantidadNinos: 0,
+        cantidadAdultosMayores: 0,
+        personasDiscapacitadas: 0,
+        personasElectrodependientes: 501,
+        mascotasAfectadas: 0,
+        nivelCompromisoVivienda: 'SIN_DANO',
+      });
+      expect(resElectro501.success).toBe(false);
+
+      const errCoherencia = validarCoherenciaFamiliaTerreno(
+        {
+          id: 'f1',
+          nucleoFamiliarTotal: 600,
+          cantidadNinos: 0,
+          cantidadAdultosMayores: 0,
+          personasDiscapacitadas: 0,
+          personasElectrodependientes: 501,
+          mascotasAfectadas: 0,
+          nivelCompromisoVivienda: 'SIN_DANO',
+        },
+        false
+      );
+      expect(errCoherencia.personasElectrodependientes).toContain('500');
+    });
+
+    it('BUG-H31-PWA-08: rechaza personasElectrodependientes > 500 en raíz de asignarPrioridadSchema, valida topes de contacto y detecta placeholders vacíos', () => {
+      const resRaiz600 = asignarPrioridadSchema.safeParse({
+        ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+        familias: [
+          {
+            ...VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0],
+            id: 'fam-1',
+            nucleoFamiliarTotal: 300,
+            personasElectrodependientes: 300,
+          },
+          {
+            ...VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0],
+            id: 'fam-2',
+            nucleoFamiliarTotal: 300,
+            personasElectrodependientes: 300,
+          },
+        ],
+        nucleoFamiliarTotal: 600,
+        personasElectrodependientes: 600,
+        prioridadSugerida: 'CRITICA',
+        prioridad: 'CRITICA',
+      });
+      expect(resRaiz600.success).toBe(false);
+
+      const errLargos = validarCoherenciaFamiliaTerreno(
+        {
+          id: 'fam-larga',
+          referencia: 'r'.repeat(121),
+          nucleoFamiliarTotal: 1,
+          cantidadNinos: 0,
+          cantidadAdultosMayores: 0,
+          personasDiscapacitadas: 0,
+          personasElectrodependientes: 0,
+          mascotasAfectadas: 0,
+          nivelCompromisoVivienda: 'SIN_DANO',
+          contactoNombre: 'n'.repeat(151),
+          contactoTelefono: '9'.repeat(51),
+          contactoRut: '1'.repeat(21),
+        },
+        false
+      );
+      expect(errLargos.referencia).toContain('120');
+      expect(errLargos.contactoNombre).toContain('150');
+      expect(errLargos.contactoTelefono).toContain('50');
+      expect(errLargos.contactoRut).toContain('20');
+
+      expect(
+        esFamiliaVaciaPlaceholder(VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0])
+      ).toBe(true);
+      expect(
+        esFamiliaVaciaPlaceholder({
+          ...VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0],
+          mascotasAfectadas: 1,
+        })
+      ).toBe(false);
     });
   });
 });

@@ -7,9 +7,9 @@ export function validarRutChileno(rut: string): boolean {
     return false;
   }
 
-  const limpio = rut.replace(/[^0-9kK]/g, '').toUpperCase();
+  const limpio = rut.replace(/\./g, '').replace(/-/g, '').trim().toUpperCase();
 
-  if (limpio.length < 8 || limpio.length > 9) {
+  if (!/^\d{7,8}[0-9K]$/.test(limpio)) {
     return false;
   }
 

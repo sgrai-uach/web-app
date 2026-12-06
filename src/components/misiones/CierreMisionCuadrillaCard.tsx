@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useId, useMemo } from 'react';
+import React, { useState, useEffect, useId, useMemo, useRef } from 'react';
 import {
   CheckCircle,
   ClipboardCheck,
@@ -126,9 +126,22 @@ export function CierreMisionCuadrillaCard({
   const [modalConfirmacionAbierto, setModalConfirmacionAbierto] =
     useState<boolean>(false);
 
+  const misionRef = useRef<MisionLocal>(misionActual);
   useEffect(() => {
+    misionRef.current = misionActual;
+  }, [misionActual]);
+
+  const claveCuadrillaRecursos = useMemo(
+    () => JSON.stringify(misionActual.datosAdicionales?.cuadrillaRecursos ?? null),
+    [misionActual.datosAdicionales?.cuadrillaRecursos]
+  );
+
+  useEffect(() => {
+    if (yaEnviado) {
+      return;
+    }
     let cancelado = false;
-    obtenerRecursosDisponiblesCuadrilla(misionActual)
+    obtenerRecursosDisponiblesCuadrilla(misionRef.current)
       .then((lista) => {
         if (!cancelado) {
           setRecursosCatalogo((prev) =>
@@ -144,7 +157,30 @@ export function CierreMisionCuadrillaCard({
     return () => {
       cancelado = true;
     };
-  }, [misionActual]);
+  }, [misionActual.id, yaEnviado, claveCuadrillaRecursos]);
+
+  useEffect(() => {
+    const handleSyncError = (event: Event) => {
+      const customEv = event as CustomEvent<{
+        tipo?: string;
+        misionId?: string;
+        mensaje?: string;
+      }>;
+      const det = customEv.detail;
+      if (det?.tipo === 'CERRAR_FAENA' && det?.misionId === misionActual.id) {
+        setFeedback({
+          tipo: 'error',
+          texto:
+            det.mensaje ||
+            'El cierre de misión enviado sin conexión fue rechazado por el servidor. Corrige los datos y vuelve a enviarlo.',
+        });
+      }
+    };
+    window.addEventListener('sgrai:sync-error', handleSyncError);
+    return () => {
+      window.removeEventListener('sgrai:sync-error', handleSyncError);
+    };
+  }, [misionActual.id]);
 
   const recursosConsumibles = useMemo(
     () => recursosCatalogo.filter((r) => !r.esIndividual),
@@ -256,7 +292,7 @@ export function CierreMisionCuadrillaCard({
               ...item,
               recurso_id: recursoId,
               nombre: recurso?.nombre,
-              unidad: recurso?.unidad || item.unidad || '',
+              unidad: recurso?.unidad || '',
             }
           : item
       ),
@@ -647,7 +683,7 @@ export function CierreMisionCuadrillaCard({
                     recursoSeleccionado?.cantidadDisponible ??
                     0;
                   const excedeStockReferencia =
-                    maxStockReferencia > 0 && fila.cantidad > maxStockReferencia;
+                    Boolean(recursoSeleccionado) && fila.cantidad > maxStockReferencia;
 
                   const opcionesSelect = recursosConsumibles.map((rec) => {
                     const usadoEnOtraFila = form.materiales_consumidos.some(
@@ -701,7 +737,7 @@ export function CierreMisionCuadrillaCard({
                         </span>
                         <StepperNumericoReporte
                           valor={fila.cantidad}
-                          min={0.5}
+                          min={1}
                           max={10000}
                           step={1}
                           disabled={deshabilitado || guardando}

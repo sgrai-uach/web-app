@@ -24,6 +24,7 @@ export interface UseMisionesSocketOptions {
   onMisionActualizada?: (payload?: unknown) => void;
   habilitado?: boolean;
   intervaloPollingMs?: number;
+  vibrarAlAsignar?: boolean;
 }
 
 export function useMisionesSocket({
@@ -31,9 +32,12 @@ export function useMisionesSocket({
   onMisionActualizada,
   habilitado = true,
   intervaloPollingMs = 30000,
+  vibrarAlAsignar = true,
 }: UseMisionesSocketOptions = {}) {
   const { usuario, token, esPatrulla, esCuadrilla } = useAuth();
   const [conectado, setConectado] = useState<boolean>(false);
+  const [ultimaMisionAsignada, setUltimaMisionAsignada] =
+    useState<MisionAsignadaSocketPayload | null>(null);
 
   const callbacksRef = useRef({ onNuevaMision, onMisionActualizada });
   useEffect(() => {
@@ -89,6 +93,17 @@ export function useMisionesSocket({
         }
       }
 
+      setUltimaMisionAsignada(payload);
+
+      // Vibración háptica institucional (H35)
+      if (vibrarAlAsignar && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        try {
+          navigator.vibrate([200, 100, 200]);
+        } catch {
+          // Silencioso en navegadores sin soporte de vibración
+        }
+      }
+
       callbacksRef.current.onNuevaMision?.(payload);
       callbacksRef.current.onMisionActualizada?.(payload);
 
@@ -122,7 +137,7 @@ export function useMisionesSocket({
       socket.off('mision:actualizada', handleMisionActualizada);
       socket.off('mision:rechazada', handleMisionActualizada);
     };
-  }, [habilitado, roomName, token, unidadId, unidadTipo]);
+  }, [habilitado, roomName, token, unidadId, unidadTipo, vibrarAlAsignar]);
 
   // Capa 2: Refresco al reanudar primer plano / foco
   useEffect(() => {
@@ -164,6 +179,8 @@ export function useMisionesSocket({
 
   return {
     conectado,
+    ultimaMisionAsignada,
+    descartarUltimaMision: () => setUltimaMisionAsignada(null),
   };
 }
 

@@ -1,4 +1,4 @@
-import type { paths } from '@/types/api-generated';
+import type { components, paths } from '@/types/api-generated';
 
 /**
  * Tipos para persistencia local e IndexedDB (Offline-First)
@@ -14,11 +14,30 @@ export type AccionOutboxTipo =
   | 'SUBIR_EVIDENCIA'
   | 'SOLICITAR_APOYO'
   | 'CERRAR_FAENA'
+  | 'REPORTAR_CIERRE_RECUPERACION'
   | 'ACK_NOTIFICACION';
+
+type MisionDetalleRecuperacionApi = NonNullable<
+  NonNullable<
+    paths['/api/misiones/{id}']['get']['responses'][200]['content']['application/json']['data']
+  >['recuperacion']
+>;
+
+export type RecursoRecuperacionMisionItem =
+  MisionDetalleRecuperacionApi['recursos'][number];
+
+export type ReportePatrullaRecuperacionLocal = NonNullable<
+  MisionDetalleRecuperacionApi['reportePatrulla']
+>;
+
+export type RecuperacionMisionDetalleLocal = MisionDetalleRecuperacionApi;
 
 /**
  * Payload validado contra el contrato OpenAPI generado antes de encolarse en IndexedDB (GEMINI.md §5.3).
  */
+export type ReportarCierreRecuperacionPayload =
+  components['schemas']['ReportarCierreRecuperacionInput'];
+
 export type AceptarMisionPayload = NonNullable<
   paths['/api/misiones/{id}/aceptar']['post']['requestBody']
 >['content']['application/json'];
@@ -82,10 +101,15 @@ export interface MisionBitacoraHitoLocal {
   registradoPorNombre?: string | null;
 }
 
+export type TipoMisionOperativa = NonNullable<
+  paths['/api/misiones']['get']['responses'][200]['content']['application/json']['data'][number]['tipoMision']
+>;
+
 export interface MisionLocal {
   id: string;
   incidenteId: string;
   codigoIncidente: string;
+  tipoMision?: TipoMisionOperativa | string;
   tipologia: string;
   direccion: string;
   coordenadas?: {
@@ -97,6 +121,7 @@ export interface MisionLocal {
   fechaDespacho: string;
   fechaInicio?: string | null;
   fechaLlegada?: string | null;
+  fechaCierre?: string | null;
   notificacionId?: string | null;
   trazabilidadNotificacion?: 'PENDIENTE_ENVIO' | 'ENVIADA' | 'RECIBIDA' | 'LEIDA' | null;
   sincronizacionPendiente?: boolean;
@@ -111,18 +136,11 @@ export interface CatalogoLocal {
   actualizadoEn: string;
 }
 
-export interface TipoIncidenteCatalogoItem {
-  id: string;
-  nombre: string;
-  descripcion: string | null;
-  activo: boolean;
-}
+export type TipoIncidenteCatalogoItem = components['schemas']['TipoIncidenteCatalogoItem'];
 
-export interface ReclasificarTipologiaPayload {
-  tipoIncidenteId: string;
-  justificacion: string;
-  misionId?: string;
-}
+export type ReclasificarTipologiaPayload = NonNullable<
+  paths['/api/incidentes/{id}/tipologia']['patch']['requestBody']
+>['content']['application/json'];
 
 export type PrioridadIncidente = 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA';
 
@@ -142,6 +160,9 @@ export interface FamiliaAfectadaItem {
   personasElectrodependientes: number;
   mascotasAfectadas: number;
   nivelCompromisoVivienda: NivelCompromisoVivienda;
+  contactoNombre?: string;
+  contactoTelefono?: string;
+  contactoRut?: string;
 }
 
 export interface EvaluacionTerrenoPrioridadForm {
@@ -183,14 +204,13 @@ export interface ReportePrioridadTerrenoLocal {
   sincronizado: boolean;
 }
 
-export interface AsignarPrioridadPayload extends EvaluacionTerrenoPrioridadForm {
-  prioridad: PrioridadIncidente;
-  prioridadSugerida: PrioridadIncidente;
-  justificacionPrioridad: string;
-  factoresGatillantes: string[];
-  misionId?: string;
-  versionReporte: number;
-}
+export type CalcularPrioridadPayload = NonNullable<
+  paths['/api/incidentes/{id}/prioridad/calcular']['post']['requestBody']
+>['content']['application/json'];
+
+export type AsignarPrioridadPayload = NonNullable<
+  paths['/api/incidentes/{id}/prioridad']['patch']['requestBody']
+>['content']['application/json'];
 
 export type DictamenAtencion = 'REQUIERE_CUADRILLA' | 'NO_ABORDABLE';
 
@@ -213,11 +233,12 @@ export interface ReporteVerificacionTerrenoForm {
   dictamen: DictamenAtencion;
   motivo_no_abordable: string;
   resumen_tecnico: string;
-  estado_terreno?: EstadoTerrenoVerificacion;
+  estado_terreno: EstadoTerrenoVerificacion;
   personas_afectadas: number;
   danos_estimados: string;
   observaciones: string;
   requiere_asistencia_social: boolean;
+  familias?: FamiliaAfectadaItem[];
   adjuntoIds: string[];
   adjuntos: AdjuntoReportePreliminar[];
 }
@@ -233,6 +254,59 @@ export interface ReporteVerificacionTerrenoLocal extends ReporteVerificacionTerr
 export type CrearReporteVerificacionPayload = NonNullable<
   paths['/api/misiones/{id}/reporte']['post']['requestBody']
 >['content']['application/json'];
+
+// ========================================================
+// HU-33: Misiones de Prevención y Recursos Logísticos Asignados
+// ========================================================
+
+export type EventoPrevencionDetalleApi =
+  paths['/api/eventos-atp/prevencion/{id}']['get']['responses'][200]['content']['application/json']['data'];
+
+export type RecursoAsignadoPrevencionApi =
+  EventoPrevencionDetalleApi['recursosAsignados'][number];
+
+export type AsignarRecursosPrevencionResponseData =
+  paths['/api/eventos-atp/prevencion/{id}/recursos']['post']['responses'][200]['content']['application/json']['data'];
+
+export interface RecursoPrevencionLocal {
+  id?: string;
+  recursoId: string;
+  nombre: string;
+  esIndividual: boolean;
+  cantidadAsignada: number;
+  cantidadEnUso?: number;
+  estadoRecurso?: string;
+  unidad?: string | null;
+  misionId?: string | null;
+  creadoEn?: string;
+}
+
+export interface PuntoCriticoPrevencionLocal {
+  id: string;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  tipoRiesgo?: string | null;
+  prioridad?: string | null;
+  latitud?: number | null;
+  longitud?: number | null;
+  delegacionNombre?: string | null;
+}
+
+export interface EventoPrevencionResumenLocal {
+  id: string;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  sector?: string | null;
+  direccionTexto?: string | null;
+  estado?: string | null;
+  prioridad?: string | null;
+  latitud?: number | null;
+  longitud?: number | null;
+  delegacionNombre?: string | null;
+  fechaEstimadaFin?: string | null;
+}
 
 // ========================================================
 // HU-68: Cierre de Misión e Informe Técnico Final de Cuadrilla
@@ -334,6 +408,3 @@ export interface SolicitudApoyoLocal extends SolicitudApoyoCuadrillaForm {
   creadoEn: string;
   sincronizado: boolean;
 }
-
-
-

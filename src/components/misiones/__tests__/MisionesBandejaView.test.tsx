@@ -13,7 +13,11 @@ vi.mock('@/hooks/useMisionesSocket');
 describe('MisionesBandejaView — Bandeja Unificada Patrulla / Cuadrilla', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(socketHook.useMisionesSocket).mockReturnValue({ conectado: true });
+    vi.mocked(socketHook.useMisionesSocket).mockReturnValue({
+      conectado: true,
+      ultimaMisionAsignada: null,
+      descartarUltimaMision: vi.fn(),
+    });
   });
 
   it('muestra el código de misión en cuadrilla para distinguir reasignación sobre el mismo incidente y refresca ante eventos', async () => {

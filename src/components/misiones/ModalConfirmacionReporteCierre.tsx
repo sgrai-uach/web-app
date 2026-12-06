@@ -9,17 +9,26 @@ import {
   ConfirmacionResumenJustificacion,
 } from '@/components/common/ConfirmacionResumen';
 import { Chip } from '@/components/ui/Chip';
-import { formatearDictamenAtencion } from '@/lib/utils/formatters';
-import type { DictamenAtencion } from '@/types/offline';
+import {
+  formatearDictamenAtencion,
+  formatearEstadoTerreno,
+} from '@/lib/utils/formatters';
+import type {
+  DictamenAtencion,
+  EstadoTerrenoVerificacion,
+  FamiliaAfectadaItem,
+} from '@/types/offline';
 import styles from './ModalConfirmacionReporteCierre.module.css';
 
 export interface ModalConfirmacionReporteCierreProps {
   abierto: boolean;
   dictamen: DictamenAtencion;
   motivoNoAbordable?: string;
+  estadoTerreno?: EstadoTerrenoVerificacion;
   resumenTecnico: string;
   personasAfectadas: number;
   requiereAsistenciaSocial: boolean;
+  familias?: FamiliaAfectadaItem[];
   cargando?: boolean;
   alConfirmar: () => void;
   alCancelar: () => void;
@@ -29,9 +38,11 @@ export function ModalConfirmacionReporteCierre({
   abierto,
   dictamen,
   motivoNoAbordable,
+  estadoTerreno,
   resumenTecnico,
   personasAfectadas,
   requiereAsistenciaSocial,
+  familias = [],
   cargando = false,
   alConfirmar,
   alCancelar,
@@ -70,13 +81,38 @@ export function ModalConfirmacionReporteCierre({
           </Chip>
         </ConfirmacionResumenFila>
 
+        {estadoTerreno && (
+          <ConfirmacionResumenFila etiqueta="Estado del Terreno">
+            {formatearEstadoTerreno(estadoTerreno)}
+          </ConfirmacionResumenFila>
+        )}
+
         <ConfirmacionResumenFila etiqueta="Personas Damnificadas">
           {personasAfectadas}
         </ConfirmacionResumenFila>
 
-        <ConfirmacionResumenFila etiqueta="Asistencia Social (FIBE)">
-          {requiereAsistenciaSocial ? 'Solicitada' : 'No requerida'}
+        <ConfirmacionResumenFila etiqueta="Asistencia Social (Posterior FIBE)">
+          {requiereAsistenciaSocial ? 'Solicitada (antecedentes preliminares)' : 'No requerida'}
         </ConfirmacionResumenFila>
+
+        {familias.length > 0 && (
+          <ConfirmacionResumenFila etiqueta="Catastro Preliminar por Familia">
+            <span>
+              {familias.length}{' '}
+              {familias.length === 1 ? 'familia declarada' : 'familias declaradas'}
+              {familias.some((f) => f.contactoNombre?.trim())
+                ? ` (${familias
+                    .map((f, idx) =>
+                      f.contactoNombre?.trim()
+                        ? `#${idx + 1}: ${f.contactoNombre.trim()}`
+                        : null
+                    )
+                    .filter(Boolean)
+                    .join(' · ')})`
+                : ''}
+            </span>
+          </ConfirmacionResumenFila>
+        )}
 
         <ConfirmacionResumenJustificacion
           etiqueta="Resumen Técnico"

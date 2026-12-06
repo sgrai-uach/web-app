@@ -143,11 +143,12 @@ describe('EvaluacionPrioridadCard (H38)', () => {
       />
     );
 
-    // Activar switch de riesgo eléctrico
+    // Activar switch de riesgo eléctrico y compromiso Grave / Inhabitable (20 + 45 = 65 pts -> Crítica)
     const switchElectrico = screen.getByRole('switch', {
       name: /Riesgo eléctrico activo/i,
     });
     fireEvent.click(switchElectrico);
+    fireEvent.click(screen.getByRole('radio', { name: /Grave \/ Inhabitable/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId('badge-prioridad-sugerida')).toHaveTextContent(
@@ -406,6 +407,131 @@ describe('EvaluacionPrioridadCard (H38)', () => {
 
     expect(screen.queryByText('Familia #2')).not.toBeInTheDocument();
     expect(screen.getByText('1 Hogar / Vivienda')).toBeInTheDocument();
+  });
+
+  it('consolida compromiso habitacional máximo entre múltiples familias y respeta maxLength=100 en referencia', () => {
+    render(
+      <EvaluacionPrioridadCard
+        incidenteId={misionMock.incidenteId}
+        misionActual={misionMock}
+      />
+    );
+
+    const refInput = screen.getByLabelText(/Referencia para Familia #1/i);
+    expect(refInput).toHaveAttribute('maxlength', '100');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Añadir otra familia afectada/i })
+    );
+
+    const botonesGrave = screen.getAllByRole('radio', { name: /Grave \/ Inhabitable/i });
+    fireEvent.click(botonesGrave[1]);
+
+    expect(screen.getByTestId('badge-prioridad-sugerida')).toHaveTextContent(/MEDIA|ALTA|CRITICA/i);
+    expect(screen.getByText(/Compromiso de vivienda GRAVE \/ INHABITABLE/i)).toBeInTheDocument();
+  });
+
+  it('aplica debounce y no dispara solicitarCalculoPrioridad al escribir en detalles adicionales', async () => {
+    vi.useFakeTimers();
+    const spyCalculo = vi.mocked(prioridadService.solicitarCalculoPrioridad);
+    spyCalculo.mockClear();
+
+    render(
+      <EvaluacionPrioridadCard
+        incidenteId={misionMock.incidenteId}
+        misionActual={misionMock}
+      />
+    );
+
+    await vi.advanceTimersByTimeAsync(400);
+    const llamadasIniciales = spyCalculo.mock.calls.length;
+
+    const detalles = screen.getByLabelText(/Detalles adicionales del reporte/i);
+    fireEvent.change(detalles, { target: { value: 'Texto libre de observación' } });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(spyCalculo.mock.calls.length).toBe(llamadasIniciales);
+    vi.useRealTimers();
+  });
+
+  it('BUG-H31-PWA-02: recalcula totales y prioridad sugerida al decrementar contadores de 1 sola familia (ALTA -> MEDIA)', () => {
+    render(
+      <EvaluacionPrioridadCard
+        incidenteId={misionMock.incidenteId}
+        misionActual={misionMock}
+      />
+    );
+
+    const btnAumNucleo = screen.getByRole('button', {
+      name: /Aumentar Tamaño núcleo familiar Familia #1/i,
+    });
+    const btnAumNinos = screen.getByRole('button', {
+      name: /Aumentar Cantidad de niños Familia #1/i,
+    });
+    const btnAumDiscap = screen.getByRole('button', {
+      name: /Aumentar Personas con discapacidad Familia #1/i,
+    });
+    const btnDisNucleo = screen.getByRole('button', {
+      name: /Disminuir Tamaño núcleo familiar Familia #1/i,
+    });
+    const btnDisDiscap = screen.getByRole('button', {
+      name: /Disminuir Personas con discapacidad Familia #1/i,
+    });
+
+    // Subir núcleo a 4, niños a 2 y discapacidad a 1 -> Alta
+    for (let i = 0; i < 4; i++) fireEvent.click(btnAumNucleo);
+    for (let i = 0; i < 2; i++) fireEvent.click(btnAumNinos);
+    fireEvent.click(btnAumDiscap);
+    expect(screen.getByTestId('badge-prioridad-sugerida')).toHaveTextContent(/Alta/i);
+
+    // Decrementar discapacidad a 0 y núcleo a 3 (dejando 2 niños) -> Media (antes se congelaba)
+    fireEvent.click(btnDisDiscap);
+    fireEvent.click(btnDisNucleo);
+    expect(screen.getByTestId('valor-nucleoFamiliarTotal')).toHaveTextContent('3');
+    expect(screen.getByTestId('valor-cantidadNinos')).toHaveTextContent('2');
+    expect(screen.getByTestId('badge-prioridad-sugerida')).toHaveTextContent(/Media/i);
+  });
+
+  it('BUG-H31-PWA-04: bloquea abrir el modal de confirmación si una familia tiene RUT preliminar inválido', () => {
+    render(
+      <EvaluacionPrioridadCard
+        incidenteId={misionMock.incidenteId}
+        misionActual={misionMock}
+      />
+    );
+
+    const rutInput = screen.getByLabelText(/RUT preliminar \(Opcional\)/i);
+    fireEvent.change(rutInput, { target: { value: '12.345.678-0' } });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Confirmar prioridad y enviar reporte/i })
+    );
+
+    expect(screen.getAllByRole('alert').some((el) => el.textContent?.includes('RUT preliminar'))).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('BUG-H31-PWA-08: bloquea abrir el modal de confirmación si contactoNombre supera 150 caracteres o si la suma de electrodependientes supera 500', () => {
+    render(
+      <EvaluacionPrioridadCard
+        incidenteId={misionMock.incidenteId}
+        misionActual={misionMock}
+      />
+    );
+
+    const nombreInput = screen.getByLabelText(/Nombre de contacto/i);
+    fireEvent.change(nombreInput, { target: { value: 'X'.repeat(151) } });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Confirmar prioridad y enviar reporte/i })
+    );
+
+    expect(
+      screen
+        .getAllByRole('alert')
+        .some((el) => el.textContent?.includes('150 caracteres'))
+    ).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

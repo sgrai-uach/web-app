@@ -4,13 +4,13 @@ import {
   getSocket,
   conectarSocket,
   desconectarSocket,
-  resolverUrlSocketTerreno,
+  unirseASalaPatrulla,
+  salirDeSalaPatrulla,
+  emitirAckNotificacionSocket,
 } from '../socketClient';
 
 const mockSocket = {
   connected: false,
-  active: false,
-  auth: {} as Record<string, unknown>,
   connect: vi.fn(),
   disconnect: vi.fn(),
   on: vi.fn(),
@@ -20,111 +20,85 @@ const mockSocket = {
 
 vi.mock('socket.io-client', () => ({
   io: vi.fn(() => mockSocket),
-  Socket: vi.fn(),
 }));
 
-describe('socketClient Singleton Unificado (Terreno PWA)', () => {
+describe('socketClient — Resolución de origen, autenticación y salas (BUG-INT-PWA-11)', () => {
+  const originalSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
+  const originalApiUrl = process.env.NEXT_PUBLIC_API_URL;
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockSocket.connected = false;
-    mockSocket.active = false;
-    mockSocket.auth = {};
+    delete process.env.NEXT_PUBLIC_SOCKET_URL;
+    delete process.env.NEXT_PUBLIC_API_URL;
     desconectarSocket();
   });
 
   afterEach(() => {
     desconectarSocket();
+    if (originalSocketUrl !== undefined) {
+      process.env.NEXT_PUBLIC_SOCKET_URL = originalSocketUrl;
+    } else {
+      delete process.env.NEXT_PUBLIC_SOCKET_URL;
+    }
+    if (originalApiUrl !== undefined) {
+      process.env.NEXT_PUBLIC_API_URL = originalApiUrl;
+    } else {
+      delete process.env.NEXT_PUBLIC_API_URL;
+    }
   });
 
-  it('crea una instancia única de socket.io al invocar getSocket', () => {
-    const socket1 = getSocket('token-inicial');
-    const socket2 = getSocket('token-inicial');
+  it('resuelve window.location.origin en navegador cuando no se configuran variables NEXT_PUBLIC_* (sin fallback al puerto 3001)', () => {
+    getSocket('jwt-token-valido');
 
-    expect(socketIoClient.io).toHaveBeenCalledTimes(1);
-    expect(socket1).toBe(socket2);
+    expect(socketIoClient.io).toHaveBeenCalledWith(
+      window.location.origin,
+      expect.objectContaining({
+        path: '/socket.io/',
+        auth: { token: 'jwt-token-valido' },
+      })
+    );
+    expect(socketIoClient.io).not.toHaveBeenCalledWith(
+      'http://localhost:3001',
+      expect.anything()
+    );
   });
 
-  it('actualiza auth.token y reconecta si el JWT cambia en una sesión activa', () => {
+  it('prioriza NEXT_PUBLIC_SOCKET_URL sobre NEXT_PUBLIC_API_URL y window.location.origin', () => {
+    process.env.NEXT_PUBLIC_SOCKET_URL = 'https://terreno.valdivia.cl';
+    process.env.NEXT_PUBLIC_API_URL = 'http://localhost:4001';
+
+    conectarSocket('jwt-prod');
+
+    expect(socketIoClient.io).toHaveBeenCalledWith(
+      'https://terreno.valdivia.cl',
+      expect.objectContaining({
+        auth: { token: 'jwt-prod' },
+      })
+    );
+    expect(mockSocket.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('emite join/unirse y leave/salir correctamente para la sala de patrulla', () => {
     mockSocket.connected = true;
-    mockSocket.auth = { token: 'token-viejo' };
+    getSocket('jwt-patrulla');
 
-    conectarSocket('token-viejo');
-    conectarSocket('token-nuevo');
+    unirseASalaPatrulla('pat-99');
+    expect(mockSocket.emit).toHaveBeenCalledWith('join', 'patrulla:pat-99');
+    expect(mockSocket.emit).toHaveBeenCalledWith('unirse', 'patrulla:pat-99');
 
-    expect(mockSocket.auth).toEqual({ token: 'token-nuevo' });
-    expect(mockSocket.disconnect).toHaveBeenCalledTimes(1);
-    expect(mockSocket.connect).toHaveBeenCalledTimes(1);
+    salirDeSalaPatrulla('pat-99');
+    expect(mockSocket.emit).toHaveBeenCalledWith('leave', 'patrulla:pat-99');
+    expect(mockSocket.emit).toHaveBeenCalledWith('salir', 'patrulla:pat-99');
   });
 
-  it('desconecta y resetea el singleton al invocar desconectarSocket', () => {
-    getSocket('token-1');
-    desconectarSocket();
-
-    expect(mockSocket.disconnect).toHaveBeenCalledTimes(1);
-
-    getSocket('token-2');
-    expect(socketIoClient.io).toHaveBeenCalledTimes(2);
-  });
-
-  it('usa window.location.origin cuando no existen variables de entorno explícitas de socket/API', () => {
-    const prevSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
-    const prevApiUrl = process.env.NEXT_PUBLIC_API_URL;
-    delete process.env.NEXT_PUBLIC_SOCKET_URL;
-    delete process.env.NEXT_PUBLIC_API_URL;
-
-    try {
-      getSocket('token-origin');
-      expect(socketIoClient.io).toHaveBeenCalledWith(
-        window.location.origin,
-        expect.any(Object)
-      );
-    } finally {
-      if (prevSocketUrl !== undefined) {
-        process.env.NEXT_PUBLIC_SOCKET_URL = prevSocketUrl;
-      }
-      if (prevApiUrl !== undefined) {
-        process.env.NEXT_PUBLIC_API_URL = prevApiUrl;
-      }
-    }
-  });
-
-  it('reemplaza localhost por hostname LAN actual cuando se accede desde otro host y reconecta si cambia token en socket activo', () => {
-    const prevSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
-    const prevLocation = window.location;
-    process.env.NEXT_PUBLIC_SOCKET_URL = 'http://localhost:4001';
-
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: {
-        ...prevLocation,
-        hostname: '192.168.1.50',
-        origin: 'http://192.168.1.50:3002',
-      },
-    });
-
-    try {
-      expect(resolverUrlSocketTerreno()).toBe('http://192.168.1.50:4001');
-    } finally {
-      Object.defineProperty(window, 'location', {
-        configurable: true,
-        value: prevLocation,
-      });
-      if (prevSocketUrl !== undefined) {
-        process.env.NEXT_PUBLIC_SOCKET_URL = prevSocketUrl;
-      } else {
-        delete process.env.NEXT_PUBLIC_SOCKET_URL;
-      }
-    }
-
+  it('retorna error controlado en emitirAckNotificacionSocket si el socket no está conectado', async () => {
     mockSocket.connected = false;
-    mockSocket.active = true;
-    mockSocket.auth = { token: 'token-a' };
+    getSocket('jwt-patrulla');
 
-    getSocket('token-a');
-    conectarSocket('token-b');
-
-    expect(mockSocket.auth).toEqual({ token: 'token-b' });
-    expect(mockSocket.disconnect).toHaveBeenCalledTimes(1);
-    expect(mockSocket.connect).toHaveBeenCalledTimes(1);
+    const res = await emitirAckNotificacionSocket('notif-1', 'RECIBIDA');
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/no conectado/i);
   });
 });
+

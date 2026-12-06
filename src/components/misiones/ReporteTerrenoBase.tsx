@@ -313,22 +313,55 @@ export function StepperNumericoReporte({
   ariaLabelDecrementar,
   ariaLabelIncrementar,
 }: StepperNumericoReporteProps) {
+  const [textoInput, setTextoInput] = React.useState<string>(() => String(valor));
+  const enEdicionRef = React.useRef<boolean>(false);
+
+  React.useEffect(() => {
+    if (!enEdicionRef.current) {
+      setTextoInput(String(valor));
+    }
+  }, [valor]);
+
   const redondear = (num: number) => Math.round(num * 100) / 100;
 
   const ajustar = (delta: number) => {
     const siguiente = redondear(Math.max(min, Math.min(max, valor + delta)));
+    enEdicionRef.current = false;
+    setTextoInput(String(siguiente));
     onChange(siguiente);
   };
 
   const handleInputChange = (raw: string) => {
+    enEdicionRef.current = true;
+    setTextoInput(raw);
     if (raw === '') {
-      onChange(min);
       return;
     }
     const parsed = Number.parseFloat(raw);
     if (!Number.isNaN(parsed)) {
       onChange(redondear(Math.max(0, Math.min(max, parsed))));
     }
+  };
+
+  const handleInputBlur = () => {
+    enEdicionRef.current = false;
+    const rawLimpio = textoInput.trim();
+    if (rawLimpio === '') {
+      const normalizado = redondear(min);
+      setTextoInput(String(normalizado));
+      onChange(normalizado);
+      return;
+    }
+    const parsed = Number.parseFloat(rawLimpio);
+    if (Number.isNaN(parsed)) {
+      const normalizado = redondear(min);
+      setTextoInput(String(normalizado));
+      onChange(normalizado);
+      return;
+    }
+    const acotado = redondear(Math.max(min, Math.min(max, parsed)));
+    setTextoInput(String(acotado));
+    onChange(acotado);
   };
 
   return (
@@ -351,10 +384,11 @@ export function StepperNumericoReporte({
           min={min}
           max={max}
           step={step}
-          value={valor}
+          value={textoInput}
           disabled={disabled}
           aria-label={ariaLabelInput}
           onChange={(e) => handleInputChange(e.target.value)}
+          onBlur={handleInputBlur}
           className={styles.stepperNumberInput}
         />
 
@@ -414,4 +448,3 @@ export function NotaInformativaReporte({
     </div>
   );
 }
-
