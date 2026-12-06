@@ -1295,4 +1295,151 @@ describe('useConnectivity hook', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('sincroniza REPORTAR_CIERRE_RECUPERACION en 200 OK actualizando reportePatrulla local', async () => {
+    const misionId = 'mis-rec-200';
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+      id: misionId,
+      incidenteId: '',
+      codigoIncidente: 'MIS-REC-200',
+      tipoMision: 'RECUPERACION',
+      tipologia: 'Recuperación operativa',
+      direccion: 'Collico',
+      prioridad: 'ALTA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-12-01T10:00:00.000Z',
+      actualizadoEn: '2026-12-01T10:00:00.000Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        recuperacion: {
+          id: 'rec-200',
+          codigo: 'REC-200',
+          estado: 'EN_EJECUCION',
+          sector: 'Collico',
+          recursos: [],
+          reportePatrulla: {
+            resumen: 'Resumen offline pendiente',
+            consumos: [],
+            reportadoEn: '2026-12-01T10:10:00.000Z',
+            reportadoPor: null,
+          },
+        },
+      },
+    });
+
+    const reporteServidor = {
+      resumen: 'Resumen offline pendiente',
+      consumos: [],
+      reportadoEn: '2026-12-01T10:12:00.000Z',
+      reportadoPor: { id: 'u-1', nombre: 'Mario Patrullero' },
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'Reporte de cierre enviado al Centro de Mando.',
+            data: {
+              misionId,
+              recuperacionId: 'rec-200',
+              reportePatrulla: reporteServidor,
+              hito: {
+                id: 'hito-rec-200',
+                hito: 'REPORTE_CIERRE_RECUPERACION',
+                descripcion: 'Patrulla reportó cierre de operativo en terreno.',
+                registradoPorId: 'u-1',
+                latitud: null,
+                longitud: null,
+                creadoEn: '2026-12-01T10:12:00.000Z',
+              },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementationOnce(async (cb) => {
+      const ok = await cb({
+        id: 'out-rec-200',
+        tipo: 'REPORTAR_CIERRE_RECUPERACION',
+        url: `/api/misiones/${misionId}/reportar-cierre-recuperacion`,
+        metodo: 'POST',
+        payload: { resumenCierre: 'Resumen offline pendiente', consumos: [] },
+        timestamp: '2026-12-01T10:10:00.000Z',
+        intentos: 0,
+      });
+      expect(ok).toBe(true);
+      return { total: 1, exitosas: 1, fallidas: 0 };
+    });
+
+    const { result } = renderHook(() => useConnectivity());
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: misionId,
+        sincronizacionPendiente: false,
+        datosAdicionales: expect.objectContaining({
+          recuperacion: expect.objectContaining({
+            reportePatrulla: reporteServidor,
+          }),
+        }),
+      })
+    );
+  });
+
+  it('revierte reporte optimista y emite sgrai:sync-error cuando REPORTAR_CIERRE_RECUPERACION recibe 409', async () => {
+    const misionId = 'mis-rec-409';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ message: 'El operativo ya fue cerrado por Centro de Mando.' }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementationOnce(async (cb) => {
+      const ok = await cb({
+        id: 'out-rec-409',
+        tipo: 'REPORTAR_CIERRE_RECUPERACION',
+        url: `/api/misiones/${misionId}/reportar-cierre-recuperacion`,
+        metodo: 'POST',
+        payload: { resumenCierre: 'Resumen offline rechazado', consumos: [] },
+        timestamp: '2026-12-01T10:10:00.000Z',
+        intentos: 0,
+      });
+      expect(ok).toBe(true);
+      return { total: 1, exitosas: 1, fallidas: 0 };
+    });
+
+    const syncErrorSpy = vi.fn();
+    const outboxSyncedSpy = vi.fn();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    window.addEventListener('sgrai:sync-error', syncErrorSpy);
+    window.addEventListener('sgrai:outbox-synced', outboxSyncedSpy);
+
+    const { result } = renderHook(() => useConnectivity());
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(offlineQueue.revertirReporteRecuperacionOptimista).toHaveBeenCalledWith(
+      misionId
+    );
+    expect(offlineQueue.eliminarAccionOutbox).toHaveBeenCalledWith('out-rec-409');
+    expect(obtenerDetalleMision).toHaveBeenCalledWith(misionId);
+    expect(syncErrorSpy).toHaveBeenCalledTimes(1);
+    expect(outboxSyncedSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    warnSpy.mockRestore();
+    window.removeEventListener('sgrai:sync-error', syncErrorSpy);
+    window.removeEventListener('sgrai:outbox-synced', outboxSyncedSpy);
+  });
 });

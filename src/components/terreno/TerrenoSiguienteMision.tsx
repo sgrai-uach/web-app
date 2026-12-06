@@ -104,8 +104,8 @@ export function TerrenoSiguienteMision() {
             {!tieneUnidadAsignada || estadoAsignacion === 'SIN_ASIGNACION'
               ? 'Sin asignación operativa. Comunícate con el Centro de Mando.'
               : estadoAsignacion === 'DESACTIVADA'
-              ? 'Unidad inactiva en modo de solo lectura.'
-              : 'Sin misiones en curso actualmente.'}
+                ? 'Unidad inactiva en modo de solo lectura.'
+                : 'Sin misiones en curso actualmente.'}
           </span>
         </div>
       </div>

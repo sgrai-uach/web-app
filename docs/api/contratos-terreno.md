@@ -515,9 +515,88 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
      ```
    - **Efecto en PWA:** `useTerrenoSocket` actualiza la caché local y despacha `sgrai:mision-sincronizada` para refrescar la disponibilidad de la unidad tras cierre o rechazo de misión.
 
+4. **Conclusión de Operativo de Recuperación (H75):**
+   - Cuando el Encargado decreta el cierre (`POST /api/eventos-atp/recuperacion/{id}/cerrar` desde `sgrai-web`), `sgrai-api` emite hacia la sala `patrulla:{patrullaId}`:
+     - `mision:actualizada` con estado `COMPLETADA`.
+     - `patrulla:actualizada` (con el estado vigente de la patrulla, por ejemplo `DISPONIBLE` si no tiene otras misiones activas).
+     - `recuperacion:actualizada` con el resumen de cierre del operativo.
+   - `useTerrenoSocket` propaga estos eventos mediante `CustomEvent('sgrai:mision-sincronizada')`, refrescando automáticamente la bandeja `/patrulla/misiones`, los componentes de inicio (`TerrenoResumenOperativo`, `TerrenoSiguienteMision`) y el detalle `/patrulla/misiones/[id]`.
+
 ---
 
-## Soporte de Misiones Preventivas de Patrulla (HU-33)
+## 5. Reporte de Cierre de Operativo de Recuperación desde Terreno (H75)
+
+### 5.1 Enviar Reporte de Cierre de Recuperación (Patrulla)
+- **Historia:** H75
+- **Método:** `POST`
+- **Ruta:** `/api/misiones/{id}/reportar-cierre-recuperacion`
+- **Autenticación requerida:** Sí (`Authorization: Bearer <token>`)
+- **Permiso RBAC requerido:** `reportes:crear`
+- **Soporte Offline-First:** Encolado en IndexedDB bajo `AccionOutboxTipo = 'REPORTAR_CIERRE_RECUPERACION'` (`useConnectivity` sincroniza en `200` y realiza rollback + `sgrai:sync-error` ante `400`/`403`/`404`/`409`/`422`).
+
+#### Request Body (`ReportarCierreRecuperacionInput`)
+```json
+{
+  "resumenCierre": "Entrega de 10 planchas de zinc completada en sector Collico.",
+  "consumos": [
+    {
+      "recursoId": "20000000-0000-4000-8000-000000000010",
+      "cantidadConsumida": 10
+    }
+  ],
+  "latitud": -39.8142,
+  "longitud": -73.2459
+}
+```
+- **Reglas de validación:**
+  - `resumenCierre`: obligatorio, `10` a `2000` caracteres.
+  - `consumos`: sin `recursoId` duplicados; `cantidadConsumida >= 0` y `<= cantidadAsignada`; si el recurso tiene `esIndividual: true`, no admite consumo mayor a `0`.
+  - `latitud` / `longitud`: opcionales, pero deben informarse ambas juntas si se incluyen.
+
+#### Response Exitosa (`200 OK`)
+```json
+{
+  "message": "Reporte de cierre enviado al Centro de Mando. Pendiente de confirmación formal.",
+  "data": {
+    "misionId": "10000000-0000-4000-8000-000000000001",
+    "recuperacionId": "30000000-0000-4000-8000-000000000001",
+    "reportePatrulla": {
+      "resumen": "Entrega de 10 planchas de zinc completada en sector Collico.",
+      "consumos": [
+        {
+          "recursoId": "20000000-0000-4000-8000-000000000010",
+          "cantidadConsumida": 10
+        }
+      ],
+      "reportadoEn": "2026-12-01T18:30:00.000Z",
+      "reportadoPor": {
+        "id": "40000000-0000-4000-8000-000000000001",
+        "nombre": "Juan Silva"
+      }
+    },
+    "hito": {
+      "id": "50000000-0000-4000-8000-000000000001",
+      "hito": "REPORTE_CIERRE_RECUPERACION",
+      "descripcion": "Patrulla reportó término de operativo de recuperación en terreno.",
+      "registradoPorId": "40000000-0000-4000-8000-000000000001",
+      "latitud": -39.8142,
+      "longitud": -73.2459,
+      "creadoEn": "2026-12-01T18:30:00.000Z"
+    }
+  }
+}
+```
+
+#### Códigos de Error
+- `400 Bad Request`: datos inválidos, recursos no asignados, consumo excedido o consumo sobre activo `esIndividual: true`.
+- `401 Unauthorized`: token ausente o expirado.
+- `403 Forbidden`: usuario sin permiso `reportes:crear` o misión perteneciente a otra patrulla.
+- `404 Not Found`: misión u operativo de recuperación no encontrado.
+- `409 Conflict`: la misión no está `EN_CURSO` o el operativo ya fue concluido/cancelado.
+
+---
+
+## 6. Soporte de Misiones Preventivas de Patrulla (HU-33)
 
 ### Endpoint de Consulta de Evento Preventivo
 
