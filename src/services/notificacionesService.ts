@@ -18,8 +18,15 @@ import type {
   MisionLocal,
 } from '@/types/offline';
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function esAlertaSinteticaPrevencion(notificacionId?: string | null): boolean {
   return typeof notificacionId === 'string' && notificacionId.startsWith('prev-');
+}
+
+function esUuidValido(notificacionId?: string | null): boolean {
+  return typeof notificacionId === 'string' && UUID_REGEX.test(notificacionId.trim());
 }
 
 // Memoria volátil para deduplicación ultra-rápida síncrona
@@ -81,10 +88,10 @@ export function mapearAlertaAMisionLocal(alerta: MisionAsignadaAlerta): MisionLo
     tipologia:
       alerta.tipoAfectacion ||
       alerta.eventoPrevencionNombre ||
-      (esCuadrilla
-        ? 'Atención de Cuadrilla'
-        : esPrevencion
-          ? 'Prevención territorial'
+      (esPrevencion
+        ? 'Prevención territorial'
+        : esCuadrilla
+          ? 'Atención de Cuadrilla'
           : 'Verificación de Incidente'),
     direccion: alerta.direccion || 'Comuna de Valdivia',
     prioridad: alerta.prioridad,
@@ -290,13 +297,10 @@ export async function procesarPrevencionActualizada(
   return { esDuplicado: duplicado, alerta, mision };
 }
 
-/**
- * Envía el acuse de recibo o lectura vía REST como fallback idempontente (HU-35 §2.2).
- */
-export async function enviarAckHttp(
+async function enviarAckHttpConEstado(
   notificacionId: string,
   estado: 'RECIBIDA' | 'LEIDA'
-): Promise<boolean> {
+): Promise<{ ok: boolean; descartar?: boolean }> {
   try {
     const { response, error } = await apiClient.PATCH(
       '/api/terreno/notificaciones/{id}/estado',
@@ -310,13 +314,28 @@ export async function enviarAckHttp(
       }
     );
 
-    if (error || !response.ok) {
-      return false;
+    if (response && (response.status === 400 || response.status === 403)) {
+      return { ok: false, descartar: true };
     }
-    return true;
+
+    if (error || !response.ok) {
+      return { ok: false };
+    }
+    return { ok: true };
   } catch {
-    return false;
+    return { ok: false };
   }
+}
+
+/**
+ * Envía el acuse de recibo o lectura vía REST como fallback idempontente (HU-35 §2.2).
+ */
+export async function enviarAckHttp(
+  notificacionId: string,
+  estado: 'RECIBIDA' | 'LEIDA'
+): Promise<boolean> {
+  const res = await enviarAckHttpConEstado(notificacionId, estado);
+  return res.ok;
 }
 
 /**
@@ -326,7 +345,8 @@ export async function enviarAckHttp(
  * 3. Persiste la misión en IndexedDB para disponibilidad offline.
  */
 export async function procesarMisionAsignada(
-  alerta: MisionAsignadaAlerta
+  alerta: MisionAsignadaAlerta,
+  opciones?: { permitirAck?: boolean }
 ): Promise<{ esDuplicado: boolean; mision: MisionLocal }> {
   const duplicado = await esNotificacionDuplicada(alerta.notificacionId);
   const mision = mapearAlertaAMisionLocal(alerta);
@@ -351,8 +371,10 @@ export async function procesarMisionAsignada(
     // Si IndexedDB falla, continuar con emisión de ACK
   }
 
-  // Emitir acuse técnico automático 'RECIBIDA' (WebSocket -> REST -> Outbox)
-  await emitirAckRecibida(alerta.notificacionId);
+  // Emitir acuse técnico automático 'RECIBIDA' solo si está habilitado y el ID es UUID real
+  if (opciones?.permitirAck !== false && esUuidValido(alerta.notificacionId)) {
+    await emitirAckRecibida(alerta.notificacionId);
+  }
 
   return { esDuplicado: false, mision };
 }
@@ -361,7 +383,7 @@ export async function procesarMisionAsignada(
  * Emite el acuse técnico 'RECIBIDA' con estrategia híbrida: WebSocket -> REST -> Outbox Offline (HU-35 §3.2).
  */
 export async function emitirAckRecibida(notificacionId: string): Promise<void> {
-  if (esAlertaSinteticaPrevencion(notificacionId)) {
+  if (esAlertaSinteticaPrevencion(notificacionId) || !esUuidValido(notificacionId)) {
     return;
   }
 
@@ -372,8 +394,8 @@ export async function emitirAckRecibida(notificacionId: string): Promise<void> {
   }
 
   // 2. Intento por REST API
-  const okHttp = await enviarAckHttp(notificacionId, 'RECIBIDA');
-  if (okHttp) {
+  const resHttp = await enviarAckHttpConEstado(notificacionId, 'RECIBIDA');
+  if (resHttp.ok || resHttp.descartar) {
     return;
   }
 
@@ -409,7 +431,7 @@ export async function emitirAckLectura(
     // Silenciar
   }
 
-  if (esAlertaSinteticaPrevencion(notificacionId)) {
+  if (esAlertaSinteticaPrevencion(notificacionId) || !esUuidValido(notificacionId)) {
     return;
   }
 
@@ -420,8 +442,8 @@ export async function emitirAckLectura(
   }
 
   // 2. Fallback REST
-  const okHttp = await enviarAckHttp(notificacionId, 'LEIDA');
-  if (okHttp) {
+  const resHttp = await enviarAckHttpConEstado(notificacionId, 'LEIDA');
+  if (resHttp.ok || resHttp.descartar) {
     return;
   }
 

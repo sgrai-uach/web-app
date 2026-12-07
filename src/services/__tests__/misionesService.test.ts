@@ -1247,15 +1247,67 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       const coordsSinGps = await obtenerCoordenadasOpcionales(10);
       expect(coordsSinGps).toEqual({});
     });
+
+    it('mantiene estadoPatrulla EN_RECUPERACION y no fuerza estadoIncidente al aceptar misión RECUPERACION', async () => {
+      const misionRecup = {
+        ...misionDespachada,
+        id: 'mis-rec-01',
+        incidenteId: '',
+        tipoMision: 'RECUPERACION',
+        codigoIncidente: 'REC-2026-0001',
+      };
+
+      vi.mocked(apiClient.POST).mockResolvedValueOnce({
+        data: {
+          message: 'Misión de recuperación aceptada.',
+          data: {
+            mision: {
+              id: 'mis-rec-01',
+              codigo: 'MIS-2026-0099',
+              estado: 'EN_CURSO',
+              tipoMision: 'RECUPERACION',
+              prioridad: 'ALTA',
+              incidenteId: null,
+              patrullaId: 'pat-1',
+              fechaInicio: '2026-11-21T00:10:00.000Z',
+              actualizadoEn: '2026-11-21T00:10:00.000Z',
+            },
+            patrulla: {
+              id: 'pat-1',
+              nombre: 'Patrulla Recuperación Sur',
+              estado: 'EN_RECUPERACION',
+            },
+            incidente: null,
+            hito: {
+              id: 'hito-rec-1',
+              hito: 'MISION_ACEPTADA',
+              descripcion: 'Misión Aceptada por Patrulla',
+              creadoEn: '2026-11-21T00:10:00.000Z',
+            },
+          },
+        },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      } as never);
+
+      const resultado = await aceptarMisionPatrulla('mis-rec-01', {
+        misionActual: misionRecup,
+        coordenadas: {},
+      });
+
+      expect(resultado.mision.estado).toBe('EN_CURSO');
+      expect(resultado.mision.datosAdicionales?.estadoPatrulla).toBe('EN_RECUPERACION');
+      expect(resultado.mision.datosAdicionales?.estadoIncidente).toBeUndefined();
+    });
   });
 
-  describe('aceptarMision — Aceptación de Asignación por Delegado de Cuadrilla (H40)', () => {
+  describe('aceptarMision — Delegado de Cuadrilla (H40)', () => {
     const misionCuadrillaDespachada = {
       id: '70000000-0000-4000-8000-000000000001',
       incidenteId: '30000000-0000-4000-8000-000000000001',
       codigoIncidente: 'INC-2026-0001',
-      tipologia: 'Caída de árbol',
-      direccion: 'Av. Alemania 600, Valdivia',
+      tipologia: 'Árbol caído',
+      direccion: 'Av. Ramón Picarte 1100, Valdivia',
       prioridad: 'ALTA',
       estado: 'DESPACHADA',
       fechaDespacho: '2026-11-22T13:30:00.000Z',
@@ -1266,20 +1318,20 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       actualizadoEn: '2026-11-22T13:30:00.000Z',
     };
 
-    it('invoca POST /api/misiones/{id}/aceptar y actualiza estados canónicos EN_CURSO, EN_MISION y EN_ATENCION (200 OK)', async () => {
-      const mockRespuesta200 = {
+    it('invoca POST /api/misiones/{id}/aceptar para cuadrilla y actualiza estado a EN_CURSO, EN_MISION y EN_ATENCION (200 OK)', async () => {
+      const mockRespuestaCuadrilla200 = {
         message:
           'Asignación de misión aceptada exitosamente. La cuadrilla inicia el desplazamiento y asume la atención del incidente.',
         data: {
           mision: {
-            id: misionCuadrillaDespachada.id,
+            id: '70000000-0000-4000-8000-000000000001',
             codigo: 'MIS-2026-0005',
-            titulo: 'Atención táctica',
-            descripcion: 'Despeje de calzada',
+            titulo: 'Atención táctica - Incidente INC-2026-0001',
+            descripcion: 'Despeje de árbol caído sobre calzada',
             tipoMision: 'ATENCION_CUADRILLA',
             estado: 'EN_CURSO',
             prioridad: 'ALTA',
-            incidenteId: misionCuadrillaDespachada.incidenteId,
+            incidenteId: '30000000-0000-4000-8000-000000000001',
             patrullaId: null,
             cuadrillaId: '50000000-0000-4000-8000-000000000001',
             fechaInicio: '2026-11-22T14:00:00.000Z',
@@ -1293,14 +1345,14 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
           },
           patrulla: null,
           incidente: {
-            id: misionCuadrillaDespachada.incidenteId,
+            id: '30000000-0000-4000-8000-000000000001',
             codigo: 'INC-2026-0001',
             estado: 'EN_ATENCION',
             prioridad: 'ALTA',
           },
           hito: {
             id: '80000000-0000-4000-8000-000000000010',
-            misionId: misionCuadrillaDespachada.id,
+            misionId: '70000000-0000-4000-8000-000000000001',
             hito: 'MISION_ACEPTADA',
             descripcion: 'Asignación Aceptada por Cuadrilla',
             registradoPorId: 'd0000000-0000-4000-8000-000000000001',
@@ -1311,54 +1363,126 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
         },
       };
 
-      vi.mocked(apiClient.POST).mockResolvedValue({
-        data: mockRespuesta200,
+      vi.mocked(apiClient.POST).mockResolvedValueOnce({
+        data: mockRespuestaCuadrilla200,
         error: undefined,
         response: new Response(null, { status: 200 }),
       } as never);
 
       const resultado = await aceptarMision(misionCuadrillaDespachada.id, {
         misionActual: misionCuadrillaDespachada,
-        coordenadas: { latitud: -39.819588, longitud: -73.245209 },
         tipoUnidad: 'cuadrilla',
+        coordenadas: { latitud: -39.819588, longitud: -73.245209 },
       });
 
+      expect(apiClient.POST).toHaveBeenCalledWith('/api/misiones/{id}/aceptar', {
+        params: { path: { id: misionCuadrillaDespachada.id } },
+        body: { latitud: -39.819588, longitud: -73.245209 },
+      });
       expect(resultado.enColaOffline).toBe(false);
       expect(resultado.mision.estado).toBe('EN_CURSO');
+      expect(resultado.mision.fechaInicio).toBe('2026-11-22T14:00:00.000Z');
       expect(resultado.mision.datosAdicionales?.estadoCuadrilla).toBe('EN_MISION');
       expect(resultado.mision.datosAdicionales?.estadoIncidente).toBe('EN_ATENCION');
       expect(resultado.mision.datosAdicionales?.hitoAceptacion).toBe(
         'Asignación Aceptada por Cuadrilla'
       );
       expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(resultado.mision);
+      expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
     });
 
-    it('maneja 409 Conflict idempotente (EN_CURSO) para cuadrilla', async () => {
-      vi.mocked(apiClient.POST).mockResolvedValue({
+    it('maneja 409 Conflict idempotente (/EN_CURSO/i) para cuadrilla dejando EN_MISION y EN_ATENCION', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValueOnce({
         data: undefined,
-        error: { message: 'La misión ya se encuentra EN_CURSO' },
+        error: { message: 'La misión ya se encuentra en estado EN_CURSO.' },
         response: new Response(null, { status: 409 }),
+      } as never);
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          mision: {
+            id: misionCuadrillaDespachada.id,
+            codigo: 'MIS-2026-0005',
+            titulo: 'Atención táctica',
+            tipoMision: 'ATENCION_CUADRILLA',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            fechaInicio: '2026-11-22T14:00:00.000Z',
+            actualizadoEn: '2026-11-22T14:00:00.000Z',
+            incidente: {
+              id: misionCuadrillaDespachada.incidenteId,
+              codigo: 'INC-2026-0001',
+              estado: 'EN_ATENCION',
+              prioridad: 'ALTA',
+              direccion: 'Av. Ramón Picarte 1100, Valdivia',
+              tipoAfectacion: 'Árbol caído',
+            },
+            cuadrilla: {
+              id: '50000000-0000-4000-8000-000000000001',
+              nombre: 'Cuadrilla Vías y Canales 1',
+              estado: 'EN_MISION',
+            },
+            patrulla: null,
+          },
+        } as never,
+        error: undefined,
+        response: new Response(null, { status: 200 }),
       } as never);
 
       const resultado = await aceptarMision(misionCuadrillaDespachada.id, {
         misionActual: misionCuadrillaDespachada,
-        coordenadas: {},
         tipoUnidad: 'cuadrilla',
+        coordenadas: {},
       });
 
       expect(resultado.yaAceptadaPreviamente).toBe(true);
       expect(resultado.mision.estado).toBe('EN_CURSO');
       expect(resultado.mision.datosAdicionales?.estadoCuadrilla).toBe('EN_MISION');
       expect(resultado.mision.datosAdicionales?.estadoIncidente).toBe('EN_ATENCION');
+      expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
     });
 
-    it('encola ACEPTAR_MISION en outbox y guarda estado optimista de cuadrilla cuando está offline', async () => {
-      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    it('lanza MisionServiceError en 403 Forbidden y 409 no idempotente sin encolar en outbox', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValueOnce({
+        data: undefined,
+        error: { message: 'Requiere permiso misiones:terreno:ejecutar' },
+        response: new Response(null, { status: 403 }),
+      } as never);
+
+      await expect(
+        aceptarMision(misionCuadrillaDespachada.id, {
+          misionActual: misionCuadrillaDespachada,
+          tipoUnidad: 'cuadrilla',
+          coordenadas: {},
+        })
+      ).rejects.toThrow(MisionServiceError);
+
+      vi.mocked(apiClient.POST).mockResolvedValueOnce({
+        data: undefined,
+        error: { message: 'La misión está RECHAZADA.' },
+        response: new Response(null, { status: 409 }),
+      } as never);
+
+      await expect(
+        aceptarMision(misionCuadrillaDespachada.id, {
+          misionActual: misionCuadrillaDespachada,
+          tipoUnidad: 'cuadrilla',
+          coordenadas: {},
+        })
+      ).rejects.toThrow(MisionServiceError);
+
+      expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
+    });
+
+    it('encola ACEPTAR_MISION en IndexedDB outbox con estados optimistas de cuadrilla cuando está offline', async () => {
+      Object.defineProperty(navigator, 'onLine', {
+        value: false,
+        configurable: true,
+      });
 
       const resultado = await aceptarMision(misionCuadrillaDespachada.id, {
         misionActual: misionCuadrillaDespachada,
-        coordenadas: { latitud: -39.814, longitud: -73.245 },
         tipoUnidad: 'cuadrilla',
+        coordenadas: { latitud: -39.819588, longitud: -73.245209 },
       });
 
       expect(resultado.enColaOffline).toBe(true);
@@ -1370,7 +1494,7 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
         tipo: 'ACEPTAR_MISION',
         url: `/api/misiones/${misionCuadrillaDespachada.id}/aceptar`,
         metodo: 'POST',
-        payload: { latitud: -39.814, longitud: -73.245 },
+        payload: { latitud: -39.819588, longitud: -73.245209 },
       });
     });
 
@@ -1563,7 +1687,6 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       );
     });
   });
-
   describe('Sincronización de tipología y estado de evaluaciones desde backend', () => {
     it('usa incidenteTipoAfectacion en sincronizarMisiones y deriva tipologiaEvaluada/prioridadEvaluada en obtenerDetalleMision', async () => {
       vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue(undefined);
@@ -2818,6 +2941,173 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       expect(detalle?.sincronizacionPendiente).toBe(true);
       expect(detalle?.datosAdicionales?.fechaCierre).toBe(fechaCierreLocal);
       expect(detalle?.datosAdicionales?.reporteCuadrillaEnviado).toBe(true);
+    });
+
+    it('BUG-H75-PWA-08: preserva recursos de recuperacion del servidor junto con reportePatrulla optimista cuando mantenerOptimista es true', async () => {
+      const misionId = 'mis-rec-opt-1';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        id: misionId,
+        incidenteId: '',
+        codigoIncidente: 'MIS-REC-01',
+        tipoMision: 'RECUPERACION',
+        tipologia: 'Recuperación',
+        direccion: 'Collico',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-12-02T12:00:00.000Z',
+        sincronizacionPendiente: true,
+        actualizadoEn: '2026-12-02T12:20:00.000Z',
+        datosAdicionales: {
+          recuperacion: {
+            id: 'rec-1',
+            codigo: 'REC-01',
+            estado: 'EN_EJECUCION',
+            sector: 'Collico',
+            recursos: [],
+            reportePatrulla: {
+              resumen: 'Reporte optimista offline',
+              consumos: [],
+              reportadoEn: '2026-12-02T12:20:00.000Z',
+              reportadoPor: null,
+            },
+          },
+        },
+      });
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'out-rec-1',
+          tipo: 'REPORTAR_CIERRE_RECUPERACION',
+          url: `/api/misiones/${misionId}/reportar-cierre-recuperacion`,
+          metodo: 'POST',
+          payload: {},
+          timestamp: '2026-12-02T12:20:00.000Z',
+          intentos: 0,
+        },
+      ]);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          message: 'OK',
+          data: {
+            id: misionId,
+            codigo: 'MIS-REC-01',
+            titulo: 'Recuperación Collico',
+            descripcion: 'Entrega de planchas',
+            tipoMision: 'RECUPERACION',
+            prioridad: 'ALTA',
+            estado: 'EN_CURSO',
+            fechaInicio: '2026-12-02T12:05:00.000Z',
+            fechaCierre: null,
+            creadoEn: '2026-12-02T12:00:00.000Z',
+            actualizadoEn: '2026-12-02T12:10:00.000Z',
+            incidente: null,
+            patrulla: { id: 'pat-1', nombre: 'Patrulla 1', estado: 'EN_RECUPERACION' },
+            cuadrilla: null,
+            recuperacion: {
+              id: 'rec-1',
+              codigo: 'REC-01',
+              estado: 'EN_EJECUCION',
+              sector: 'Collico',
+              recursos: [
+                {
+                  recursoId: 'rec-zinc',
+                  nombre: 'Planchas de Zinc',
+                  esIndividual: false,
+                  cantidadAsignada: 20,
+                },
+              ],
+              reportePatrulla: null,
+            },
+            reportesTerreno: [],
+            bitacoraTiempos: [],
+            adjuntos: [],
+            evaluaciones: {},
+          },
+        } as never,
+        error: undefined,
+        response: { ok: true } as Response,
+      });
+
+      const detalle = await obtenerDetalleMision(misionId);
+      const rec = detalle?.datosAdicionales?.recuperacion as {
+        recursos: Array<{ recursoId: string }>;
+        reportePatrulla?: { resumen: string } | null;
+      };
+
+      expect(rec.recursos).toHaveLength(1);
+      expect(rec.recursos[0].recursoId).toBe('rec-zinc');
+      expect(rec.reportePatrulla?.resumen).toBe('Reporte optimista offline');
+    });
+  });
+
+  describe('aceptarMision - idempotencia 409 EN_CURSO (BUG-H40-PWA-03)', () => {
+    it('reconcilia desde el servidor y limpia la nota "(Pendiente de sincronizar)" cuando la mision ya esta EN_CURSO', async () => {
+      const misionId = 'mision-409-idempotente';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: misionId,
+        estado: 'EN_CURSO',
+        tipo: 'ATENCION_CUADRILLA',
+        notas: 'Aceptada en terreno (Pendiente de sincronizar)',
+        datosAdicionales: {
+          sincronizacionPendiente: true,
+        },
+        sincronizacionPendiente: true,
+      } as never);
+
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: undefined,
+        error: { message: 'La misión ya se encuentra EN_CURSO' },
+        response: { ok: false, status: 409 } as Response,
+      } as never);
+
+      vi.mocked(apiClient.GET).mockResolvedValue({
+        data: {
+          mision: {
+            id: misionId,
+            tipo: 'ATENCION_CUADRILLA',
+            estado: 'EN_CURSO',
+            fechaAsignacion: '2026-04-01T10:00:00Z',
+            fechaAceptacion: '2026-04-01T10:05:00Z',
+            notas: 'Aceptada desde servidor',
+            incidente: {
+              id: 'inc-409',
+              codigo: 'INC-2026-0409',
+              direccionTexto: 'Av. Picarte 500',
+              tipoAfectacion: 'CORTE_CALZADA',
+              estado: 'EN_ATENCION',
+              prioridad: 'ALTA',
+              latitud: -39.81,
+              longitud: -73.24,
+              delegacionNombre: 'Centro',
+            },
+            cuadrilla: {
+              id: 'cua-1',
+              nombre: 'Cuadrilla 1',
+              estado: 'EN_MISION',
+            },
+            patrulla: null,
+            reportesTerreno: [],
+            bitacoraTiempos: [],
+            adjuntos: [],
+            evaluaciones: {},
+          },
+        } as never,
+        error: undefined,
+        response: { ok: true, status: 200 } as Response,
+      } as never);
+
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValue([]);
+
+      const res = await aceptarMision(misionId, {
+        tipoUnidad: 'cuadrilla',
+        coordenadas: { latitud: -39.81, longitud: -73.24 },
+      });
+
+      expect(res.yaAceptadaPreviamente).toBe(true);
+      expect(res.mision.estado).toBe('EN_CURSO');
+      expect(res.mision.sincronizacionPendiente).toBe(false);
+      expect(res.mision.datosAdicionales?.hitoAceptacion).not.toContain('(Pendiente de sincronizar)');
+      expect(apiClient.GET).toHaveBeenCalled();
     });
   });
 });

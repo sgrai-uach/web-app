@@ -1248,4 +1248,322 @@ describe('useConnectivity hook', () => {
 
     window.removeEventListener('sgrai:mision-sincronizada', syncOkSpy);
   });
+
+  it('H40: al sincronizar ACEPTAR_MISION exitoso actualiza estado EN_CURSO, fechaInicio y hitoAceptacion', async () => {
+    vi.mocked(offlineQueue.contarAccionesPendientes).mockResolvedValue(0);
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+      id: '70000000-0000-4000-8000-000000000001',
+      incidenteId: '30000000-0000-4000-8000-000000000001',
+      codigoIncidente: 'INC-2026-0001',
+      tipologia: 'Árbol caído',
+      direccion: 'Av. Ramón Picarte 1100',
+      prioridad: 'ALTA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-11-22T13:30:00.000Z',
+      fechaInicio: '2026-11-22T13:45:00.000Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        tipoMision: 'ATENCION_CUADRILLA',
+        estadoCuadrilla: 'EN_MISION',
+        estadoIncidente: 'EN_ATENCION',
+      },
+      actualizadoEn: '2026-11-22T13:45:00.000Z',
+    });
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      clone: () => ({
+        json: async () => ({
+          data: {
+            mision: { fechaInicio: '2026-11-22T14:00:00.000Z' },
+            cuadrilla: { estado: 'EN_MISION' },
+            patrulla: null,
+            incidente: { estado: 'EN_ATENCION' },
+            hito: { descripcion: 'Asignación Aceptada por Cuadrilla' },
+          },
+        }),
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    let procesada = false;
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (ejecutor) => {
+      procesada = await ejecutor({
+        id: 'out-acc-1',
+        tipo: 'ACEPTAR_MISION',
+        url: '/api/misiones/70000000-0000-4000-8000-000000000001/aceptar',
+        metodo: 'POST',
+        timestamp: '2026-11-22T13:45:00.000Z',
+        intentos: 0,
+        payload: { latitud: -39.819588, longitud: -73.245209 },
+      });
+      return { total: 1, exitosas: 1, fallidas: 0 };
+    });
+
+    const { result } = renderHook(() => useConnectivity());
+
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(procesada).toBe(true);
+    expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: '70000000-0000-4000-8000-000000000001',
+        estado: 'EN_CURSO',
+        fechaInicio: '2026-11-22T14:00:00.000Z',
+        sincronizacionPendiente: false,
+        datosAdicionales: expect.objectContaining({
+          estadoCuadrilla: 'EN_MISION',
+          estadoIncidente: 'EN_ATENCION',
+          hitoAceptacion: 'Asignación Aceptada por Cuadrilla',
+        }),
+      })
+    );
+
+    vi.unstubAllGlobals();
+  });
+
+  it('BUG-H40-PWA-03: ante 409 idempotente EN_CURSO en ACEPTAR_MISION reconcilia fechaInicio real vía obtenerDetalleMision y limpia (Pendiente de sincronizar)', async () => {
+    vi.mocked(offlineQueue.contarAccionesPendientes).mockResolvedValue(0);
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+      id: '70000000-0000-4000-8000-000000000002',
+      incidenteId: '30000000-0000-4000-8000-000000000002',
+      codigoIncidente: 'INC-2026-0002',
+      tipologia: 'Árbol caído',
+      direccion: 'Av. Alemania 200',
+      prioridad: 'ALTA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-11-22T13:30:00.000Z',
+      fechaInicio: '2026-11-22T13:45:00.000Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        tipoMision: 'ATENCION_CUADRILLA',
+        estadoCuadrilla: 'EN_MISION',
+        estadoIncidente: 'EN_ATENCION',
+        hitoAceptacion:
+          'Asignación Aceptada por Cuadrilla (Pendiente de sincronizar)',
+      },
+      actualizadoEn: '2026-11-22T13:45:00.000Z',
+    });
+
+    vi.mocked(obtenerDetalleMision).mockResolvedValueOnce({
+      id: '70000000-0000-4000-8000-000000000002',
+      incidenteId: '30000000-0000-4000-8000-000000000002',
+      codigoIncidente: 'INC-2026-0002',
+      tipologia: 'Árbol caído',
+      direccion: 'Av. Alemania 200',
+      prioridad: 'ALTA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-11-22T13:30:00.000Z',
+      fechaInicio: '2026-11-22T13:50:00.000Z',
+      sincronizacionPendiente: false,
+      datosAdicionales: {
+        tipoMision: 'ATENCION_CUADRILLA',
+        estadoCuadrilla: 'EN_MISION',
+        estadoIncidente: 'EN_ATENCION',
+      },
+      actualizadoEn: '2026-11-22T13:50:00.000Z',
+    });
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 409,
+      clone: () => ({
+        json: async () => ({
+          message: 'La misión ya se encuentra en estado EN_CURSO.',
+        }),
+      }),
+      json: async () => ({
+        message: 'La misión ya se encuentra en estado EN_CURSO.',
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    let procesada = false;
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (ejecutor) => {
+      procesada = await ejecutor({
+        id: 'out-acc-409',
+        tipo: 'ACEPTAR_MISION',
+        url: '/api/misiones/70000000-0000-4000-8000-000000000002/aceptar',
+        metodo: 'POST',
+        timestamp: '2026-11-22T13:45:00.000Z',
+        intentos: 0,
+        payload: {},
+      });
+      return { total: 1, exitosas: 1, fallidas: 0 };
+    });
+
+    const { result } = renderHook(() => useConnectivity());
+
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(procesada).toBe(true);
+    expect(obtenerDetalleMision).toHaveBeenCalledWith(
+      '70000000-0000-4000-8000-000000000002'
+    );
+    expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: '70000000-0000-4000-8000-000000000002',
+        estado: 'EN_CURSO',
+        fechaInicio: '2026-11-22T13:50:00.000Z',
+        sincronizacionPendiente: false,
+        datosAdicionales: expect.objectContaining({
+          hitoAceptacion: 'Asignación Aceptada por Cuadrilla',
+        }),
+      })
+    );
+
+    vi.unstubAllGlobals();
+  });
+
+  it('sincroniza REPORTAR_CIERRE_RECUPERACION en 200 OK actualizando reportePatrulla local', async () => {
+    const misionId = 'mis-rec-200';
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+      id: misionId,
+      incidenteId: '',
+      codigoIncidente: 'MIS-REC-200',
+      tipoMision: 'RECUPERACION',
+      tipologia: 'Recuperación operativa',
+      direccion: 'Collico',
+      prioridad: 'ALTA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-12-01T10:00:00.000Z',
+      actualizadoEn: '2026-12-01T10:00:00.000Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        recuperacion: {
+          id: 'rec-200',
+          codigo: 'REC-200',
+          estado: 'EN_EJECUCION',
+          sector: 'Collico',
+          recursos: [],
+          reportePatrulla: {
+            resumen: 'Resumen offline pendiente',
+            consumos: [],
+            reportadoEn: '2026-12-01T10:10:00.000Z',
+            reportadoPor: null,
+          },
+        },
+      },
+    });
+
+    const reporteServidor = {
+      resumen: 'Resumen offline pendiente',
+      consumos: [],
+      reportadoEn: '2026-12-01T10:12:00.000Z',
+      reportadoPor: { id: 'u-1', nombre: 'Mario Patrullero' },
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'Reporte de cierre enviado al Centro de Mando.',
+            data: {
+              misionId,
+              recuperacionId: 'rec-200',
+              reportePatrulla: reporteServidor,
+              hito: {
+                id: 'hito-rec-200',
+                hito: 'REPORTE_CIERRE_RECUPERACION',
+                descripcion: 'Patrulla reportó cierre de operativo en terreno.',
+                registradoPorId: 'u-1',
+                latitud: null,
+                longitud: null,
+                creadoEn: '2026-12-01T10:12:00.000Z',
+              },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementationOnce(async (cb) => {
+      const ok = await cb({
+        id: 'out-rec-200',
+        tipo: 'REPORTAR_CIERRE_RECUPERACION',
+        url: `/api/misiones/${misionId}/reportar-cierre-recuperacion`,
+        metodo: 'POST',
+        payload: { resumenCierre: 'Resumen offline pendiente', consumos: [] },
+        timestamp: '2026-12-01T10:10:00.000Z',
+        intentos: 0,
+      });
+      expect(ok).toBe(true);
+      return { total: 1, exitosas: 1, fallidas: 0 };
+    });
+
+    const { result } = renderHook(() => useConnectivity());
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: misionId,
+        sincronizacionPendiente: false,
+        datosAdicionales: expect.objectContaining({
+          recuperacion: expect.objectContaining({
+            reportePatrulla: reporteServidor,
+          }),
+        }),
+      })
+    );
+  });
+
+  it('revierte reporte optimista y emite sgrai:sync-error cuando REPORTAR_CIERRE_RECUPERACION recibe 409', async () => {
+    const misionId = 'mis-rec-409';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ message: 'El operativo ya fue cerrado por Centro de Mando.' }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementationOnce(async (cb) => {
+      const ok = await cb({
+        id: 'out-rec-409',
+        tipo: 'REPORTAR_CIERRE_RECUPERACION',
+        url: `/api/misiones/${misionId}/reportar-cierre-recuperacion`,
+        metodo: 'POST',
+        payload: { resumenCierre: 'Resumen offline rechazado', consumos: [] },
+        timestamp: '2026-12-01T10:10:00.000Z',
+        intentos: 0,
+      });
+      expect(ok).toBe(true);
+      return { total: 1, exitosas: 1, fallidas: 0 };
+    });
+
+    const syncErrorSpy = vi.fn();
+    const outboxSyncedSpy = vi.fn();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    window.addEventListener('sgrai:sync-error', syncErrorSpy);
+    window.addEventListener('sgrai:outbox-synced', outboxSyncedSpy);
+
+    const { result } = renderHook(() => useConnectivity());
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(offlineQueue.revertirReporteRecuperacionOptimista).toHaveBeenCalledWith(
+      misionId
+    );
+    expect(offlineQueue.eliminarAccionOutbox).toHaveBeenCalledWith('out-rec-409');
+    expect(obtenerDetalleMision).toHaveBeenCalledWith(misionId);
+    expect(syncErrorSpy).toHaveBeenCalledTimes(1);
+    expect(outboxSyncedSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    warnSpy.mockRestore();
+    window.removeEventListener('sgrai:sync-error', syncErrorSpy);
+    window.removeEventListener('sgrai:outbox-synced', outboxSyncedSpy);
+  });
 });

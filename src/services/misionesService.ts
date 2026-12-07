@@ -7,6 +7,7 @@ import type {
   RechazarMisionPayload,
   ReportarLlegadaPayload,
   ReportarLlegadaResponseData,
+  RecuperacionMisionDetalleLocal,
 } from '@/types/offline';
 import { rechazoMisionSchema, type RechazoMisionInput } from '@/lib/validations/misiones';
 import {
@@ -25,8 +26,8 @@ import {
   esMisionDePrevencion,
   humanizarTextoConEnums,
 } from '@/lib/utils/formatters';
-import { obtenerCatalogoTiposIncidente } from '@/services/tipologiaService';
 import { getAuthCookie } from '@/lib/utils/cookieUtils';
+import { obtenerCatalogoTiposIncidente } from '@/services/tipologiaService';
 
 export class MisionServiceError extends Error {
   public readonly statusCode: number;
@@ -389,7 +390,6 @@ export async function reportarLlegadaCuadrilla(
       'Sin conexión: Llegada registrada localmente. Se sincronizará automáticamente al recuperar cobertura celular.',
   };
 }
-
 import {
   extraerCoordenadasGeoJson,
   filtrarRecursosDeMision,
@@ -592,6 +592,7 @@ async function obtenerReferenciasOutboxPendientes(): Promise<{
         accion.tipo !== 'AJUSTAR_PRIORIDAD' &&
         accion.tipo !== 'ENVIAR_REPORTE' &&
         accion.tipo !== 'CERRAR_FAENA' &&
+        accion.tipo !== 'REPORTAR_CIERRE_RECUPERACION' &&
         accion.tipo !== 'RECHAZAR_MISION'
       ) {
         continue;
@@ -636,10 +637,12 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
           ordenarPor: 'creadoEn',
           orden: 'desc',
         },
-        header: {
-          authorization: token ? (token.startsWith('Bearer ') ? token : `Bearer ${token}`) : '',
-        },
       },
+      headers: token
+        ? {
+            authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}`,
+          }
+        : undefined,
     });
 
     if (!error && data && Array.isArray(data.data)) {
@@ -772,6 +775,9 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
               : item.estado === 'EN_CURSO'
                 ? previa?.fechaLlegada ?? null
                 : null,
+          fechaCierre:
+            ((item as Record<string, unknown>).fechaCierre as string | null | undefined) ??
+            null,
           sincronizacionPendiente: esEstadoTerminal
             ? false
             : mantenerOptimista,
@@ -1174,13 +1180,13 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
 
       const cuadrillaRecursosMapeados = Array.isArray(d.cuadrilla?.recursos)
         ? d.cuadrilla.recursos.map((r) => ({
-            id: r.id,
-            nombre: r.nombre,
-            tipo: r.tipo,
-            cantidadAsignada: Number(r.cantidadAsignada ?? 0),
-            ...(r.esIndividual !== undefined ? { esIndividual: Boolean(r.esIndividual) } : {}),
-            ...(r.unidad !== undefined ? { unidad: r.unidad ?? null } : {}),
-          }))
+          id: r.id,
+          nombre: r.nombre,
+          tipo: r.tipo,
+          cantidadAsignada: Number(r.cantidadAsignada ?? 0),
+          ...(r.esIndividual !== undefined ? { esIndividual: Boolean(r.esIndividual) } : {}),
+          ...(r.unidad !== undefined ? { unidad: r.unidad ?? null } : {}),
+        }))
         : Array.isArray(datosPrevios.cuadrillaRecursos)
           ? datosPrevios.cuadrillaRecursos
           : undefined;
@@ -1240,11 +1246,34 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
         adjuntos: adjuntosCombinados,
         reportesTerreno:
           mantenerOptimista &&
-          reportesCierreRemotos.length === 0 &&
-          reportesCuadrillaRemotos.length === 0 &&
-          Array.isArray(datosPrevios.reportesTerreno)
+            reportesCierreRemotos.length === 0 &&
+            reportesCuadrillaRemotos.length === 0 &&
+            Array.isArray(datosPrevios.reportesTerreno)
             ? datosPrevios.reportesTerreno
             : reportesRemotos,
+        ...(d.recuperacion !== undefined
+          ? {
+              recuperacion: (() => {
+                const recPrevia = datosPrevios.recuperacion as
+                  | RecuperacionMisionDetalleLocal
+                  | undefined;
+                if (
+                  mantenerOptimista &&
+                  d.recuperacion &&
+                  !d.recuperacion.reportePatrulla &&
+                  recPrevia?.reportePatrulla
+                ) {
+                  return {
+                    ...d.recuperacion,
+                    reportePatrulla: recPrevia.reportePatrulla,
+                  };
+                }
+                return d.recuperacion;
+              })(),
+            }
+          : datosPrevios.recuperacion !== undefined
+            ? { recuperacion: datosPrevios.recuperacion }
+            : {}),
         ...(reportesPrioridadRemotos.length > 0
           ? { reportesPrioridad: reportesPrioridadLocalesPendientes }
           : reportesPrioridadLocales.length > 0
@@ -1321,6 +1350,7 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
             ? (previa.fechaInicio ?? d.fechaInicio ?? null)
             : d.fechaInicio || null,
         fechaLlegada: fechaLlegadaResuelta,
+        fechaCierre: d.fechaCierre || null,
         sincronizacionPendiente: mantenerOptimista,
         bitacoraTiempos: bitacoraRemota.map((h) => {
           const hExtra = h as {
@@ -1351,7 +1381,13 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
         }),
         datosAdicionales:
           mantenerOptimista && previa?.datosAdicionales
-            ? { ...datosBaseMision, ...previa.datosAdicionales }
+            ? {
+                ...datosBaseMision,
+                ...previa.datosAdicionales,
+                ...(datosBaseMision.recuperacion !== undefined
+                  ? { recuperacion: datosBaseMision.recuperacion }
+                  : {}),
+              }
             : datosBaseMision,
         actualizadoEn: d.actualizadoEn,
       };
@@ -1372,7 +1408,7 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
 }
 
 /**
- * Confirma y acepta una misión asignada desde terreno (H36 Patrulla / H40 Cuadrilla).
+ * Confirma y acepta una misión asignada desde terreno (H36 Patrulla / H40 Cuadrilla / H75 Recuperación).
  * - Invoca `POST /api/misiones/{id}/aceptar` con coordenadas GPS opcionales (timeout no bloqueante de 5s).
  * - Si hay conexión (`200 OK`), actualiza el estado local a `EN_CURSO` con la `fechaInicio` del servidor
  *   y los estados canónicos de patrulla o cuadrilla e incidente.
@@ -1380,6 +1416,11 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
  *   da la misión por aceptada (`EN_CURSO`) sin error bloqueante.
  * - Si hay corte de red / modo offline, actualiza el estado de forma optimista en IndexedDB y encola la mutación `ACEPTAR_MISION` en `outbox`.
  */
+function resolverEstadoPatrullaPorTipo(tipoMision?: string): string {
+  if (tipoMision === 'RECUPERACION') return 'EN_RECUPERACION';
+  if (tipoMision === 'PREVENCION') return 'EN_PREVENCION';
+  return 'EN_VERIFICACION';
+}
 export async function aceptarMision(
   misionId: string,
   opciones?: OpcionesAceptarMision
@@ -1432,12 +1473,21 @@ export async function aceptarMision(
 
       if (!error && data && data.data) {
         const resData: AceptarMisionApiData['data'] = data.data;
-        const esPrevencion =
-          esPrevencionBase || resData.mision.tipoMision === 'PREVENCION';
         const esRespuestaCuadrilla =
           Boolean(resData.cuadrilla) ||
           resData.mision.tipoMision === 'ATENCION_CUADRILLA' ||
           esCuadrillaBase;
+        const esPrevencion =
+          esPrevencionBase || resData.mision.tipoMision === 'PREVENCION';
+        const tipoMisionEfectivo = resData.mision.tipoMision || misionBase.tipoMision;
+        const estadoPatrullaFallback = resolverEstadoPatrullaPorTipo(tipoMisionEfectivo);
+        const estadoIncidenteResuelto =
+          resData.incidente?.estado ??
+          (esPrevencion
+            ? null
+            : misionBase.incidenteId
+              ? 'VERIFICANDO'
+              : undefined);
 
         const datosActualizados: Record<string, unknown> = {
           ...(misionBase.datosAdicionales || {}),
@@ -1453,11 +1503,10 @@ export async function aceptarMision(
                   resData.hito?.descripcion || 'Asignación Aceptada por Cuadrilla',
               }
             : {
-                estadoPatrulla:
-                  resData.patrulla?.estado ||
-                  (esPrevencion ? 'EN_PREVENCION' : 'EN_VERIFICACION'),
-                estadoIncidente:
-                  resData.incidente?.estado ?? (esPrevencion ? null : 'VERIFICANDO'),
+                estadoPatrulla: resData.patrulla?.estado || estadoPatrullaFallback,
+                ...(estadoIncidenteResuelto !== undefined
+                  ? { estadoIncidente: estadoIncidenteResuelto }
+                  : {}),
                 hitoAceptacion:
                   resData.hito?.descripcion || 'Misión Aceptada por Patrulla',
               }),
@@ -1486,9 +1535,11 @@ export async function aceptarMision(
             data.message ||
             (esRespuestaCuadrilla
               ? 'Asignación de misión aceptada exitosamente. La cuadrilla inicia el desplazamiento y asume la atención del incidente.'
-              : esPrevencion
-                ? 'Misión preventiva aceptada exitosamente. La patrulla se dirige al punto crítico con los recursos asignados.'
-                : 'Misión aceptada exitosamente. La patrulla se encuentra en trayecto para iniciar la evaluación.'),
+              : tipoMisionEfectivo === 'RECUPERACION'
+                ? 'Misión de recuperación aceptada exitosamente. La patrulla se encuentra en trayecto al sector.'
+                : esPrevencion
+                  ? 'Misión preventiva aceptada exitosamente. La patrulla se dirige al punto crítico con los recursos asignados.'
+                  : 'Misión aceptada exitosamente. La patrulla se encuentra en trayecto para iniciar la evaluación.'),
         };
       }
 
@@ -1513,27 +1564,64 @@ export async function aceptarMision(
           );
         }
 
+        let detalleServidor: MisionLocal | null = null;
+        try {
+          detalleServidor = await obtenerDetalleMision(misionId);
+        } catch {
+          // Ignorar fallo secundario si la red falló tras el 409
+        }
+
         const ahoraIso = new Date().toISOString();
+        const hitoBaseRaw =
+          (detalleServidor?.datosAdicionales?.hitoAceptacion as string | undefined) ||
+          (misionBase.datosAdicionales?.hitoAceptacion as string | undefined);
+        const hitoNormalizado = hitoBaseRaw
+          ? hitoBaseRaw.replace(/\s*\(Pendiente de sincronizar\)\s*$/i, '')
+          : undefined;
+        const estadoPatrullaIdempotente = resolverEstadoPatrullaPorTipo(
+          misionBase.tipoMision
+        );
+        const estadoPatrullaDetalle = detalleServidor?.datosAdicionales?.estadoPatrulla as
+          | string
+          | undefined;
+        const estadoIncidenteDetalle = detalleServidor?.datosAdicionales?.estadoIncidente as
+          | string
+          | undefined;
         const misionIdempotente: MisionLocal = {
           ...misionBase,
+          ...(detalleServidor || {}),
           estado: 'EN_CURSO',
-          fechaInicio: misionBase.fechaInicio || ahoraIso,
+          fechaInicio:
+            detalleServidor?.fechaInicio || misionBase.fechaInicio || ahoraIso,
           sincronizacionPendiente: false,
           datosAdicionales: {
             ...(misionBase.datosAdicionales || {}),
+            ...(detalleServidor?.datosAdicionales || {}),
             ...(esCuadrillaBase
               ? {
-                  estadoCuadrilla: 'EN_MISION',
-                  estadoIncidente: 'EN_ATENCION',
-                  hitoAceptacion: 'Asignación Aceptada por Cuadrilla',
+                  estadoCuadrilla:
+                    (detalleServidor?.datosAdicionales?.estadoCuadrilla as string | undefined) ||
+                    'EN_MISION',
+                  estadoIncidente:
+                    (detalleServidor?.datosAdicionales?.estadoIncidente as string | undefined) ||
+                    'EN_ATENCION',
+                  hitoAceptacion:
+                    hitoNormalizado || 'Asignación Aceptada por Cuadrilla',
                 }
               : {
-                  estadoPatrulla: esPrevencionBase ? 'EN_PREVENCION' : 'EN_VERIFICACION',
-                  estadoIncidente: esPrevencionBase ? null : 'VERIFICANDO',
-                  hitoAceptacion: 'Misión Aceptada por Patrulla',
+                  estadoPatrulla: estadoPatrullaDetalle || estadoPatrullaIdempotente,
+                  ...(esPrevencionBase
+                    ? { estadoIncidente: null }
+                    : estadoIncidenteDetalle
+                      ? { estadoIncidente: estadoIncidenteDetalle }
+                      : misionBase.incidenteId
+                        ? { estadoIncidente: 'VERIFICANDO' }
+                        : {}),
+                  hitoAceptacion:
+                    hitoNormalizado || 'Misión Aceptada por Patrulla',
                 }),
           },
-          actualizadoEn: ahoraIso,
+          actualizadoEn: detalleServidor?.actualizadoEn || ahoraIso,
         };
 
         await guardarMisionLocal(misionIdempotente);
@@ -1544,9 +1632,11 @@ export async function aceptarMision(
           yaAceptadaPreviamente: true,
           mensaje: esCuadrillaBase
             ? 'La asignación ya se encuentra en curso (Faena en Curso).'
-            : esPrevencionBase
-              ? 'La misión preventiva ya se encuentra en curso.'
-              : 'La misión ya se encuentra en curso (En Trayecto / Evaluación).',
+            : misionBase.tipoMision === 'RECUPERACION'
+              ? 'La misión ya se encuentra en curso (En Trayecto / Recuperación).'
+              : esPrevencionBase
+                ? 'La misión preventiva ya se encuentra en curso.'
+                : 'La misión ya se encuentra en curso (En Trayecto / Evaluación).',
         };
       }
 
@@ -1594,9 +1684,14 @@ export async function aceptarMision(
               'Asignación Aceptada por Cuadrilla (Pendiente de sincronizar)',
           }
         : {
-            estadoPatrulla: esPrevencionBase ? 'EN_PREVENCION' : 'EN_VERIFICACION',
-            estadoIncidente: esPrevencionBase ? null : 'VERIFICANDO',
-            hitoAceptacion: 'Misión Aceptada por Patrulla (Pendiente de sincronizar)',
+            estadoPatrulla: resolverEstadoPatrullaPorTipo(misionBase.tipoMision),
+            ...(esPrevencionBase
+              ? { estadoIncidente: null }
+              : misionBase.incidenteId
+                ? { estadoIncidente: 'VERIFICANDO' }
+                : {}),
+            hitoAceptacion:
+              'Misión Aceptada por Patrulla (Pendiente de sincronizar)',
           }),
     },
     actualizadoEn: ahoraOffline,
@@ -1620,9 +1715,17 @@ export async function aceptarMision(
 }
 
 /**
- * Alias retrocompatible para la aceptación de misiones de Patrulla Verificadora (H36).
+ * Alias retrocompatible para la confirmación de salida de Patrulla Verificadora (H36).
  */
-export const aceptarMisionPatrulla = aceptarMision;
+export async function aceptarMisionPatrulla(
+  misionId: string,
+  opciones?: OpcionesAceptarMision
+): Promise<ResultadoAceptarMision> {
+  return aceptarMision(misionId, {
+    ...opciones,
+    tipoUnidad: opciones?.tipoUnidad ?? 'patrulla',
+  });
+}
 
 type RechazarMisionApiData =
   paths['/api/misiones/{id}/rechazar']['post']['responses'][200]['content']['application/json'];

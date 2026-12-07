@@ -11,6 +11,7 @@ import {
   marcarErrorAdjuntoLocalEnMision,
   eliminarAccionOutbox,
   revertirCierreCuadrillaOptimista,
+  revertirReporteRecuperacionOptimista,
 } from '@/services/offlineQueue';
 import {
   actualizarSaldosCatalogoRecursosLocal,
@@ -459,9 +460,46 @@ export function useConnectivity() {
                     } catch {
                       // Ignorar si la respuesta no contiene JSON
                     }
+                  } else if (esIdempotenteEnCurso) {
+                    try {
+                      const detalleServidor = await obtenerDetalleMision(misionId);
+                      if (detalleServidor) {
+                        if (detalleServidor.fechaInicio) {
+                          fechaInicioServidor = detalleServidor.fechaInicio;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.estadoCuadrilla === 'string') {
+                          estadoCuadrillaServidor = detalleServidor.datosAdicionales.estadoCuadrilla;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.estadoPatrulla === 'string') {
+                          estadoPatrullaServidor = detalleServidor.datosAdicionales.estadoPatrulla;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.estadoIncidente === 'string') {
+                          estadoIncidenteServidor = detalleServidor.datosAdicionales.estadoIncidente;
+                        }
+                        if (typeof detalleServidor.datosAdicionales?.hitoAceptacion === 'string') {
+                          hitoAceptacionServidor = detalleServidor.datosAdicionales.hitoAceptacion;
+                        }
+                      }
+                    } catch {
+                      // Ignorar fallo al consultar detalle
+                    }
+                    if (!hitoAceptacionServidor && typeof local.datosAdicionales?.hitoAceptacion === 'string') {
+                      hitoAceptacionServidor = local.datosAdicionales.hitoAceptacion.replace(
+                        /\s*\(Pendiente de sincronizar\)\s*$/i,
+                        ''
+                      );
+                    }
                   }
                   const datosActualizados = {
                     ...(local.datosAdicionales || {}),
+                    ...(typeof local.datosAdicionales?.hitoAceptacion === 'string'
+                      ? {
+                          hitoAceptacion: local.datosAdicionales.hitoAceptacion.replace(
+                            /\s*\(Pendiente de sincronizar\)\s*$/i,
+                            ''
+                          ),
+                        }
+                      : {}),
                     ...(estadoCuadrillaServidor
                       ? { estadoCuadrilla: estadoCuadrillaServidor }
                       : {}),
@@ -472,7 +510,12 @@ export function useConnectivity() {
                       ? { estadoIncidente: estadoIncidenteServidor }
                       : {}),
                     ...(hitoAceptacionServidor
-                      ? { hitoAceptacion: hitoAceptacionServidor }
+                      ? {
+                          hitoAceptacion: hitoAceptacionServidor.replace(
+                            /\s*\(Pendiente de sincronizar\)\s*$/i,
+                            ''
+                          ),
+                        }
                       : {}),
                   };
                   await guardarMisionLocal({
@@ -807,6 +850,100 @@ export function useConnectivity() {
                         mensaje:
                           msgServidor ||
                           'El cierre de misión enviado sin conexión fue rechazado por el servidor. Corrige los datos y vuelve a enviarlo.',
+                      },
+                    })
+                  );
+                }
+              } catch {
+                // Ignorar fallos al reconciliar con el servidor
+              }
+            }
+          }
+        }
+        if (accion.tipo === 'REPORTAR_CIERRE_RECUPERACION') {
+          const match = accion.url.match(
+            /\/api\/misiones\/([^/]+)\/reportar-cierre-recuperacion/
+          );
+          const misionId = match?.[1];
+          if (misionId) {
+            if (esExito) {
+              try {
+                const local = await obtenerMisionLocalPorId(misionId);
+                if (local) {
+                  let reporteServidor: unknown = undefined;
+                  try {
+                    const bodyJson = await res.clone().json();
+                    if (bodyJson?.data?.reportePatrulla) {
+                      reporteServidor = bodyJson.data.reportePatrulla;
+                    }
+                  } catch {
+                    // Sin cuerpo JSON legible
+                  }
+
+                  const datosPrevios = local.datosAdicionales || {};
+                  const recPrevia =
+                    datosPrevios.recuperacion &&
+                    typeof datosPrevios.recuperacion === 'object'
+                      ? (datosPrevios.recuperacion as Record<string, unknown>)
+                      : undefined;
+
+                  await guardarMisionLocal({
+                    ...local,
+                    sincronizacionPendiente: false,
+                    ...(reporteServidor && recPrevia
+                      ? {
+                          datosAdicionales: {
+                            ...datosPrevios,
+                            recuperacion: {
+                              ...recPrevia,
+                              reportePatrulla: reporteServidor,
+                            },
+                          },
+                        }
+                      : {}),
+                    actualizadoEn: new Date().toISOString(),
+                  });
+                }
+              } catch {
+                // Ignorar fallos de persistencia secundaria
+              }
+            } else if (esConflictoTerminal || esErrorIrrecuperable) {
+              try {
+                let msgServidor = '';
+                try {
+                  const errJson = (await res.clone().json()) as {
+                    message?: unknown;
+                    error?: unknown;
+                  } | null;
+                  if (typeof errJson?.message === 'string' && errJson.message.trim()) {
+                    msgServidor = errJson.message.trim();
+                  } else if (
+                    typeof errJson?.error === 'string' &&
+                    errJson.error.trim()
+                  ) {
+                    msgServidor = errJson.error.trim();
+                  }
+                } catch {
+                  // Sin cuerpo JSON legible
+                }
+
+                if (typeof revertirReporteRecuperacionOptimista === 'function') {
+                  await revertirReporteRecuperacionOptimista(misionId);
+                }
+                if (typeof eliminarAccionOutbox === 'function') {
+                  await eliminarAccionOutbox(accion.id);
+                }
+                await obtenerDetalleMision(misionId);
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('sgrai:sync-error', {
+                      detail: {
+                        tipo: accion.tipo,
+                        misionId,
+                        status: res.status,
+                        mensaje:
+                          msgServidor ||
+                          'El reporte de cierre de recuperación enviado sin conexión fue rechazado por el servidor.',
                       },
                     })
                   );

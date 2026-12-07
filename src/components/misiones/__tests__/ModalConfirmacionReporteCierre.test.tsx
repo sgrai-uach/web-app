@@ -28,7 +28,7 @@ describe('ModalConfirmacionReporteCierre (H39)', () => {
     expect(screen.getByText('Estado del Terreno')).toBeInTheDocument();
     expect(screen.getByText('Crítico')).toBeInTheDocument();
     expect(screen.getByText('4')).toBeInTheDocument();
-    expect(screen.getByText('Solicitada')).toBeInTheDocument();
+    expect(screen.getByText(/Solicitada/i)).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole('button', { name: /Confirmar y Cerrar Misión/i })

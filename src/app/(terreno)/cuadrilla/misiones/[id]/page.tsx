@@ -15,8 +15,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
-import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { Button } from '@/components/ui/Button';
 import { SeccionDesplegable } from '@/components/ui/SeccionDesplegable';
 import { useToastOptional } from '@/components/ui/Toast';
 import {
@@ -53,6 +53,7 @@ import {
   rechazarMision,
   reportarLlegadaCuadrilla,
   GeolocationError,
+  MisionServiceError,
 } from '@/services/misionesService';
 import { extraerAdjuntosDeMision } from '@/services/offlineQueue';
 import { formatearEstado, formatearFechaHora24h } from '@/lib/utils/formatters';
@@ -149,52 +150,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     tipoUnidad: esCuadrilla ? 'CUADRILLA' : null,
     activa: misionActiva,
   });
-
-  const handleAceptarAsignacion = async () => {
-    if (!mision || aceptando) return;
-    setAceptando(true);
-    setErrorAceptacion(null);
-    setMensajeConfirmacion(null);
-
-    try {
-      const resultado = await aceptarMision(mision.id, {
-        misionActual: mision,
-        tipoUnidad: 'cuadrilla',
-      });
-      setMision(resultado.mision);
-      setMensajeConfirmacion(resultado.mensaje);
-      if (toast) {
-        if (resultado.enColaOffline) {
-          toast.showWarning(resultado.mensaje, 'Guardado sin conexión', {
-            dedupKey: `aceptar-mision-offline-${mision.id}`,
-          });
-        } else if (resultado.yaAceptadaPreviamente) {
-          toast.showInfo(resultado.mensaje, 'Misión ya en curso', {
-            dedupKey: `aceptar-mision-idemp-${mision.id}`,
-          });
-        } else {
-          toast.showSuccess(resultado.mensaje, 'Asignación aceptada', {
-            dedupKey: `aceptar-mision-${mision.id}`,
-          });
-        }
-      }
-      await actualizarPendientes();
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
-      }
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'No se pudo confirmar la aceptación de la asignación.';
-      setErrorAceptacion(msg);
-      if (toast) {
-        toast.showError(msg, 'No se pudo aceptar la asignación');
-      }
-    } finally {
-      setAceptando(false);
-    }
-  };
 
   const handleReportarLlegada = async (usarContingencia = false) => {
     if (!mision || reportando) return;
@@ -363,6 +318,55 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
       ? mision.datosAdicionales.fechaCierre
       : null;
 
+  const handleAceptarAsignacion = async () => {
+    if (!mision || aceptando) return;
+    setAceptando(true);
+    setErrorAceptacion(null);
+    setMensajeConfirmacion(null);
+
+    try {
+      const resultado = await aceptarMision(mision.id, {
+        misionActual: mision,
+        tipoUnidad: 'cuadrilla',
+      });
+      setMision(resultado.mision);
+      setMensajeConfirmacion(resultado.mensaje);
+      if (toast) {
+        if (resultado.enColaOffline) {
+          toast.showWarning(resultado.mensaje, 'Guardado sin conexión', {
+            dedupKey: `aceptar-mision-offline-${mision.id}`,
+          });
+        } else if (resultado.yaAceptadaPreviamente) {
+          toast.showInfo(resultado.mensaje, 'Misión ya en curso', {
+            dedupKey: `aceptar-mision-idemp-${mision.id}`,
+          });
+        } else {
+          toast.showSuccess(resultado.mensaje, 'Asignación aceptada', {
+            dedupKey: `aceptar-mision-${mision.id}`,
+          });
+        }
+      }
+      await actualizarPendientes();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'No se pudo confirmar la aceptación de la asignación.';
+      setErrorAceptacion(msg);
+      if (toast) {
+        toast.showError(msg, 'No se pudo aceptar la asignación');
+      }
+      if (err instanceof MisionServiceError && err.statusCode === 409) {
+        await cargarDetalle(true);
+      }
+    } finally {
+      setAceptando(false);
+    }
+  };
+
   const handleConfirmarRechazo = async (
     motivo: string,
     coordenadas?: CoordenadasGPS
@@ -501,7 +505,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
         <MisionDespachoActionsCard
           ariaLabel="Acciones operativas de despacho"
           titulo="Acciones de Despacho"
-          descripcion="Confirme la asignación para notificar a la central que la cuadrilla inicia el desplazamiento, o registre un rechazo motivado si existe un impedimento."
+          descripcion="Confirme la aceptación para notificar a la central de operaciones que la cuadrilla inicia el desplazamiento y asume la atención de la emergencia, o registre un rechazo motivado si existe un impedimento técnico o de fuerza mayor."
           mostrarAceptar={mostrarBotonAceptar}
           etiquetaAceptar="Aceptar Asignación"
           aceptando={aceptando}

@@ -14,8 +14,8 @@ import {
   CheckCircle2,
   WifiOff,
   Archive,
-  ShieldCheck,
   XCircle,
+  ShieldCheck,
   History,
   Send,
   FileCheck,
@@ -427,6 +427,7 @@ export function MisionDespachoActionsCard({
     </section>
   );
 }
+
 /**
  * Pie informativo estandarizado cuando la misión o la unidad están en modo solo lectura.
  */
