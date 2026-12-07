@@ -4,9 +4,16 @@ import type {
   PrevencionActualizadaPayload,
 } from '@/types/notificaciones';
 import { getAuthCookie } from '@/lib/utils/cookieUtils';
+import {
+  obtenerSocketTerreno,
+  establecerSocketTerreno,
+  desconectarSocketTerreno,
+} from '@/lib/socket/terrenoSocket';
 
 let socketInstance: Socket | null = null;
 let currentPatrullaId: string | null = null;
+let currentCuadrillaId: string | null = null;
+const socketsConListenerConnect = new WeakSet<Socket>();
 
 function resolveSocketUrl(): string {
   if (process.env.NEXT_PUBLIC_SOCKET_URL) {
@@ -27,28 +34,43 @@ function resolveSocketUrl(): string {
 export function getSocket(tokenOverride?: string): Socket {
   if (!socketInstance) {
     const token = tokenOverride || getAuthCookie() || undefined;
-    const socketUrl = resolveSocketUrl();
+    const existente = obtenerSocketTerreno();
+    const tokenExistente = (existente?.auth as { token?: string } | undefined)?.token;
+    if (existente && (!token || tokenExistente === token)) {
+      socketInstance = existente;
+    } else {
+      const socketUrl = resolveSocketUrl();
 
-    socketInstance = io(socketUrl, {
-      path: '/socket.io/',
-      transports: ['websocket', 'polling'],
-      autoConnect: false,
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      auth: {
-        token,
-      },
-    });
+      socketInstance = io(socketUrl, {
+        path: '/socket.io/',
+        transports: ['websocket', 'polling'],
+        autoConnect: false,
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+        auth: {
+          token,
+        },
+      });
+      establecerSocketTerreno(socketInstance, token);
+    }
 
-    socketInstance.on('connect', () => {
-      if (currentPatrullaId) {
-        const room = `patrulla:${currentPatrullaId}`;
-        socketInstance?.emit('join', room);
-        socketInstance?.emit('unirse', room);
-      }
-    });
+    if (!socketsConListenerConnect.has(socketInstance)) {
+      socketsConListenerConnect.add(socketInstance);
+      socketInstance.on('connect', () => {
+        if (currentPatrullaId) {
+          const room = `patrulla:${currentPatrullaId}`;
+          socketInstance?.emit('join', room);
+          socketInstance?.emit('unirse', room);
+        }
+        if (currentCuadrillaId) {
+          const room = `cuadrilla:${currentCuadrillaId}`;
+          socketInstance?.emit('join', room);
+          socketInstance?.emit('unirse', room);
+        }
+      });
+    }
   }
 
   return socketInstance;
@@ -75,10 +97,17 @@ export function desconectarSocket(): void {
       socketInstance.emit('leave', room);
       socketInstance.emit('salir', room);
     }
-    socketInstance.disconnect();
+    if (currentCuadrillaId) {
+      const room = `cuadrilla:${currentCuadrillaId}`;
+      socketInstance.emit('leave', room);
+      socketInstance.emit('salir', room);
+    }
+    const target = socketInstance;
     socketInstance = null;
+    desconectarSocketTerreno(target);
   }
   currentPatrullaId = null;
+  currentCuadrillaId = null;
 }
 
 /**
@@ -106,6 +135,36 @@ export function salirDeSalaPatrulla(patrullaId: string): void {
   }
   if (socketInstance && socketInstance.connected) {
     const room = `patrulla:${patrullaId}`;
+    socketInstance.emit('leave', room);
+    socketInstance.emit('salir', room);
+  }
+}
+
+/**
+ * Suscribe al cliente a la sala operativa de su cuadrilla (H40).
+ */
+export function unirseASalaCuadrilla(cuadrillaId: string): void {
+  if (!cuadrillaId) return;
+  currentCuadrillaId = cuadrillaId;
+  const socket = getSocket();
+  const room = `cuadrilla:${cuadrillaId}`;
+
+  if (socket.connected) {
+    socket.emit('join', room);
+    socket.emit('unirse', room);
+  }
+}
+
+/**
+ * Abandona la sala operativa de la cuadrilla.
+ */
+export function salirDeSalaCuadrilla(cuadrillaId: string): void {
+  if (!cuadrillaId) return;
+  if (currentCuadrillaId === cuadrillaId) {
+    currentCuadrillaId = null;
+  }
+  if (socketInstance && socketInstance.connected) {
+    const room = `cuadrilla:${cuadrillaId}`;
     socketInstance.emit('leave', room);
     socketInstance.emit('salir', room);
   }

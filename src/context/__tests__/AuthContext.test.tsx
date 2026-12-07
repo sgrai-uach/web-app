@@ -4,6 +4,8 @@ import { renderHook, act } from '@testing-library/react';
 import { AuthProvider, useAuth } from '../AuthContext';
 import * as seguridadService from '@/services/seguridadService';
 import * as cookieUtils from '@/lib/utils/cookieUtils';
+import * as socketClient from '@/lib/socket/socketClient';
+import * as terrenoSocket from '@/lib/socket/terrenoSocket';
 
 vi.mock('@/services/seguridadService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/seguridadService')>();
@@ -14,6 +16,12 @@ vi.mock('@/services/seguridadService', async (importOriginal) => {
   };
 });
 vi.mock('@/lib/utils/cookieUtils');
+vi.mock('@/lib/socket/socketClient', () => ({
+  desconectarSocket: vi.fn(),
+}));
+vi.mock('@/lib/socket/terrenoSocket', () => ({
+  desconectarSocketTerreno: vi.fn(),
+}));
 
 describe('AuthContext (Control de Sesión y RBAC de Terreno)', () => {
   beforeEach(() => {
@@ -324,5 +332,44 @@ describe('AuthContext (Control de Sesión y RBAC de Terreno)', () => {
     expect(result.current.tieneUnidadAsignada).toBe(false);
     expect(result.current.estadoAsignacion).toBe('SIN_ASIGNACION');
     expect(result.current.unidadActiva).toBe(false);
+  });
+
+  it('cierra ambos sockets WebSocket al ejecutar logout() (BUG-H40-PWA-01)', async () => {
+    vi.mocked(cookieUtils.getAuthCookie).mockReturnValue('token-activo');
+    vi.mocked(seguridadService.obtenerUsuarioActivo).mockResolvedValue({
+      id: 'usr-1',
+      nombre: 'Operador Terreno',
+      rut: '12.345.678-9',
+      email: 'terreno@munivaldivia.cl',
+      activo: true,
+      rol: {
+        id: 'rol-1',
+        codigo: 'CUADRILLA',
+        nombre: 'CUADRILLA',
+        esAdmin: false,
+      },
+      permisos: ['misiones:terreno:ejecutar'],
+      delegacionId: 'del-1',
+      delegacionNombre: 'Valdivia Sur',
+      unidadId: 'cuad-1',
+      unidadNombre: 'Cuadrilla Alfa',
+      unidadActiva: true,
+    });
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider>,
+    });
+
+    await act(async () => {
+      await result.current.recargarSesion();
+    });
+
+    act(() => {
+      result.current.logout();
+    });
+
+    expect(socketClient.desconectarSocket).toHaveBeenCalledTimes(1);
+    expect(terrenoSocket.desconectarSocketTerreno).toHaveBeenCalledTimes(1);
+    expect(cookieUtils.removeAuthCookie).toHaveBeenCalled();
   });
 });

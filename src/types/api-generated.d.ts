@@ -3701,17 +3701,15 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Confirmar y aceptar misión asignada desde terreno (HU-36)
-         * @description Permite a la patrulla verificadora confirmar y aceptar la misión asignada desde su dispositivo móvil (PWA). Ejecuta una transición atómica actualizando mision.estado de DESPACHADA a EN_CURSO, fijando mision.fecha_inicio = CURRENT_TIMESTAMP y registrando el hito 'Misión Aceptada por Patrulla' (código 'MISION_ACEPTADA') en mision_hito. Mantiene patrulla_verificadora.estado en EN_VERIFICACION e incidente.estado en VERIFICANDO, y emite el evento WebSocket 'mision:actualizada' hacia la sala 'encargado'. Requiere el permiso RBAC 'misiones:terreno:verificar'.
+         * Confirmar y aceptar misión asignada desde terreno (HU-36 / HU-40)
+         * @description Permite al Delegado de Cuadrilla (HU-40) o a la patrulla verificadora (HU-36) confirmar y aceptar la misión asignada desde su dispositivo móvil (PWA). Para cuadrillas (`ATENCION_CUADRILLA`, requiere permiso `misiones:terreno:ejecutar`): ejecuta una transacción atómica que (1) actualiza `mision.estado` de `DESPACHADA` a `EN_CURSO` fijando `fecha_inicio = CURRENT_TIMESTAMP`, (2) actualiza `cuadrilla.estado = 'EN_MISION'`, (3) actualiza `incidente.estado = 'EN_ATENCION'`, (4) registra el hito `'Asignación Aceptada por Cuadrilla'` (`MISION_ACEPTADA`) en `mision_hito`, y emite los eventos WebSocket `incidente:actualizado` y `mision:actualizada` hacia el Centro de Mando. Para patrullas verificadoras (`VERIFICACION`, requiere permiso `misiones:terreno:verificar`), mantiene `patrulla_verificadora.estado = 'EN_VERIFICACION'` e `incidente.estado = 'VERIFICANDO'` registrando `'Misión Aceptada por Patrulla'`.
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Token Bearer JWT de sesión de la patrulla verificadora */
+                    /** @description Token Bearer JWT de sesión de terreno (Delegado de Cuadrilla o Patrulla) */
                     authorization?: string;
-                    /** @description UUID del usuario autenticado con permiso misiones:terreno:verificar */
-                    "x-user-id"?: string;
                 };
                 path: {
                     /** @description Identificador único UUID de la misión */
@@ -3719,7 +3717,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            /** @description Coordenadas GPS opcionales al momento de confirmar la salida en la PWA */
+            /** @description Coordenadas GPS opcionales al momento de confirmar la aceptación en la PWA */
             requestBody?: {
                 content: {
                     "application/json": components["schemas"]["AceptarMisionInput"];
@@ -3749,7 +3747,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Se requiere el permiso 'misiones:terreno:verificar' y pertenecer a la patrulla asignada */
+                /** @description Acceso denegado. Se requiere el permiso 'misiones:terreno:ejecutar' (cuadrilla) o 'misiones:terreno:verificar' (patrulla) y pertenecer a la unidad asignada */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3763,7 +3761,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflicto de estado: la misión no se encuentra en estado 'DESPACHADA' (ej. ya fue aceptada o cancelada) */
+                /** @description Conflicto de estado: la misión no se encuentra en estado 'DESPACHADA' (ej. ya fue aceptada o cancelada), la unidad está dada de baja o el incidente está cerrado */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -16754,6 +16752,11 @@ export interface components {
              */
             misionId: string;
             /**
+             * @description Naturaleza del reporte de terreno
+             * @example EVALUACION_PRIORIDAD
+             */
+            tipoReporte?: string;
+            /**
              * @description Número correlativo de envío del reporte dentro de la misión (1 = inicial, 2+ = rectificaciones)
              * @example 1
              */
@@ -17110,13 +17113,13 @@ export interface components {
              */
             hito: string;
             /**
-             * @description Glosa descriptiva del hito operativo
-             * @example Misión Aceptada por Patrulla
+             * @description Glosa descriptiva del hito operativo ('Asignación Aceptada por Cuadrilla' en HU-40 o 'Misión Aceptada por Patrulla' en HU-36)
+             * @example Asignación Aceptada por Cuadrilla
              */
             descripcion: string;
             /**
              * Format: uuid
-             * @description UUID del funcionario de patrulla en sesión que confirmó la salida
+             * @description UUID del funcionario en sesión (Delegado de Cuadrilla o líder de patrulla) que confirmó la aceptación
              */
             registradoPorId: string | null;
             /** @description Latitud reportada al momento del hito */
@@ -19379,7 +19382,7 @@ export interface components {
             longitud?: number;
         };
         AceptarMisionResponse: {
-            /** @example Misión aceptada exitosamente. La patrulla se encuentra en trayecto para iniciar la evaluación. */
+            /** @example Asignación de misión aceptada exitosamente. La cuadrilla inicia el desplazamiento y asume la atención del incidente. */
             message: string;
             data: {
                 mision: {
@@ -19401,16 +19404,30 @@ export interface components {
                     incidenteId: string | null;
                     /** Format: uuid */
                     patrullaId: string | null;
+                    /** Format: uuid */
+                    cuadrillaId?: string | null;
                     /** @description Timestamp ISO 8601 fijado al momento de aceptar la misión */
                     fechaInicio: string;
                     actualizadoEn: string;
                 };
+                cuadrilla?: {
+                    /** Format: uuid */
+                    id: string;
+                    nombre: string;
+                    /**
+                     * @description Actualizado a EN_MISION al aceptar la asignación (HU-40)
+                     * @example EN_MISION
+                     */
+                    estado: string;
+                    /** Format: uuid */
+                    delegacionId?: string | null;
+                } | null;
                 patrulla: {
                     /** Format: uuid */
                     id: string;
                     nombre: string;
                     /**
-                     * @description Se mantiene en EN_VERIFICACION durante el trayecto y evaluación
+                     * @description Se mantiene en EN_VERIFICACION durante el trayecto y evaluación (HU-36)
                      * @example EN_VERIFICACION
                      */
                     estado: string;
@@ -19420,10 +19437,11 @@ export interface components {
                     id: string;
                     codigo: string;
                     /**
-                     * @description Permanece en estado canónico VERIFICANDO (no 'En camino')
-                     * @example VERIFICANDO
+                     * @description EN_ATENCION cuando acepta una cuadrilla (HU-40) o VERIFICANDO cuando acepta una patrulla (HU-36)
+                     * @example EN_ATENCION
                      */
                     estado: string;
+                    prioridad?: string;
                 } | null;
                 hito: components["schemas"]["MisionHitoRegistrado"];
             };
