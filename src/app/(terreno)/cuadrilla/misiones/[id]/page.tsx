@@ -587,7 +587,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
                 <div style={{ marginTop: 'var(--space-2)' }}>
                   <Button
                     variant="outline"
-                    size="sm"
+                    size="md"
                     className={arrivalStyles.contingencyButton}
                     icon={<Navigation size={15} />}
                     loading={reportando}
