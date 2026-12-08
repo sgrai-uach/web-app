@@ -747,6 +747,172 @@ describe('useConnectivity hook', () => {
     );
   });
 
+  it('maneja idempotencia 409 en REPORTAR_LLEGADA sin emitir sgrai:sync-error y limpia sufijo pendiente (BUG-H42-PWA-09)', async () => {
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+      id: 'mis-cuad-42-idemp',
+      incidenteId: 'inc-42',
+      codigoIncidente: 'INC-2026-0042',
+      tipologia: 'Anegamiento',
+      direccion: 'Valdivia',
+      prioridad: 'ALTA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-11-22T13:30:00Z',
+      fechaInicio: '2026-11-22T14:00:00Z',
+      fechaLlegada: '2026-11-22T14:15:00Z',
+      datosAdicionales: {
+        hitoLlegada: 'Llegada a terreno reportada (Pendiente de sincronizar)',
+      },
+      sincronizacionPendiente: true,
+      actualizadoEn: '2026-11-22T14:15:00Z',
+    });
+
+    const syncErrorSpy = vi.fn();
+    window.addEventListener('sgrai:sync-error', syncErrorSpy);
+
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (callback) => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        clone: () => ({
+          json: async () => ({
+            message: 'La llegada a terreno ya fue reportada previamente.',
+          }),
+        }),
+      } as unknown as Response);
+
+      const procesada = await callback({
+        id: 'outbox-lleg-idemp',
+        tipo: 'REPORTAR_LLEGADA',
+        url: '/api/misiones/mis-cuad-42-idemp/llegada',
+        metodo: 'POST',
+        payload: { latitud: -39.81, longitud: -73.24 },
+        timestamp: new Date().toISOString(),
+        intentos: 0,
+      });
+      expect(procesada).toBe(true);
+
+      return { total: 1, exitosas: 1, fallidas: 0 };
+    });
+
+    try {
+      const { result } = renderHook(() => useConnectivity());
+      await act(async () => {
+        await result.current.sincronizar();
+      });
+
+      expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'mis-cuad-42-idemp',
+          estado: 'EN_CURSO',
+          fechaLlegada: '2026-11-22T14:15:00Z',
+          sincronizacionPendiente: false,
+          datosAdicionales: expect.objectContaining({
+            hitoLlegada: 'Llegada a terreno reportada',
+          }),
+        })
+      );
+      expect(syncErrorSpy).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('sgrai:sync-error', syncErrorSpy);
+    }
+  });
+
+  it('revierte fechaLlegada y hitoLlegada, elimina outbox antes de refrescar y emite sgrai:sync-error ante 403/409/400/422 en REPORTAR_LLEGADA (BUG-H42-PWA-09)', async () => {
+    for (const caso of [
+      { status: 403, message: 'No cuenta con el permiso misiones:terreno:ejecutar.' },
+      { status: 409, message: 'No es posible reportar llegada a terreno para una misión COMPLETADA.' },
+      { status: 400, message: 'Coordenadas inválidas.' },
+      { status: 422, message: 'La misión requiere estado EN_CURSO.' },
+    ]) {
+      vi.clearAllMocks();
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: 'mis-cuad-42-err',
+        incidenteId: 'inc-42',
+        codigoIncidente: 'INC-2026-0042',
+        tipologia: 'Anegamiento',
+        direccion: 'Valdivia',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-11-22T13:30:00Z',
+        fechaInicio: '2026-11-22T14:00:00Z',
+        fechaLlegada: '2026-11-22T14:15:00Z',
+        datosAdicionales: {
+          hitoLlegada: 'Llegada a terreno reportada (Pendiente de sincronizar)',
+          estadoCuadrilla: 'EN_MISION',
+        },
+        sincronizacionPendiente: true,
+        actualizadoEn: '2026-11-22T14:15:00Z',
+      });
+
+      const eventosSyncError: Array<Record<string, unknown>> = [];
+      const syncErrorSpy = (ev: Event) => {
+        eventosSyncError.push((ev as CustomEvent).detail as Record<string, unknown>);
+      };
+      window.addEventListener('sgrai:sync-error', syncErrorSpy);
+
+      vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (callback) => {
+        global.fetch = vi.fn().mockResolvedValue({
+          ok: false,
+          status: caso.status,
+          clone: () => ({
+            json: async () => ({ message: caso.message }),
+          }),
+        } as unknown as Response);
+
+        const procesada = await callback({
+          id: `outbox-lleg-err-${caso.status}`,
+          tipo: 'REPORTAR_LLEGADA',
+          url: '/api/misiones/mis-cuad-42-err/llegada',
+          metodo: 'POST',
+          payload: { latitud: -39.81, longitud: -73.24 },
+          timestamp: new Date().toISOString(),
+          intentos: 0,
+        });
+        expect(procesada).toBe(true);
+
+        return { total: 1, exitosas: 0, fallidas: 1 };
+      });
+
+      try {
+        const { result } = renderHook(() => useConnectivity());
+        await act(async () => {
+          await result.current.sincronizar();
+        });
+
+        expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: 'mis-cuad-42-err',
+            fechaLlegada: null,
+            sincronizacionPendiente: false,
+            datosAdicionales: {
+              estadoCuadrilla: 'EN_MISION',
+            },
+          })
+        );
+        expect(offlineQueue.eliminarAccionOutbox).toHaveBeenCalledWith(
+          `outbox-lleg-err-${caso.status}`
+        );
+        expect(obtenerDetalleMision).toHaveBeenCalledWith('mis-cuad-42-err');
+        const ordenEliminar = vi.mocked(offlineQueue.eliminarAccionOutbox).mock
+          .invocationCallOrder[0];
+        const ordenDetalle = vi.mocked(obtenerDetalleMision).mock
+          .invocationCallOrder[0];
+        expect(ordenEliminar).toBeLessThan(ordenDetalle);
+
+        expect(eventosSyncError).toEqual([
+          {
+            tipo: 'REPORTAR_LLEGADA',
+            misionId: 'mis-cuad-42-err',
+            status: caso.status,
+            mensaje: caso.message,
+          },
+        ]);
+      } finally {
+        window.removeEventListener('sgrai:sync-error', syncErrorSpy);
+      }
+    }
+  });
+
   it('revierte estado local a DESPACHADA, limpia justificacionRechazo, elimina acción del outbox y refresca ante errores 409/403/400 en RECHAZAR_MISION (BUG-H41-PWA-03 / PWA-04)', async () => {
     for (const statusError of [409, 403, 400]) {
       vi.clearAllMocks();

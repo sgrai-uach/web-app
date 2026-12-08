@@ -593,6 +593,7 @@ async function obtenerReferenciasOutboxPendientes(): Promise<{
         accion.tipo !== 'ENVIAR_REPORTE' &&
         accion.tipo !== 'CERRAR_FAENA' &&
         accion.tipo !== 'REPORTAR_CIERRE_RECUPERACION' &&
+        accion.tipo !== 'REPORTAR_LLEGADA' &&
         accion.tipo !== 'RECHAZAR_MISION'
       ) {
         continue;
@@ -1235,7 +1236,11 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
             : d.cuadrilla || d.tipoMision === 'ATENCION_CUADRILLA'
               ? 'EN_ATENCION'
               : 'VERIFICANDO'),
-        ...(hitoLlegadaRemoto ? { hitoLlegada: hitoLlegadaRemoto.descripcion } : {}),
+        ...(hitoLlegadaRemoto
+          ? { hitoLlegada: hitoLlegadaRemoto.descripcion }
+          : !mantenerOptimista
+            ? { hitoLlegada: undefined }
+            : {}),
         ...(d.justificacionRechazo
           ? { justificacionRechazo: d.justificacionRechazo }
           : {}),

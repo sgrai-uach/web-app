@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, use } from 'react';
+import React, { useState, useEffect, useCallback, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   MapPinCheck,
@@ -73,6 +73,10 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   const misionId = resolvedParams?.id;
   const router = useRouter();
   const toast = useToastOptional();
+  const toastRef = useRef(toast);
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
 
   const {
     usuario,
@@ -121,15 +125,36 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     const handleSincronizacion = () => {
       void cargarDetalle(true);
     };
+    const handleSyncError = (event: Event) => {
+      const customEv = event as CustomEvent<{
+        tipo?: string;
+        misionId?: string;
+        mensaje?: string;
+      }>;
+      const det = customEv.detail;
+      if (det?.tipo === 'REPORTAR_LLEGADA' && det?.misionId === misionId) {
+        const msg =
+          det.mensaje ||
+          'El reporte de llegada a terreno enviado sin conexión fue rechazado por el servidor.';
+        setErrorGps(msg);
+        setMensajeConfirmacion(null);
+        toastRef.current?.showError(msg, 'Error al sincronizar llegada', {
+          dedupKey: `sync-error-llegada-${misionId}`,
+        });
+        void cargarDetalle(true);
+      }
+    };
     window.addEventListener('sgrai:outbox-synced', handleSincronizacion);
     window.addEventListener('sgrai:mision-sincronizada', handleSincronizacion);
     window.addEventListener('sgrai:mision-rechazada', handleSincronizacion);
+    window.addEventListener('sgrai:sync-error', handleSyncError);
     return () => {
       window.removeEventListener('sgrai:outbox-synced', handleSincronizacion);
       window.removeEventListener('sgrai:mision-sincronizada', handleSincronizacion);
       window.removeEventListener('sgrai:mision-rechazada', handleSincronizacion);
+      window.removeEventListener('sgrai:sync-error', handleSyncError);
     };
-  }, [cargarDetalle]);
+  }, [cargarDetalle, misionId]);
 
   const estadoNormalizado = mision?.estado?.toUpperCase() || '';
   const esDespachada = estadoNormalizado === 'DESPACHADA';

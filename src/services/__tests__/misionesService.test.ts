@@ -3109,5 +3109,111 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       expect(res.mision.datosAdicionales?.hitoAceptacion).not.toContain('(Pendiente de sincronizar)');
       expect(apiClient.GET).toHaveBeenCalled();
     });
+
+    it('preserva sincronizacionPendiente cuando REPORTAR_LLEGADA está en outbox y limpia hitoLlegada cuando ya no está pendiente (BUG-H42-PWA-09)', async () => {
+      const misionId = '70000000-0000-4000-8000-000000000099';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: misionId,
+        incidenteId: '30000000-0000-4000-8000-000000000099',
+        codigoIncidente: 'INC-2026-0099',
+        tipologia: 'Anegamiento',
+        direccion: 'Valdivia',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-11-22T13:30:00.000Z',
+        fechaInicio: '2026-11-22T14:00:00.000Z',
+        fechaLlegada: '2026-11-22T14:15:00.000Z',
+        sincronizacionPendiente: true,
+        datosAdicionales: {
+          hitoLlegada: 'Llegada a terreno reportada (Pendiente de sincronizar)',
+        },
+        actualizadoEn: '2026-11-22T14:15:00.000Z',
+      });
+
+      vi.mocked(apiClient.GET).mockResolvedValue({
+        data: {
+          message: 'OK',
+          data: {
+            id: misionId,
+            codigo: 'MIS-2026-0099',
+            titulo: 'Atención',
+            descripcion: 'Despeje',
+            tipoMision: 'ATENCION_CUADRILLA',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            justificacionRechazo: null,
+            fechaInicio: '2026-11-22T14:00:00.000Z',
+            fechaCierre: null,
+            creadoEn: '2026-11-22T13:30:00.000Z',
+            actualizadoEn: '2026-11-22T14:00:00.000Z',
+            creadoPor: null,
+            encargado: null,
+            incidente: {
+              id: '30000000-0000-4000-8000-000000000099',
+              codigo: 'INC-2026-0099',
+              codigoSeguimiento: 'SEG-099',
+              tipoAfectacion: 'ANEGAMIENTO',
+              descripcion: 'Anegamiento',
+              direccion: 'Valdivia',
+              latitud: -39.81,
+              longitud: -73.24,
+              estado: 'EN_ATENCION',
+              prioridad: 'ALTA',
+              requiereAsistenciaSocial: false,
+              delegacionNombre: 'Centro',
+            },
+            prevencion: null,
+            cuadrilla: {
+              id: '50000000-0000-4000-8000-000000000099',
+              nombre: 'Cuadrilla 1',
+              estado: 'EN_MISION',
+            },
+            patrulla: null,
+            bitacoraTiempos: [],
+            reportesTerreno: [],
+          },
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'outbox-lleg-99',
+          tipo: 'REPORTAR_LLEGADA',
+          url: `/api/misiones/${misionId}/llegada`,
+          metodo: 'POST',
+          payload: { latitud: -39.81, longitud: -73.24 },
+          timestamp: '2026-11-22T14:15:00.000Z',
+          intentos: 0,
+        },
+      ]);
+
+      const conOutbox = await obtenerDetalleMision(misionId);
+      expect(conOutbox?.sincronizacionPendiente).toBe(true);
+      expect(conOutbox?.fechaLlegada).toBe('2026-11-22T14:15:00.000Z');
+      expect(conOutbox?.datosAdicionales?.hitoLlegada).toContain('(Pendiente de sincronizar)');
+
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        id: misionId,
+        incidenteId: '30000000-0000-4000-8000-000000000099',
+        codigoIncidente: 'INC-2026-0099',
+        tipologia: 'Anegamiento',
+        direccion: 'Valdivia',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-11-22T13:30:00.000Z',
+        fechaInicio: '2026-11-22T14:00:00.000Z',
+        fechaLlegada: null,
+        sincronizacionPendiente: false,
+        datosAdicionales: {},
+        actualizadoEn: '2026-11-22T14:16:00.000Z',
+      });
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([]);
+      const sinOutbox = await obtenerDetalleMision(misionId);
+      expect(sinOutbox?.sincronizacionPendiente).toBe(false);
+      expect(sinOutbox?.fechaLlegada).toBeNull();
+      expect(sinOutbox?.datosAdicionales?.hitoLlegada).toBeUndefined();
+    });
   });
 });

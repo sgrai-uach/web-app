@@ -975,12 +975,22 @@ export function useConnectivity() {
                       // Ignorar si no contiene JSON parseable
                     }
                   }
+                  const datosActualizados = { ...(local.datosAdicionales || {}) };
+                  if (typeof datosActualizados.hitoLlegada === 'string') {
+                    datosActualizados.hitoLlegada = datosActualizados.hitoLlegada.replace(
+                      /\s*\(Pendiente de sincronizar\)\s*$/i,
+                      ''
+                    );
+                  }
                   await guardarMisionLocal({
                     ...local,
                     estado: 'EN_CURSO',
                     fechaLlegada: fechaRegistro,
                     fechaInicio: local.fechaInicio || fechaRegistro,
                     sincronizacionPendiente: false,
+                    ...(Object.keys(datosActualizados).length > 0
+                      ? { datosAdicionales: datosActualizados }
+                      : {}),
                     actualizadoEn: new Date().toISOString(),
                   });
                 }
@@ -989,15 +999,54 @@ export function useConnectivity() {
               }
             } else if (esConflictoTerminal || esErrorIrrecuperable) {
               try {
+                let msgServidor = '';
+                try {
+                  const errJson = (await res.clone().json()) as {
+                    message?: unknown;
+                    error?: unknown;
+                  } | null;
+                  if (typeof errJson?.message === 'string' && errJson.message.trim()) {
+                    msgServidor = errJson.message.trim();
+                  } else if (
+                    typeof errJson?.error === 'string' &&
+                    errJson.error.trim()
+                  ) {
+                    msgServidor = errJson.error.trim();
+                  }
+                } catch {
+                  // Sin cuerpo JSON legible
+                }
+
                 const local = await obtenerMisionLocalPorId(misionId);
                 if (local) {
+                  const datosRestaurados = { ...(local.datosAdicionales || {}) };
+                  delete datosRestaurados.hitoLlegada;
                   await guardarMisionLocal({
                     ...local,
+                    fechaLlegada: null,
                     sincronizacionPendiente: false,
+                    datosAdicionales: datosRestaurados,
                     actualizadoEn: new Date().toISOString(),
                   });
                 }
+                if (typeof eliminarAccionOutbox === 'function') {
+                  await eliminarAccionOutbox(accion.id);
+                }
                 await obtenerDetalleMision(misionId);
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('sgrai:sync-error', {
+                      detail: {
+                        tipo: accion.tipo,
+                        misionId,
+                        status: res.status,
+                        mensaje:
+                          msgServidor ||
+                          'El reporte de llegada a terreno enviado sin conexión fue rechazado por el servidor.',
+                      },
+                    })
+                  );
+                }
               } catch {
                 // Ignorar fallos al refrescar estado real
               }

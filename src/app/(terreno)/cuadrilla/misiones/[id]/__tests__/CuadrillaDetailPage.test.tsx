@@ -909,6 +909,46 @@ describe('CuadrillaMisionDetailPage — Reporte de Llegada a Terreno (H42 post-H
 
     expect(screen.queryByText(/en trabajos de terreno/i)).not.toBeInTheDocument();
   });
+
+  it('escucha sgrai:sync-error para REPORTAR_LLEGADA, muestra alerta + toast y recarga detalle (BUG-H42-PWA-09)', async () => {
+    await act(async () => {
+      render(
+        <ToastProvider>
+          <Suspense fallback={<div>Cargando...</div>}>
+            <CuadrillaMisionDetailPage
+              params={Promise.resolve({ id: mockMisionEnCursoSinLlegada.id })}
+            />
+          </Suspense>
+        </ToastProvider>
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('INC-2026-00100')).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('sgrai:sync-error', {
+          detail: {
+            tipo: 'REPORTAR_LLEGADA',
+            misionId: mockMisionEnCursoSinLlegada.id,
+            status: 403,
+            mensaje: 'Permiso revocado al sincronizar llegada.',
+          },
+        })
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Error al sincronizar llegada')).toBeInTheDocument();
+      expect(
+        screen.getAllByText(/Permiso revocado al sincronizar llegada/i).length
+      ).toBeGreaterThanOrEqual(1);
+    });
+
+    expect(misionesService.obtenerDetalleMision).toHaveBeenCalledTimes(2);
+  });
 });
 
 const misionDespachada: MisionLocal = {
