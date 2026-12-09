@@ -281,6 +281,81 @@ describe('SolicitudApoyoCuadrillaCard (HU-44)', () => {
     expect(container.querySelector('[role="status"]')).not.toBeInTheDocument();
   });
 
+  it('oculta el feedback offline cuando la solicitud pendiente se sincroniza con la central', async () => {
+    const solicitudOffline = {
+      localId: 'apoyo-local-sync-1',
+      misionId: misionEnCurso.id,
+      requiereApoyoAdicional: true,
+      requiereCuadrillaAdicional: false,
+      detalleApoyoRequerido: 'Camión pluma adicional',
+      resumenTecnico: '',
+      observaciones: '',
+      creadoEn: '2026-11-23T18:30:00.000Z',
+      sincronizado: false,
+    };
+
+    vi.mocked(solicitudApoyoService.solicitarApoyoAdicional).mockResolvedValueOnce({
+      enColaOffline: true,
+      mensaje:
+        'Sin conexión. La solicitud de apoyo fue guardada localmente y alertará a la central al recuperar señal.',
+      solicitud: solicitudOffline,
+      mision: {
+        ...misionEnCurso,
+        datosAdicionales: {
+          solicitudesApoyoLocales: [solicitudOffline],
+        },
+      },
+    });
+
+    const { container, rerender } = render(
+      <ToastProvider>
+        <SolicitudApoyoCuadrillaCard misionActual={misionEnCurso} />
+      </ToastProvider>
+    );
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Requiere apoyo adicional/i })
+    );
+    fireEvent.change(screen.getByLabelText(/Detalle de apoyo requerido/i), {
+      target: { value: 'Camión pluma adicional' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Enviar Solicitud de Apoyo/i })
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('[role="status"]')?.textContent).toMatch(
+        /guardada localmente/i
+      );
+    });
+
+    // Simula la recarga de la misión tras `sgrai:outbox-synced`: la solicitud
+    // local ya fue marcada como sincronizada por useConnectivity.
+    rerender(
+      <ToastProvider>
+        <SolicitudApoyoCuadrillaCard
+          misionActual={{
+            ...misionEnCurso,
+            sincronizacionPendiente: false,
+            datosAdicionales: {
+              solicitudesApoyoLocales: [
+                {
+                  ...solicitudOffline,
+                  id: 'rep-apoyo-sync-1',
+                  sincronizado: true,
+                },
+              ],
+            },
+          }}
+        />
+      </ToastProvider>
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('[role="status"]')).not.toBeInTheDocument();
+    });
+  });
+
   it('BUG-H44-PWA-02: muestra alerta de error cuando llega evento sgrai:sync-error para esta misión', async () => {
     const { container } = render(
       <ToastProvider>

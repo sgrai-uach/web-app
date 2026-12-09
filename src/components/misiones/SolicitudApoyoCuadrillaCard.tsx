@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useId, useMemo, useEffect } from 'react';
+import React, { useState, useId, useMemo, useEffect, useRef } from 'react';
 import { LifeBuoy, Send, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -64,6 +64,7 @@ export function SolicitudApoyoCuadrillaCard({
   const [enviando, setEnviando] = useState<boolean>(false);
   const [errorValidacion, setErrorValidacion] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackReporteState | null>(null);
+  const solicitudOfflinePendienteRef = useRef<string | null>(null);
 
   const detalleLimpio = form.detalleApoyoRequerido.trim();
 
@@ -75,7 +76,24 @@ export function SolicitudApoyoCuadrillaCard({
     }));
     setErrorValidacion(null);
     setFeedback(null);
+    solicitudOfflinePendienteRef.current = null;
   };
+
+  // Retira el aviso offline cuando la solicitud pendiente ya fue sincronizada
+  // por la cola de conectividad y la misión actualizada llega como prop.
+  useEffect(() => {
+    const localId = solicitudOfflinePendienteRef.current;
+    if (!localId) return;
+
+    const solicitud = solicitudesRegistradas.find(
+      (item) => item.localId === localId
+    );
+
+    if (solicitud?.sincronizado) {
+      solicitudOfflinePendienteRef.current = null;
+      setFeedback((prev) => (prev?.tipo === 'offline' ? null : prev));
+    }
+  }, [solicitudesRegistradas]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -139,6 +157,11 @@ export function SolicitudApoyoCuadrillaCard({
       const resultado = await solicitarApoyoAdicional(misionActual.id, form, {
         misionActual,
       });
+
+      if (resultado.enColaOffline) {
+        solicitudOfflinePendienteRef.current =
+          resultado.solicitud.localId ?? null;
+      }
 
       setFeedback({
         tipo: resultado.enColaOffline ? 'offline' : 'success',

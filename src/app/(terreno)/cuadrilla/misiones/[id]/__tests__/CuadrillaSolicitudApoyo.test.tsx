@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import CuadrillaMisionDetailPage from '../page';
 import { useAuth } from '@/context/AuthContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
@@ -177,6 +177,99 @@ describe('CuadrillaMisionDetailPage — Solicitud de Apoyo Adicional (HU-44)', (
       expect(
         screen.getAllByText('Cuadrilla adicional solicitada').length
       ).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  it('oculta el aviso offline al sincronizar la solicitud y recargar la misión desde sgrai:outbox-synced', async () => {
+    vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValue(
+      misionEnCurso
+    );
+
+    const solicitudOffline = {
+      localId: 'apoyo-local-sync-page-1',
+      misionId: misionEnCurso.id,
+      requiereApoyoAdicional: true,
+      requiereCuadrillaAdicional: false,
+      detalleApoyoRequerido: 'Camión pluma adicional',
+      resumenTecnico: '',
+      observaciones: '',
+      creadoEn: '2026-11-23T18:20:00.000Z',
+      sincronizado: false,
+    };
+
+    const misionPendiente: MisionLocal = {
+      ...misionEnCurso,
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        solicitudesApoyoLocales: [solicitudOffline],
+      },
+    };
+
+    vi.mocked(solicitarApoyoAdicional).mockResolvedValueOnce({
+      solicitud: solicitudOffline,
+      mision: misionPendiente,
+      enColaOffline: true,
+      mensaje:
+        'Sin conexión. La solicitud de apoyo fue guardada localmente y alertará a la central al recuperar señal.',
+    });
+
+    render(
+      <ToastProvider>
+        <CuadrillaMisionDetailPage
+          params={{ id: misionEnCurso.id } as unknown as Promise<{ id: string }>}
+        />
+      </ToastProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Solicitar Apoyo Adicional')).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Requiere apoyo adicional/i })
+    );
+    fireEvent.change(screen.getByLabelText(/Detalle de apoyo requerido/i), {
+      target: { value: 'Camión pluma adicional' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Enviar Solicitud de Apoyo/i })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen
+          .queryAllByRole('status')
+          .some((el) => /guardada localmente/i.test(el.textContent ?? ''))
+      ).toBe(true);
+      expect(screen.getByText('Pendiente sync (1)')).toBeInTheDocument();
+    });
+
+    // Simula la recarga posterior al drenado de la cola offline.
+    vi.mocked(misionesService.obtenerDetalleMision).mockResolvedValue({
+      ...misionEnCurso,
+      sincronizacionPendiente: false,
+      datosAdicionales: {
+        solicitudesApoyoLocales: [
+          {
+            ...solicitudOffline,
+            id: 'rep-apoyo-sync-page-1',
+            sincronizado: true,
+          },
+        ],
+      },
+    });
+
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('sgrai:outbox-synced'));
+    });
+
+    await waitFor(() => {
+      expect(
+        screen
+          .queryAllByRole('status')
+          .some((el) => /guardada localmente/i.test(el.textContent ?? ''))
+      ).toBe(false);
+      expect(screen.getByText('Apoyo solicitado (1)')).toBeInTheDocument();
     });
   });
 
