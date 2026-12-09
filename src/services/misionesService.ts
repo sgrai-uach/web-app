@@ -26,8 +26,8 @@ import {
   esMisionDePrevencion,
   humanizarTextoConEnums,
 } from '@/lib/utils/formatters';
-import { obtenerCatalogoTiposIncidente } from '@/services/tipologiaService';
 import { getAuthCookie } from '@/lib/utils/cookieUtils';
+import { obtenerCatalogoTiposIncidente } from '@/services/tipologiaService';
 import {
   extraerCoordenadasGeoJson,
   filtrarRecursosDeMision,
@@ -1235,15 +1235,12 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           eventoPrevencionFinal?.descripcion ||
           'Sin instrucciones adicionales especificadas.',
         titulo: d.titulo,
-        ...(!d.cuadrilla && d.tipoMision !== 'ATENCION_CUADRILLA'
-          ? {
-            estadoPatrulla:
-              d.patrulla?.estado || (esPrevencion ? 'EN_PREVENCION' : 'EN_VERIFICACION'),
-          }
-          : d.patrulla?.estado
-            ? { estadoPatrulla: d.patrulla.estado }
-            : esPrevencion
-              ? { estadoPatrulla: 'EN_PREVENCION' }
+        ...(d.patrulla?.estado
+          ? { estadoPatrulla: d.patrulla.estado }
+          : esPrevencion
+            ? { estadoPatrulla: 'EN_PREVENCION' }
+            : !d.cuadrilla && d.tipoMision !== 'ATENCION_CUADRILLA'
+              ? { estadoPatrulla: 'EN_VERIFICACION' }
               : {}),
         ...(d.cuadrilla?.estado ? { estadoCuadrilla: d.cuadrilla.estado } : {}),
         ...(cuadrillaRecursosMapeados !== undefined
@@ -1445,6 +1442,15 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
     : local;
 }
 
+/**
+ * Confirma y acepta una misión asignada desde terreno (H36 Patrulla / H40 Cuadrilla / H75 Recuperación).
+ * - Invoca `POST /api/misiones/{id}/aceptar` con coordenadas GPS opcionales (timeout no bloqueante de 5s).
+ * - Si hay conexión (`200 OK`), actualiza el estado local a `EN_CURSO` con la `fechaInicio` del servidor
+ *   y los estados canónicos de patrulla o cuadrilla e incidente.
+ * - Si el servidor responde `409 Conflict` con `/EN_CURSO/i` (idempotencia por doble clic o reintento),
+ *   da la misión por aceptada (`EN_CURSO`) sin error bloqueante.
+ * - Si hay corte de red / modo offline, actualiza el estado de forma optimista en IndexedDB y encola la mutación `ACEPTAR_MISION` en `outbox`.
+ */
 function resolverEstadoPatrullaPorTipo(tipoMision?: string): string {
   if (tipoMision === 'RECUPERACION') return 'EN_RECUPERACION';
   if (tipoMision === 'PREVENCION') return 'EN_PREVENCION';
@@ -1594,34 +1600,64 @@ export async function aceptarMision(
           );
         }
 
+        let detalleServidor: MisionLocal | null = null;
+        try {
+          detalleServidor = await obtenerDetalleMision(misionId);
+        } catch {
+          // Ignorar fallo secundario si la red falló tras el 409
+        }
+
         const ahoraIso = new Date().toISOString();
+        const hitoBaseRaw =
+          (detalleServidor?.datosAdicionales?.hitoAceptacion as string | undefined) ||
+          (misionBase.datosAdicionales?.hitoAceptacion as string | undefined);
+        const hitoNormalizado = hitoBaseRaw
+          ? hitoBaseRaw.replace(/\s*\(Pendiente de sincronizar\)\s*$/i, '')
+          : undefined;
         const estadoPatrullaIdempotente = resolverEstadoPatrullaPorTipo(
           misionBase.tipoMision
         );
+        const estadoPatrullaDetalle = detalleServidor?.datosAdicionales?.estadoPatrulla as
+          | string
+          | undefined;
+        const estadoIncidenteDetalle = detalleServidor?.datosAdicionales?.estadoIncidente as
+          | string
+          | undefined;
         const misionIdempotente: MisionLocal = {
           ...misionBase,
+          ...(detalleServidor || {}),
           estado: 'EN_CURSO',
-          fechaInicio: misionBase.fechaInicio || ahoraIso,
+          fechaInicio:
+            detalleServidor?.fechaInicio || misionBase.fechaInicio || ahoraIso,
           sincronizacionPendiente: false,
           datosAdicionales: {
             ...(misionBase.datosAdicionales || {}),
+            ...(detalleServidor?.datosAdicionales || {}),
             ...(esCuadrillaBase
               ? {
-                estadoCuadrilla: 'EN_MISION',
-                estadoIncidente: 'EN_ATENCION',
-                hitoAceptacion: 'Asignación Aceptada por Cuadrilla',
-              }
+                  estadoCuadrilla:
+                    (detalleServidor?.datosAdicionales?.estadoCuadrilla as string | undefined) ||
+                    'EN_MISION',
+                  estadoIncidente:
+                    (detalleServidor?.datosAdicionales?.estadoIncidente as string | undefined) ||
+                    'EN_ATENCION',
+                  hitoAceptacion:
+                    hitoNormalizado || 'Asignación Aceptada por Cuadrilla',
+                }
               : {
-                estadoPatrulla: estadoPatrullaIdempotente,
-                ...(esPrevencionBase
-                  ? { estadoIncidente: null }
-                  : misionBase.incidenteId
-                    ? { estadoIncidente: 'VERIFICANDO' }
-                    : {}),
-                hitoAceptacion: 'Misión Aceptada por Patrulla',
-              }),
+                  estadoPatrulla: estadoPatrullaDetalle || estadoPatrullaIdempotente,
+                  ...(esPrevencionBase
+                    ? { estadoIncidente: null }
+                    : estadoIncidenteDetalle
+                      ? { estadoIncidente: estadoIncidenteDetalle }
+                      : misionBase.incidenteId
+                        ? { estadoIncidente: 'VERIFICANDO' }
+                        : {}),
+                  hitoAceptacion:
+                    hitoNormalizado || 'Misión Aceptada por Patrulla',
+                }),
           },
-          actualizadoEn: ahoraIso,
+          actualizadoEn: detalleServidor?.actualizadoEn || ahoraIso,
         };
 
         await guardarMisionLocal(misionIdempotente);
@@ -1684,15 +1720,15 @@ export async function aceptarMision(
             'Asignación Aceptada por Cuadrilla (Pendiente de sincronizar)',
         }
         : {
-          estadoPatrulla: resolverEstadoPatrullaPorTipo(misionBase.tipoMision),
-          ...(esPrevencionBase
-            ? { estadoIncidente: null }
-            : misionBase.incidenteId
-              ? { estadoIncidente: 'VERIFICANDO' }
-              : {}),
-          hitoAceptacion:
-            'Misión Aceptada por Patrulla (Pendiente de sincronizar)',
-        }),
+            estadoPatrulla: resolverEstadoPatrullaPorTipo(misionBase.tipoMision),
+            ...(esPrevencionBase
+              ? { estadoIncidente: null }
+              : misionBase.incidenteId
+                ? { estadoIncidente: 'VERIFICANDO' }
+                : {}),
+            hitoAceptacion:
+              'Misión Aceptada por Patrulla (Pendiente de sincronizar)',
+          }),
     },
     actualizadoEn: ahoraOffline,
   };

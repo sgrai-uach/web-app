@@ -25,8 +25,8 @@ import {
   procesarPrevencionActualizada,
   emitirAckLectura,
   consultarMisionesPendientes,
-  esUuidNotificacionValido,
 } from '@/services/notificacionesService';
+import { sincronizarMisiones } from '@/services/misionesService';
 import { activarAlertaSensorialMision } from '@/lib/utils/alertaSonora';
 import { MisionAsignadaBanner } from '@/components/misiones/MisionAsignadaBanner';
 import type {
@@ -34,6 +34,13 @@ import type {
   MisionAsignadaPayload,
   PrevencionActualizadaPayload,
 } from '@/types/notificaciones';
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function esUuidReal(id?: string | null): boolean {
+  return typeof id === 'string' && UUID_REGEX.test(id.trim());
+}
 
 export interface NotificacionesTerrenoContextValue {
   alertaActiva: MisionAsignadaAlerta | null;
@@ -67,32 +74,66 @@ export function NotificacionesTerrenoProvider({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const { usuario, token, esPatrulla, esCuadrilla } = useAuth();
+  const { usuario, token, esPatrulla, esCuadrilla, tienePermiso } = useAuth();
   const [alertaActiva, setAlertaActiva] = useState<MisionAsignadaAlerta | null>(null);
   const [historialAlertas, setHistorialAlertas] = useState<MisionAsignadaAlerta[]>([]);
 
   const reconciliandoRef = useRef(false);
+  const puedeEmitirAckPatrulla =
+    esPatrulla &&
+    (typeof tienePermiso === 'function'
+      ? tienePermiso('misiones:terreno:verificar')
+      : true);
 
   /**
    * Reconcilia las órdenes de misión pendientes cuando se recupera conectividad
-   * o tras eventos de reconexión WebSocket (HU-35 §3.5).
+   * o tras eventos de reconexión WebSocket (HU-35 §3.5 / H40).
    */
   const reconciliarMisiones = useCallback(async () => {
-    if ((!esPatrulla && !esCuadrilla) || !usuario?.unidadId || reconciliandoRef.current) {
-      return;
-    }
+    if ((!esPatrulla && !esCuadrilla) || reconciliandoRef.current) return;
     reconciliandoRef.current = true;
 
     try {
-      const filtro = esCuadrilla
-        ? { cuadrillaId: usuario.unidadId }
-        : { patrullaId: usuario.unidadId };
-      const pendientes = await consultarMisionesPendientes(filtro);
+      if (esCuadrilla) {
+        if (!usuario?.unidadId) return;
+        const misiones = await sincronizarMisiones({
+          tipoMision: 'ATENCION_CUADRILLA',
+          cuadrillaId: usuario.unidadId,
+        });
+        for (const item of misiones) {
+          if (item.estado !== 'DESPACHADA') continue;
+          const alerta: MisionAsignadaAlerta = {
+            notificacionId:
+              (item.datosAdicionales?.notificacionId as string | undefined) ||
+              `notif-${item.id}`,
+            misionId: item.id,
+            codigo: item.codigoIncidente || item.id,
+            tipoMision: 'ATENCION_CUADRILLA',
+            patrullaId: null,
+            cuadrillaId: usuario.unidadId,
+            incidenteId: item.incidenteId,
+            incidenteCodigo: item.codigoIncidente,
+            tipoAfectacion: item.tipologia,
+            direccion: item.direccion,
+            prioridad: item.prioridad,
+            asignadoEn: item.fechaDespacho,
+          };
+          const { esDuplicado } = await procesarMisionAsignada(alerta, {
+            permitirAck: false,
+          });
+          if (!esDuplicado) {
+            activarAlertaSensorialMision();
+            setAlertaActiva(alerta);
+            setHistorialAlertas((prev) => [alerta, ...prev]);
+          }
+        }
+        return;
+      }
+
+      const patrullaId = usuario?.unidadId || undefined;
+      const pendientes = await consultarMisionesPendientes(patrullaId);
 
       for (const item of pendientes) {
-        if (!esUuidNotificacionValido(item.notificacionId)) {
-          continue;
-        }
         const tipoUnidadItem =
           item.tipoUnidad ??
           (item.cuadrillaId || item.tipoMision === 'ATENCION_CUADRILLA'
@@ -116,7 +157,9 @@ export function NotificacionesTerrenoProvider({
           asignadoEn: item.enviadaAt || item.creadaAt,
         };
 
-        const { esDuplicado } = await procesarMisionAsignada(alerta);
+        const { esDuplicado } = await procesarMisionAsignada(alerta, {
+          permitirAck: puedeEmitirAckPatrulla && esUuidReal(item.notificacionId),
+        });
         if (!esDuplicado) {
           activarAlertaSensorialMision();
           setAlertaActiva(alerta);
@@ -131,38 +174,29 @@ export function NotificacionesTerrenoProvider({
     } finally {
       reconciliandoRef.current = false;
     }
-  }, [esCuadrilla, esPatrulla, usuario?.unidadId]);
+  }, [esPatrulla, esCuadrilla, puedeEmitirAckPatrulla, usuario?.unidadId]);
 
   /**
    * Manejador de evento WebSocket `mision:asignada` (HU-35 / H40).
    */
   const handleMisionAsignada = useCallback(
     async (payload: MisionAsignadaPayload) => {
-      const unidadId = usuario?.unidadId;
-      if (!unidadId) return;
-
-      if (esPatrulla) {
-        if (
-          (payload.patrullaId && payload.patrullaId !== unidadId) ||
-          payload.tipoUnidad === 'CUADRILLA' ||
-          (!payload.patrullaId && Boolean(payload.cuadrillaId))
-        ) {
-          return;
-        }
-      } else if (esCuadrilla) {
-        if (
-          (payload.cuadrillaId && payload.cuadrillaId !== unidadId) ||
-          payload.tipoUnidad === 'PATRULLA' ||
-          (!payload.cuadrillaId && Boolean(payload.patrullaId))
-        ) {
-          return;
-        }
-      }
-
-      if (!esUuidNotificacionValido(payload.notificacionId)) {
-        void reconciliarMisiones();
+      if (esCuadrilla) {
+        if (payload.tipoMision && payload.tipoMision !== 'ATENCION_CUADRILLA') return;
+        if (payload.cuadrillaId && payload.cuadrillaId !== usuario?.unidadId) return;
+        if (!payload.cuadrillaId && payload.patrullaId) return;
+      } else if (esPatrulla) {
+        if (payload.tipoMision === 'ATENCION_CUADRILLA') return;
+        if (payload.patrullaId && payload.patrullaId !== usuario?.unidadId) return;
+        if (!payload.patrullaId && payload.cuadrillaId) return;
+      } else {
         return;
       }
+
+      const tieneNotifReal = esUuidReal(payload.notificacionId);
+      const notificacionId = tieneNotifReal
+        ? payload.notificacionId!
+        : `notif-${payload.misionId}-${Date.now()}`;
 
       const esAsignacionCuadrilla =
         esCuadrilla ||
@@ -171,15 +205,17 @@ export function NotificacionesTerrenoProvider({
         Boolean(payload.cuadrillaId);
 
       const alerta: MisionAsignadaAlerta = {
-        notificacionId: payload.notificacionId,
+        notificacionId,
         misionId: payload.misionId,
         codigo: payload.codigo,
         tipoMision: payload.tipoMision,
         tipoUnidad: payload.tipoUnidad ?? (esAsignacionCuadrilla ? 'CUADRILLA' : 'PATRULLA'),
         patrullaId:
-          payload.patrullaId ?? (!esAsignacionCuadrilla ? unidadId : null),
+          payload.patrullaId ??
+          (!esAsignacionCuadrilla ? usuario?.unidadId || '' : null),
         cuadrillaId:
-          payload.cuadrillaId ?? (esAsignacionCuadrilla ? unidadId : null),
+          payload.cuadrillaId ??
+          (esAsignacionCuadrilla ? usuario?.unidadId || '' : null),
         incidenteId: payload.incidenteId,
         incidenteCodigo: payload.incidenteCodigo,
         incidenteFolio: payload.incidenteFolio,
@@ -189,7 +225,9 @@ export function NotificacionesTerrenoProvider({
         asignadoEn: payload.asignadoEn || new Date().toISOString(),
       };
 
-      const { esDuplicado } = await procesarMisionAsignada(alerta);
+      const { esDuplicado } = await procesarMisionAsignada(alerta, {
+        permitirAck: puedeEmitirAckPatrulla && tieneNotifReal,
+      });
 
       if (!esDuplicado) {
         activarAlertaSensorialMision();
@@ -202,7 +240,7 @@ export function NotificacionesTerrenoProvider({
         }
       }
     },
-    [esCuadrilla, esPatrulla, reconciliarMisiones, usuario?.unidadId]
+    [esCuadrilla, esPatrulla, puedeEmitirAckPatrulla, usuario?.unidadId]
   );
 
   const unidadIdPatrulla = usuario?.unidadId;
@@ -266,9 +304,10 @@ export function NotificacionesTerrenoProvider({
     async (alerta: MisionAsignadaAlerta) => {
       setAlertaActiva(null);
       if (
+        puedeEmitirAckPatrulla &&
+        esUuidReal(alerta.notificacionId) &&
         !alerta.esEventoSinteticoPrevencion &&
-        !alerta.notificacionId.startsWith('prev-') &&
-        esUuidNotificacionValido(alerta.notificacionId)
+        !alerta.notificacionId.startsWith('prev-')
       ) {
         void emitirAckLectura(alerta.notificacionId, alerta.misionId);
       }
@@ -281,12 +320,12 @@ export function NotificacionesTerrenoProvider({
         : `/patrulla/misiones/${alerta.misionId}`;
       router.push(rutaDestino);
     },
-    [esCuadrilla, router]
+    [esCuadrilla, puedeEmitirAckPatrulla, router]
   );
 
   // Efecto principal para suscripción y eventos de red / socket
   useEffect(() => {
-    if ((!esPatrulla && !esCuadrilla) || !usuario?.unidadId) {
+    if ((!esPatrulla && !esCuadrilla) || !usuario?.unidadId || usuario.unidadActiva === false) {
       return;
     }
 
@@ -438,6 +477,7 @@ export function NotificacionesTerrenoProvider({
     esPatrulla,
     esCuadrilla,
     usuario?.unidadId,
+    usuario?.unidadActiva,
     token,
     handleMisionAsignada,
     handlePrevencionActualizada,

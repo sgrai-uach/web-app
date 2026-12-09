@@ -93,5 +93,10 @@ Primitivas visuales homologadas bajo Flat UI (`border-radius: 0px`, `MisionDetai
 - **`<MisionEstadoActivoCard />`:** Tarjeta de estado activo (`En Trayecto / Evaluación` para patrulla o `Faena en Curso` para cuadrilla) con banner de sincronización pendiente/confirmada y grilla de los 3 estados canónicos (`Misión`, `Patrulla`/`Cuadrilla`, `Incidente`).
 - **`<MisionNoEncontradaCard />` y `<MisionSoloLecturaNotice />`:** Estados de respaldo para misiones ausentes en caché o en modo solo lectura.
 - **`<SolicitudApoyoCuadrillaCard />`:** Formulario táctil de solicitud de refuerzos en terreno (HU-44) que reutiliza `AlertaFeedbackReporte`, `BloqueFormularioReporte`, `ContadorCaracteresReporte`, `NotaInformativaReporte` y `ResumenReporteTerreno` de `ReporteTerrenoBase.tsx`. Incluye casilla destacada `Requiere apoyo adicional`, panel condicional animado con checkbox `Requiere cuadrilla adicional` (`requiereCuadrillaAdicional`) y campo `Detalle de apoyo requerido` ($\ge 5$ caracteres), suscripción a `sgrai:sync-error` e historial de solicitudes sincronizadas o pendientes en cola offline.
+
+---
+
+## 8. Componentes de Prevención Territorial (HU-33)
+
 - **`PrevencionMisionCard` (`src/components/misiones/PrevencionMisionCard.tsx`):** Reutiliza `BloqueFormularioReporte`, `CampoResumenReporte`, `NotaInformativaReporte`, `Chip` y `Button` bajo diseño plano (`border-radius: 0px`) e iconos `lucide-react` (`ShieldCheck`, `Package`, `Wrench`, `Map`). Presenta el evento preventivo, punto crítico monitoreado, acceso directo al mapa y listado de activos individuales e insumos a granel vinculados a `mision_id`.
 - **Indicadores en Cabeceras y Alertas:** `MisionAsignadaBanner`, `MisionCard`, `MisionDetalleHeaderCard` (`MisionDetalleShared.tsx`), `TerrenoSiguienteMision` y `/perfil` muestran las insignias semánticas `Prevención territorial`, `Prevención` y `En prevención` cuando corresponde.

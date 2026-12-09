@@ -19,17 +19,22 @@ import type {
   MisionLocal,
 } from '@/types/offline';
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function esAlertaSinteticaPrevencion(notificacionId?: string | null): boolean {
   return typeof notificacionId === 'string' && notificacionId.startsWith('prev-');
 }
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Valida que el identificador de notificación corresponda a un UUID real emitido por el backend.
  */
 export function esUuidNotificacionValido(id?: string | null): id is string {
   return typeof id === 'string' && UUID_REGEX.test(id.trim());
+}
+
+function esUuidValido(notificacionId?: string | null): boolean {
+  return esUuidNotificacionValido(notificacionId);
 }
 
 // Memoria volátil para deduplicación ultra-rápida síncrona
@@ -301,17 +306,10 @@ export async function procesarPrevencionActualizada(
   return { esDuplicado: duplicado, alerta, mision };
 }
 
-/**
- * Envía el acuse de recibo o lectura vía REST como fallback idempontente (HU-35 §2.2).
- */
-export async function enviarAckHttp(
+async function enviarAckHttpConEstado(
   notificacionId: string,
   estado: 'RECIBIDA' | 'LEIDA'
-): Promise<boolean> {
-  if (!esUuidNotificacionValido(notificacionId)) {
-    return false;
-  }
-
+): Promise<{ ok: boolean; descartar?: boolean }> {
   try {
     const { response, error } = await apiClient.PATCH(
       '/api/terreno/notificaciones/{id}/estado',
@@ -325,13 +323,28 @@ export async function enviarAckHttp(
       }
     );
 
-    if (error || !response.ok) {
-      return false;
+    if (response && (response.status === 400 || response.status === 403)) {
+      return { ok: false, descartar: true };
     }
-    return true;
+
+    if (error || !response.ok) {
+      return { ok: false };
+    }
+    return { ok: true };
   } catch {
-    return false;
+    return { ok: false };
   }
+}
+
+/**
+ * Envía el acuse de recibo o lectura vía REST como fallback idempontente (HU-35 §2.2).
+ */
+export async function enviarAckHttp(
+  notificacionId: string,
+  estado: 'RECIBIDA' | 'LEIDA'
+): Promise<boolean> {
+  const res = await enviarAckHttpConEstado(notificacionId, estado);
+  return res.ok;
 }
 
 /**
@@ -341,7 +354,8 @@ export async function enviarAckHttp(
  * 3. Persiste la misión en IndexedDB para disponibilidad offline.
  */
 export async function procesarMisionAsignada(
-  alerta: MisionAsignadaAlerta
+  alerta: MisionAsignadaAlerta,
+  opciones?: { permitirAck?: boolean }
 ): Promise<{ esDuplicado: boolean; mision: MisionLocal }> {
   const tieneUuidValido = esUuidNotificacionValido(alerta.notificacionId);
   const duplicado = tieneUuidValido
@@ -372,8 +386,8 @@ export async function procesarMisionAsignada(
     // Si IndexedDB falla, continuar con emisión de ACK
   }
 
-  // Emitir acuse técnico automático 'RECIBIDA' solo si el ID es un UUID real del backend
-  if (tieneUuidValido) {
+  // Emitir acuse técnico automático 'RECIBIDA' solo si está habilitado y el ID es UUID real
+  if (opciones?.permitirAck !== false && esUuidValido(alerta.notificacionId)) {
     await emitirAckRecibida(alerta.notificacionId);
   }
 
@@ -395,8 +409,8 @@ export async function emitirAckRecibida(notificacionId: string): Promise<void> {
   }
 
   // 2. Intento por REST API
-  const okHttp = await enviarAckHttp(notificacionId, 'RECIBIDA');
-  if (okHttp) {
+  const resHttp = await enviarAckHttpConEstado(notificacionId, 'RECIBIDA');
+  if (resHttp.ok || resHttp.descartar) {
     return;
   }
 
@@ -436,7 +450,7 @@ export async function emitirAckLectura(
     // Silenciar
   }
 
-  if (esAlertaSinteticaPrevencion(notificacionId)) {
+  if (esAlertaSinteticaPrevencion(notificacionId) || !esUuidValido(notificacionId)) {
     return;
   }
 
@@ -447,8 +461,8 @@ export async function emitirAckLectura(
   }
 
   // 2. Fallback REST
-  const okHttp = await enviarAckHttp(notificacionId, 'LEIDA');
-  if (okHttp) {
+  const resHttp = await enviarAckHttpConEstado(notificacionId, 'LEIDA');
+  if (resHttp.ok || resHttp.descartar) {
     return;
   }
 
