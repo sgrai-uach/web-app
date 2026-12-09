@@ -1770,10 +1770,27 @@ export interface paths {
                                 /** @description Indica si el incidente posee una misión en estado EN_CURSO activa en terreno */
                                 tieneMisionEnCurso?: boolean;
                                 /**
+                                 * @description Indica si una cuadrilla operativa ya aceptó (EN_CURSO o COMPLETADA) una misión de atención para este incidente (HU-40)
+                                 * @default false
+                                 */
+                                cuadrillaAceptada: boolean;
+                                /** @description Indica si la cuadrilla asignada ya reportó su llegada física a terreno (LLEGADA_TERRENO) */
+                                cuadrillaEnTerreno?: boolean;
+                                /**
                                  * @description Último estado de trazabilidad de notificación de misión asociado al incidente (HU-35)
                                  * @enum {string}
                                  */
                                 trazabilidadNotificacion?: "PENDIENTE_ENVIO" | "ENVIADA" | "RECIBIDA" | "LEIDA";
+                                /**
+                                 * Format: uuid
+                                 * @description ID de la misión correspondiente a la última trazabilidad de notificación del incidente
+                                 */
+                                trazabilidadMisionId?: string | null;
+                                /**
+                                 * @description Tipo de unidad (PATRULLA o CUADRILLA) destinataria de la última notificación de misión del incidente
+                                 * @enum {string|null}
+                                 */
+                                trazabilidadTipoUnidad?: "PATRULLA" | "CUADRILLA" | null;
                                 /**
                                  * @description Indica si la patrulla verificadora completó el diagnóstico técnico en terreno
                                  * @default false
@@ -1789,6 +1806,18 @@ export interface paths {
                                 reclasificadoEnTerreno?: boolean;
                                 /** @description Motivo o justificación técnica de la evaluación en terreno */
                                 justificacionReclasificacion?: string | null;
+                                /**
+                                 * @description Indica si una unidad en terreno solicitó apoyo adicional de recursos materiales o humanos (HU-44)
+                                 * @default false
+                                 */
+                                apoyoSolicitado: boolean;
+                                /**
+                                 * @description Indica si la solicitud de apoyo activa requiere despachar una cuadrilla adicional (HU-44)
+                                 * @default false
+                                 */
+                                requiereCuadrillaAdicional: boolean;
+                                /** @description Detalle del último apoyo adicional solicitado desde terreno (HU-44) */
+                                detalleApoyoRequerido?: string | null;
                                 /** @description Fecha y hora de registro en formato ISO 8601 */
                                 creadoEn: string;
                                 /** @description Última fecha y hora de actualización en formato ISO 8601 */
@@ -2002,6 +2031,11 @@ export interface paths {
                                      * @enum {string}
                                      */
                                     trazabilidadNotificacion?: "PENDIENTE_ENVIO" | "ENVIADA" | "RECIBIDA" | "LEIDA";
+                                    /**
+                                     * Format: uuid
+                                     * @description ID de la notificación de misión más reciente asociada a esta misión
+                                     */
+                                    notificacionId?: string | null;
                                     /** @description Patrulla verificadora asignada */
                                     patrulla: {
                                         /** Format: uuid */
@@ -2072,6 +2106,8 @@ export interface paths {
                                     observaciones: string | null;
                                     personasAfectadas: number;
                                     requiereApoyoAdicional: boolean;
+                                    requiereCuadrillaAdicional?: boolean;
+                                    detalleApoyoRequerido?: string | null;
                                     horasHombre?: number | null;
                                     materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][];
                                     evaluacion: {
@@ -2128,6 +2164,18 @@ export interface paths {
                                 reclasificadoEnTerreno: boolean;
                                 /** @description Justificación técnica en terreno */
                                 justificacionReclasificacion?: string | null;
+                                /**
+                                 * @description Indica si una unidad en terreno solicitó apoyo adicional (HU-44)
+                                 * @default false
+                                 */
+                                apoyoSolicitado: boolean;
+                                /**
+                                 * @description Indica si la solicitud de apoyo activa requiere despachar una cuadrilla adicional (HU-44)
+                                 * @default false
+                                 */
+                                requiereCuadrillaAdicional: boolean;
+                                /** @description Detalle del último apoyo adicional solicitado desde terreno (HU-44) */
+                                detalleApoyoRequerido?: string | null;
                                 /** @description Detalle de la última reclasificación de tipología en terreno si hubo cambio */
                                 reclasificacionTipologia?: {
                                     /** Format: uuid */
@@ -2162,6 +2210,8 @@ export interface paths {
                                     etiquetaReporte?: string | null;
                                     horasHombre?: number | null;
                                     requiereApoyoAdicional?: boolean;
+                                    requiereCuadrillaAdicional?: boolean;
+                                    detalleApoyoRequerido?: string | null;
                                     materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][] | null;
                                     versionReporte: number | null;
                                     esRectificacion: boolean;
@@ -3600,7 +3650,7 @@ export interface paths {
         put?: never;
         /**
          * Despachar misión operativa a patrulla verificadora (HU-20) o cuadrilla operativa (HU-21)
-         * @description Crea y despacha una misión en estado DESPACHADA. Si recibe `patrullaId` (HU-20), despacha una patrulla verificadora disponible sobre un incidente REPORTADO (cambiando el incidente a VERIFICANDO y la patrulla a EN_VERIFICACION). Si recibe `cuadrillaId` o `tipoMision: 'ATENCION_CUADRILLA'` (HU-21), despacha una cuadrilla disponible cambiando el incidente a EN_ATENCION y aplicando la Regla §3.2 ICS para concluir la verificación previa y liberar la patrulla a DISPONIBLE.
+         * @description Crea y despacha una misión en estado DESPACHADA. Si recibe `patrullaId` (HU-20), despacha una patrulla verificadora disponible sobre un incidente REPORTADO (cambiando el incidente a VERIFICANDO y la patrulla a EN_VERIFICACION). Si recibe `cuadrillaId` o `tipoMision: 'ATENCION_CUADRILLA'` (HU-21 / HU-44), despacha una cuadrilla disponible sobre un incidente en REPORTADO, VERIFICANDO o EN_ATENCION (apoyo adicional con misión distinta), opcionalmente incorpora `recursosAdicionales` permanentes a la dotación activa de la cuadrilla en `cuadrilla_recurso`, desactiva alertas previas de apoyo satisfechas (regla A3) y aplica la Regla §3.2 ICS para relevar la patrulla verificadora previa si aún no estaba liberada.
          */
         post: {
             parameters: {
@@ -3943,6 +3993,11 @@ export interface paths {
                                 /** @description Motivo documentado en caso de rechazo por la cuadrilla */
                                 justificacionRechazo: string | null;
                                 /**
+                                 * Format: uuid
+                                 * @description UUID de la última notificación emitida para esta misión (HU-35)
+                                 */
+                                notificacionId?: string | null;
+                                /**
                                  * @description Estado actual de entrega y lectura de la notificación de esta misión (HU-35)
                                  * @enum {string}
                                  */
@@ -4257,6 +4312,16 @@ export interface paths {
                                     accionesRealizadas: string | null;
                                     /** @description Indica si se requiere escalamiento logístico o relevo */
                                     requiereApoyoAdicional: boolean;
+                                    /**
+                                     * @description Indica si el apoyo adicional solicitado requiere despachar una cuadrilla adicional con una misión distinta (HU-44)
+                                     * @example true
+                                     */
+                                    requiereCuadrillaAdicional?: boolean;
+                                    /**
+                                     * @description Detalle de los recursos materiales o humanos adicionales solicitados desde terreno (HU-44)
+                                     * @example Se solicita motoniveladora y cuadrilla adicional de despeje
+                                     */
+                                    detalleApoyoRequerido?: string | null;
                                     /** @description Descripción o estimación preliminar de daños observados */
                                     danosEstimados: string | null;
                                     /** @description Observaciones de seguridad o condiciones de terreno */
@@ -4395,6 +4460,128 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/misiones/{id}/llegada": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reportar llegada a terreno de la cuadrilla (HU-42)
+         * @description Permite al Delegado de cuadrilla reportar el arribo del equipo a terreno capturando coordenadas GPS y hora actual mediante Geolocation API. Registra el hito LLEGADA_TERRENO en mision_hito, transiciona la misión a EN_CURSO, fija fecha_inicio para el cálculo de tiempos de respuesta, actualiza la última ubicación del personal activo de la cuadrilla y emite el evento en tiempo real mision:hito_registrado hacia la línea de tiempo del Centro de Mando.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Token Bearer JWT de sesión */
+                    authorization?: string;
+                    /** @description ID del usuario delegado en sesión (opcional para desarrollo) */
+                    "x-user-id"?: string;
+                };
+                path: {
+                    /** @description Identificador único UUID de la misión */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Coordenadas geográficas GPS actuales y observaciones de terreno */
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Latitud WGS84 capturada mediante la Geolocation API
+                         * @example -39.81422
+                         */
+                        latitud: number;
+                        /**
+                         * @description Longitud WGS84 capturada mediante la Geolocation API
+                         * @example -73.24591
+                         */
+                        longitud: number;
+                        /**
+                         * @description Observaciones o comentarios de terreno opcionales al reportar arribo
+                         * @example Equipo presente en el lugar, evaluando acceso con camión aljibe.
+                         */
+                        observaciones?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Llegada a terreno reportada exitosamente e hito registrado */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportarLlegadaResponse"];
+                    };
+                };
+                /** @description Coordenadas inválidas, datos mal formados o misión sin cuadrilla */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
+                };
+                /** @description No autenticado o token ausente/inválido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
+                };
+                /** @description Acceso denegado: se requiere permiso misiones:terreno:ejecutar y ser el delegado asignado */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
+                };
+                /** @description Misión no encontrada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
+                };
+                /** @description Conflicto: la llegada ya fue reportada previamente o la misión/cuadrilla/incidente se encuentra en estado inválido */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -11449,7 +11636,7 @@ export interface paths {
         head?: never;
         /**
          * Confirmar acuse de recibo o lectura de notificación de misión (HU-35)
-         * @description Registra de forma idempotente la confirmación técnica automática ('RECIBIDA') o la interacción operativa ('LEIDA') emitida por sgrai-pwa. Emite el evento WebSocket 'notificacion:trazabilidad_actualizada' hacia la Central de Operaciones. Requiere permiso 'misiones:terreno:verificar' y pertenencia a la patrulla destinataria (salvo rol Administrador).
+         * @description Registra de forma idempotente la confirmación técnica automática ('RECIBIDA') o la interacción operativa ('LEIDA') emitida por sgrai-pwa (patrullas verificadoras y cuadrillas operativas). Emite el evento WebSocket 'notificacion:trazabilidad_actualizada' hacia la Central de Operaciones. Requiere permiso 'misiones:terreno:verificar' o 'misiones:terreno:ejecutar' y pertenencia a la patrulla o cuadrilla destinataria (salvo rol Administrador).
          */
         patch: {
             parameters: {
@@ -11500,9 +11687,24 @@ export interface paths {
                                 misionId: string;
                                 /**
                                  * Format: uuid
-                                 * @description Identificador de la patrulla destinataria
+                                 * @description Identificador del incidente asociado si aplica
                                  */
-                                patrullaId: string;
+                                incidenteId?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador de la patrulla destinataria (null si corresponde a cuadrilla)
+                                 */
+                                patrullaId: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador de la cuadrilla destinataria (null si corresponde a patrulla)
+                                 */
+                                cuadrillaId?: string | null;
+                                /**
+                                 * @description Tipo de unidad operativa destinataria (PATRULLA o CUADRILLA)
+                                 * @enum {string}
+                                 */
+                                tipoUnidad?: "PATRULLA" | "CUADRILLA";
                                 /**
                                  * @description Estado actual del ciclo de vida de la notificación
                                  * @enum {string}
@@ -11539,7 +11741,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Se requiere permiso 'misiones:terreno:verificar' y pertenecer a la patrulla asignada */
+                /** @description Acceso denegado. Se requiere permiso 'misiones:terreno:verificar' o 'misiones:terreno:ejecutar' y pertenecer a la patrulla o cuadrilla asignada */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -11573,12 +11775,13 @@ export interface paths {
         };
         /**
          * Consultar órdenes de misión pendientes de acuse para terreno (HU-35)
-         * @description Consulta las misiones asignadas a la patrulla del usuario autenticado cuyas notificaciones se encuentran en 'PENDIENTE_ENVIO' o 'ENVIADA'. Utilizado por sgrai-pwa al recuperar conectividad tras operar fuera de cobertura (Arquitectura Offline-First). Requiere permiso 'misiones:terreno:verificar'.
+         * @description Consulta las misiones asignadas a la patrulla o cuadrilla del usuario autenticado cuyas notificaciones se encuentran en 'PENDIENTE_ENVIO' o 'ENVIADA'. Utilizado por sgrai-pwa al recuperar conectividad tras operar fuera de cobertura (Arquitectura Offline-First). Requiere permiso 'misiones:terreno:verificar' o 'misiones:terreno:ejecutar'.
          */
         get: {
             parameters: {
                 query?: {
                     patrullaId?: string;
+                    cuadrillaId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -11638,9 +11841,19 @@ export interface paths {
                                 estadoNotificacion: "PENDIENTE_ENVIO" | "ENVIADA" | "RECIBIDA" | "LEIDA";
                                 /**
                                  * Format: uuid
-                                 * @description Identificador de la patrulla asignada
+                                 * @description Identificador de la patrulla asignada (si aplica)
                                  */
-                                patrullaId: string;
+                                patrullaId: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador de la cuadrilla asignada (si aplica)
+                                 */
+                                cuadrillaId?: string | null;
+                                /**
+                                 * @description Tipo de unidad operativa asignada (PATRULLA o CUADRILLA)
+                                 * @enum {string}
+                                 */
+                                tipoUnidad?: "PATRULLA" | "CUADRILLA";
                                 /**
                                  * Format: uuid
                                  * @description Identificador del incidente asociado si aplica
@@ -11687,7 +11900,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Se requiere permiso 'misiones:terreno:verificar' y pertenecer a una patrulla activa */
+                /** @description Acceso denegado. Se requiere permiso 'misiones:terreno:verificar' o 'misiones:terreno:ejecutar' y pertenecer a una patrulla o cuadrilla activa */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -11705,66 +11918,6 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/misiones/{id}/llegada": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reportar llegada a terreno de la cuadrilla (HU-42)
-         * @description Permite al Delegado de cuadrilla reportar el arribo del equipo a terreno capturando coordenadas GPS y hora actual mediante Geolocation API.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description Token Bearer JWT de sesión */
-                    authorization: string;
-                    /** @description ID del usuario delegado en sesión (opcional para desarrollo) */
-                    "x-user-id"?: string;
-                };
-                path: {
-                    /** @description Identificador único UUID de la misión */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        latitud: number;
-                        longitud: number;
-                        observaciones?: string | null;
-                    };
-                };
-            };
-            responses: {
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ReportarLlegadaResponse"];
-                    };
-                };
-                400: { headers: { [name: string]: unknown }; content?: never };
-                401: { headers: { [name: string]: unknown }; content?: never };
-                403: { headers: { [name: string]: unknown }; content?: never };
-                404: { headers: { [name: string]: unknown }; content?: never };
-                409: { headers: { [name: string]: unknown }; content?: never };
-                500: { headers: { [name: string]: unknown }; content?: never };
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -12037,7 +12190,7 @@ export interface paths {
         };
         /**
          * Listar Eventos ATP
-         * @description Lista los Eventos ATP con filtros por estado, delegación y búsqueda textual. Alimenta los selectores de vinculación y el listado administrativo. Requiere el permiso eventos_atp:vincular o un permiso de consulta del módulo.
+         * @description Lista los Eventos ATP con paginación, filtros por estado, tipo de amenaza, rango de vigencia, delegación y búsqueda textual. El filtro de fechas se aplica por superposición de vigencia. Devuelve 200 con data vacío y total 0 cuando no hay coincidencias. Requiere el permiso eventos_atp:leer o el rol Administrador.
          */
         get: {
             parameters: {
@@ -12046,8 +12199,14 @@ export interface paths {
                     page?: number;
                     /** @description Cantidad de elementos por página (máximo 100) */
                     limit?: number;
-                    /** @description Filtrar por estado del ciclo de vida del Evento ATP */
-                    estado?: "ACTIVO" | "FINALIZADO" | "CANCELADO";
+                    /** @description Filtrar por estado del ciclo de vida. Usar TODOS u omitir para no filtrar */
+                    estado?: "ACTIVO" | "FINALIZADO" | "CANCELADO" | "TODOS";
+                    /** @description Filtrar por tipo de amenaza homologado */
+                    tipoAmenaza?: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+                    /** @description Inicio del rango de vigencia (fecha calendario o ISO 8601). Se incluyen eventos cuyo término sea igual o posterior */
+                    fechaDesde?: string;
+                    /** @description Fin del rango de vigencia (fecha calendario o ISO 8601). Se incluyen eventos cuyo inicio sea igual o anterior */
+                    fechaHasta?: string;
                     /** @description Filtrar por delegación territorial afectada */
                     delegacionId?: string;
                     /** @description Búsqueda textual por código o nombre del evento */
@@ -12059,7 +12218,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Listado paginado de Eventos ATP */
+                /** @description Listado paginado de Eventos ATP. Arreglo vacío y total 0 si no hay coincidencias */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -12174,6 +12333,16 @@ export interface paths {
                                 /** @description ¿Existe página anterior? */
                                 hasPrev: boolean;
                             };
+                            /**
+                             * @description Total general de registros coincidentes (alias raíz H34)
+                             * @example 1
+                             */
+                            total: number;
+                            /**
+                             * @description Cantidad total de páginas (alias raíz H34)
+                             * @example 1
+                             */
+                            totalPages: number;
                         };
                     };
                 };
@@ -12191,7 +12360,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Requiere permiso eventos_atp:vincular o un permiso de consulta del módulo */
+                /** @description Acceso denegado. Requiere permiso eventos_atp:leer o rol Administrador */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -12425,7 +12594,7 @@ export interface paths {
         };
         /**
          * Detalle de Evento ATP
-         * @description Obtiene el detalle de un Evento ATP junto con las entidades vinculadas agrupadas por tipo (incidentes, prevención, recuperación y asistencia social). Requiere el permiso eventos_atp:vincular o un permiso de consulta del módulo.
+         * @description Obtiene el detalle de un Evento ATP junto con las entidades vinculadas agrupadas por tipo (incidentes, prevención, recuperación y asistencia social). Requiere el permiso eventos_atp:leer o el rol Administrador.
          */
         get: {
             parameters: {
@@ -12591,7 +12760,201 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Requiere permiso eventos_atp:vincular o un permiso de consulta del módulo */
+                /** @description Acceso denegado. Requiere permiso eventos_atp:leer o rol Administrador */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Evento ATP no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/eventos-atp/{id}/resumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumen de Evento ATP
+         * @description Obtiene los datos del Evento ATP y los contadores agregados de incidentes, eventos de prevención, operativos de recuperación y eventos de asistencia social. Diseñado para el drawer lateral del listado administrativo. Requiere el permiso eventos_atp:leer o el rol Administrador.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del Evento ATP */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Resumen del Evento ATP con contadores por tipo de entidad */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Resumen de Evento ATP obtenido exitosamente. */
+                            message: string;
+                            data: {
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador único del Evento ATP
+                                 * @example 50000000-0000-4000-8000-000000000001
+                                 */
+                                id: string;
+                                /**
+                                 * @description Código único del Evento ATP
+                                 * @example ATP-2026-0001
+                                 */
+                                codigo: string;
+                                /**
+                                 * @description Nombre del evento
+                                 * @example Sistema Frontal Mayo 2026
+                                 */
+                                nombre: string;
+                                /** @description Descripción detallada del evento */
+                                descripcion: string;
+                                /**
+                                 * @description Tipo de amenaza del evento
+                                 * @example METEOROLOGICA
+                                 * @enum {string}
+                                 */
+                                tipoAmenaza: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+                                /**
+                                 * @description Nivel de alerta comunal
+                                 * @example AMARILLA
+                                 * @enum {string}
+                                 */
+                                nivelAlerta: "VERDE" | "AMARILLA" | "ROJA";
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de inicio en formato ISO-8601
+                                 * @example 2026-05-01T10:00:00.000Z
+                                 */
+                                fechaInicio: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de término estimada en formato ISO-8601
+                                 * @example 2026-05-03T18:00:00.000Z
+                                 */
+                                fechaTermino: string;
+                                /**
+                                 * @description Estado actual del Evento ATP
+                                 * @example ACTIVO
+                                 * @enum {string}
+                                 */
+                                estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
+                                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                                delegaciones: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador único de la delegación municipal
+                                     * @example 30000000-0000-4000-8000-000000000001
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código institucional de la delegación
+                                     * @example DEL_NORTE
+                                     */
+                                    codigo: string;
+                                    /**
+                                     * @description Nombre legible de la delegación
+                                     * @example Delegación Municipal Norte
+                                     */
+                                    nombre: string;
+                                }[];
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador del usuario que registró el evento
+                                 * @example 00000000-0000-4000-8000-000000000001
+                                 */
+                                creadoPorId: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de creación en formato ISO-8601
+                                 * @example 2026-05-01T09:55:00.000Z
+                                 */
+                                creadoEn: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de última actualización en formato ISO-8601
+                                 * @example 2026-05-01T09:55:00.000Z
+                                 */
+                                actualizadoEn: string;
+                                contadores: {
+                                    /**
+                                     * @description Cantidad de incidentes vinculados al Evento ATP
+                                     * @example 8
+                                     */
+                                    incidentes: number;
+                                    /**
+                                     * @description Cantidad de eventos de prevención vinculados
+                                     * @example 3
+                                     */
+                                    eventosPrevencion: number;
+                                    /**
+                                     * @description Cantidad de operativos de recuperación vinculados
+                                     * @example 2
+                                     */
+                                    recuperaciones: number;
+                                    /**
+                                     * @description Cantidad de eventos de asistencia social vinculados
+                                     * @example 1
+                                     */
+                                    eventosAsistenciaSocial: number;
+                                    /**
+                                     * @description Suma total de entidades vinculadas
+                                     * @example 14
+                                     */
+                                    total: number;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Identificador inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso eventos_atp:leer o rol Administrador */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -13310,8 +13673,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Obtener posiciones GPS activas de unidades en terreno (HU-70)
-         * @description Retorna la lista de últimas posiciones GPS conocidas de todas las unidades operativas (patrullas y cuadrillas) vigentes en la caché de telemetría de Redis (TTL 300s). Requiere permiso 'misiones:leer' o perfil Administrador. Permite hidratar de forma instantánea el mapa interactivo del Centro de Mando en sgrai-web.
+         * Obtener posiciones GPS de unidades en terreno (HU-70 / HU-49)
+         * @description Retorna las últimas posiciones GPS conocidas de patrullas y cuadrillas vigentes en Redis (TTL 300s). Cuando `incluirUltimaPersistida=true`, entrega las unidades activas desplegadas en terreno usando telemetría activa (`senalActiva: true`) o su última posición persistida en PostgreSQL (`senalActiva: false`). Requiere permiso 'geolocalizacion:mapa:leer' o 'misiones:leer' (o perfil Administrador).
          */
         get: {
             parameters: {
@@ -13320,6 +13683,12 @@ export interface paths {
                     tipoUnidad?: "PATRULLA" | "CUADRILLA";
                     /** @description Filtrar posición activa por UUID específico de unidad */
                     unidadId?: string;
+                    /** @description Cuando es true, entrega unidades activas en terreno con su señal Redis en vivo (senalActiva: true) o su última posición persistida en PostgreSQL (senalActiva: false). */
+                    incluirUltimaPersistida?: boolean;
+                    /** @description Bounding box opcional para acotar el área visible del mapa (minLng,minLat,maxLng,maxLat en EPSG:4326) */
+                    bbox?: string;
+                    /** @description Filtrar unidades en terreno por UUID de delegación territorial */
+                    delegacionId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -13361,11 +13730,77 @@ export interface paths {
                                 velocidad?: number | null;
                                 /** @description Fecha y hora en que la API persistió la telemetría */
                                 recibidoEn: string;
+                                /**
+                                 * @description true si proviene de telemetría activa en Redis; false si es la última posición persistida en BD
+                                 * @example true
+                                 */
+                                senalActiva?: boolean;
+                                /**
+                                 * @description Código institucional de la unidad (ej. PV-SUR-01)
+                                 * @example PV-SUR-01
+                                 */
+                                codigo?: string | null;
+                                /**
+                                 * @description Nombre operativo de la patrulla o cuadrilla
+                                 * @example Patrulla Rápida Centro-Sur
+                                 */
+                                nombre?: string;
+                                /**
+                                 * @description Estado operativo actual de la unidad en terreno
+                                 * @example EN_VERIFICACION
+                                 */
+                                estado?: string;
+                                delegacion?: {
+                                    /**
+                                     * Format: uuid
+                                     * @example 30000000-0000-4000-8000-000000000001
+                                     */
+                                    id: string;
+                                    /** @example DEL_NORTE */
+                                    codigo: string;
+                                    /** @example Delegación Municipal Norte */
+                                    nombre: string;
+                                } | null;
+                                misionActiva?: {
+                                    /**
+                                     * Format: uuid
+                                     * @example 70000000-0000-4000-8000-000000000001
+                                     */
+                                    id: string;
+                                    /** @example MIS-2026-0001 */
+                                    codigo: string;
+                                    /** @example VERIFICACION */
+                                    tipoMision: string;
+                                    /** @example EN_CURSO */
+                                    estado: string;
+                                } | null;
                             }[];
+                            meta?: {
+                                /**
+                                 * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+                                 * @example 42
+                                 */
+                                total: number;
+                                /**
+                                 * @description Cantidad de elementos efectivamente incluidos en la respuesta
+                                 * @example 42
+                                 */
+                                devueltos: number;
+                                /**
+                                 * @description Tope máximo de elementos permitidos por consulta cartográfica
+                                 * @example 2000
+                                 */
+                                limite: number;
+                                /**
+                                 * @description Indica si el resultado fue acotado por superar el tope máximo
+                                 * @example false
+                                 */
+                                truncado: boolean;
+                            };
                         };
                     };
                 };
-                /** @description Parámetros de consulta inválidos (tipoUnidad o unidadId) */
+                /** @description Parámetros de consulta inválidos (tipoUnidad, unidadId, incluirUltimaPersistida, bbox o delegacionId) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -13379,7 +13814,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Se requiere permiso 'misiones:leer' o perfil Administrador. */
+                /** @description Acceso denegado. Se requiere permiso 'geolocalizacion:mapa:leer' o 'misiones:leer' (o perfil Administrador). */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -13387,6 +13822,661 @@ export interface paths {
                     content?: never;
                 };
                 /** @description Error interno del servidor al consultar posiciones activas */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/misiones/{id}/apoyo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Solicitar apoyo adicional en terreno (HU-44)
+         * @description Registra una solicitud estructurada de apoyo adicional en terreno sobre una misión EN_CURSO con cuadrilla operativa activa asignada (nunca misiones VERIFICACION ni incidentes terminales) y emite una alerta prioritaria en tiempo real hacia el Centro de Mando.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Identificador UUID de la misión en terreno */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Datos de solicitud de apoyo adicional en terreno */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SolicitarApoyoMisionInput"];
+                };
+            };
+            responses: {
+                /** @description Solicitud de apoyo adicional registrada y alertada al Centro de Mando exitosamente */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SolicitarApoyoMisionResponse"];
+                    };
+                };
+                /** @description Datos inválidos (ej. UUID inválido, JSON mal formado, o requiereApoyoAdicional = true sin detalleApoyoRequerido >= 5 caracteres) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado. Se requiere token Bearer válido. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Se requiere el permiso 'reportes:crear' y ser el Delegado de la Cuadrilla asignada a la misión (o rol Administrador). */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Misión no encontrada. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflicto: la misión no está en estado EN_CURSO, corresponde a una misión VERIFICACION o sin cuadrilla operativa asignada, la cuadrilla está inactiva/eliminada, o el incidente asociado se encuentra en estado terminal (RESUELTO / NO_ABORDABLE). */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/incidentes/mapa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener capa cartográfica de incidentes activos (HU-49)
+         * @description Retorna los incidentes activos georreferenciados (REPORTADO, VERIFICANDO, EN_ATENCION) en solo lectura y sin datos personales del informante. Soporta filtros por bbox (GIST), delegacionId, prioridad y estado (tope 2000). Requiere permiso 'geolocalizacion:mapa:leer' o 'incidentes:kanban'.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Bounding box opcional para acotar el área visible del mapa (minLng,minLat,maxLng,maxLat en EPSG:4326) */
+                    bbox?: string;
+                    /** @description Filtrar elementos georreferenciados por UUID de delegación territorial */
+                    delegacionId?: string;
+                    /** @description Filtrar incidentes activos por estado operativo */
+                    estado?: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION";
+                    /** @description Filtrar incidentes activos por nivel de prioridad */
+                    prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Capa de incidentes activos obtenida exitosamente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Capa de incidentes activos obtenida exitosamente. */
+                            message: string;
+                            data: {
+                                /**
+                                 * Format: uuid
+                                 * @example a0000000-0000-4000-8000-000000000001
+                                 */
+                                id: string;
+                                /** @example INC-2026-0001 */
+                                codigo: string;
+                                /** @example FOL-2026-0001 */
+                                folio: string;
+                                /** @example Inundación */
+                                tipoIncidenteNombre: string | null;
+                                /** @example Anegamiento de calzada */
+                                tipoAfectacion: string;
+                                /** @example Acumulación de agua lluvia en intersección principal */
+                                descripcion: string | null;
+                                /** @example Av. Picarte 1230, Valdivia */
+                                direccion: string;
+                                /** @example -39.8256 */
+                                latitud: number;
+                                /** @example -73.2321 */
+                                longitud: number;
+                                /**
+                                 * @example VERIFICANDO
+                                 * @enum {string}
+                                 */
+                                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION";
+                                /**
+                                 * @example ALTA
+                                 * @enum {string}
+                                 */
+                                prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                                /** @example false */
+                                requiereAsistenciaSocial: boolean;
+                                delegacion: {
+                                    /**
+                                     * Format: uuid
+                                     * @example 30000000-0000-4000-8000-000000000001
+                                     */
+                                    id: string;
+                                    /** @example DEL_NORTE */
+                                    codigo: string;
+                                    /** @example Delegación Municipal Norte */
+                                    nombre: string;
+                                } | null;
+                                misionActiva: {
+                                    /**
+                                     * Format: uuid
+                                     * @example 70000000-0000-4000-8000-000000000001
+                                     */
+                                    id: string;
+                                    /** @example MIS-2026-0001 */
+                                    codigo: string;
+                                    /** @example VERIFICACION */
+                                    tipoMision: string;
+                                    /** @example EN_CURSO */
+                                    estado: string;
+                                } | null;
+                                /** @example 2026-12-01T12:00:00.000Z */
+                                creadoEn: string;
+                                /** @example 2026-12-01T12:15:00.000Z */
+                                actualizadoEn: string;
+                            }[];
+                            meta: {
+                                /**
+                                 * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+                                 * @example 42
+                                 */
+                                total: number;
+                                /**
+                                 * @description Cantidad de elementos efectivamente incluidos en la respuesta
+                                 * @example 42
+                                 */
+                                devueltos: number;
+                                /**
+                                 * @description Tope máximo de elementos permitidos por consulta cartográfica
+                                 * @example 2000
+                                 */
+                                limite: number;
+                                /**
+                                 * @description Indica si el resultado fue acotado por superar el tope máximo
+                                 * @example false
+                                 */
+                                truncado: boolean;
+                            };
+                        };
+                    };
+                };
+                /** @description Parámetros de consulta inválidos (bbox, delegacionId, estado o prioridad) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado o token inválido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso 'geolocalizacion:mapa:leer' o 'incidentes:kanban'. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/puntos-criticos/mapa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener capa cartográfica de puntos críticos activos (HU-49)
+         * @description Retorna los puntos críticos comunales catastrados y activos (prevencion.activo = true) con nivel de prioridad de riesgo y conteo de misiones preventivas activas. Soporta filtros por bbox, delegacionId y prioridad (tope 2000). Requiere permiso 'geolocalizacion:mapa:leer' o 'puntos_criticos:leer'.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Bounding box opcional para acotar el área visible del mapa (minLng,minLat,maxLng,maxLat en EPSG:4326) */
+                    bbox?: string;
+                    /** @description Filtrar elementos georreferenciados por UUID de delegación territorial */
+                    delegacionId?: string;
+                    /** @description Filtrar puntos críticos activos por nivel de prioridad de riesgo */
+                    prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Capa de puntos críticos activos obtenida exitosamente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Capa de puntos críticos activos obtenida exitosamente. */
+                            message: string;
+                            data: {
+                                /**
+                                 * Format: uuid
+                                 * @example 40000000-0000-4000-8000-000000000001
+                                 */
+                                id: string;
+                                /** @example PC-SUR-001 */
+                                codigo: string;
+                                /** @example Sector Humedal Angachilla - Pasaje Los Robles */
+                                nombre: string;
+                                /** @example Zona baja propensa a anegamiento por desborde invernal */
+                                descripcion: string | null;
+                                /** @example Inundación y anegamiento */
+                                tipoRiesgo: string | null;
+                                /**
+                                 * @description Nivel de riesgo utilizado para simbología cartográfica (BAJA, MEDIA, ALTA, CRITICA)
+                                 * @example ALTA
+                                 * @enum {string}
+                                 */
+                                prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                                /** @example -39.8456 */
+                                latitud: number;
+                                /** @example -73.2389 */
+                                longitud: number;
+                                delegacion: {
+                                    /**
+                                     * Format: uuid
+                                     * @example 30000000-0000-4000-8000-000000000001
+                                     */
+                                    id: string;
+                                    /** @example DEL_NORTE */
+                                    codigo: string;
+                                    /** @example Delegación Municipal Norte */
+                                    nombre: string;
+                                } | null;
+                                /**
+                                 * @description Cantidad de misiones preventivas activas (PLANIFICADA, DESPACHADA, EN_CURSO) vinculadas al punto crítico
+                                 * @example 1
+                                 */
+                                misionesPreventivasActivas: number;
+                                /** @example 2026-06-15T12:00:00.000Z */
+                                creadoEn: string;
+                                /** @example 2026-10-01T10:00:00.000Z */
+                                actualizadoEn: string | null;
+                            }[];
+                            meta: {
+                                /**
+                                 * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+                                 * @example 42
+                                 */
+                                total: number;
+                                /**
+                                 * @description Cantidad de elementos efectivamente incluidos en la respuesta
+                                 * @example 42
+                                 */
+                                devueltos: number;
+                                /**
+                                 * @description Tope máximo de elementos permitidos por consulta cartográfica
+                                 * @example 2000
+                                 */
+                                limite: number;
+                                /**
+                                 * @description Indica si el resultado fue acotado por superar el tope máximo
+                                 * @example false
+                                 */
+                                truncado: boolean;
+                            };
+                        };
+                    };
+                };
+                /** @description Parámetros de consulta inválidos (bbox, delegacionId o prioridad) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado o token inválido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso 'geolocalizacion:mapa:leer' o 'puntos_criticos:leer'. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recursos/mapa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener capa cartográfica de recursos individuales (HU-49)
+         * @description Retorna los recursos logísticos individuales (es_individual = true) georreferenciados, excluyendo NO_DISPONIBLE, ASIGNADO y recursos vinculados activamente a una cuadrilla. Requiere permiso 'geolocalizacion:mapa:leer' o 'recursos:leer'.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Bounding box opcional para acotar el área visible del mapa (minLng,minLat,maxLng,maxLat en EPSG:4326) */
+                    bbox?: string;
+                    /** @description Filtrar elementos georreferenciados por UUID de delegación territorial */
+                    delegacionId?: string;
+                    /** @description Filtrar recursos individuales por estado operativo visible en mapa (excluye ASIGNADO y NO_DISPONIBLE) */
+                    estado?: "DISPONIBLE" | "EN_MANTENCION" | "BAJO_STOCK";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Capa de recursos individuales obtenida exitosamente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Capa de recursos individuales obtenida exitosamente. */
+                            message: string;
+                            data: {
+                                /**
+                                 * Format: uuid
+                                 * @example e1000000-0000-4000-8000-000000000001
+                                 */
+                                id: string;
+                                /** @example Motobomba Caudal 4" */
+                                nombre: string;
+                                /** @example true */
+                                esIndividual: boolean;
+                                /**
+                                 * @example DISPONIBLE
+                                 * @enum {string}
+                                 */
+                                estado: "DISPONIBLE" | "EN_MANTENCION" | "BAJO_STOCK";
+                                /** @example Equipo móvil de achique de alto caudal */
+                                descripcion: string | null;
+                                /** @description Especificaciones técnicas del activo (patente, marca, modelo, etc.) */
+                                detalles: {
+                                    [key: string]: unknown;
+                                };
+                                /** @example -39.8142 */
+                                latitud: number;
+                                /** @example -73.2459 */
+                                longitud: number;
+                                delegacion: {
+                                    /**
+                                     * Format: uuid
+                                     * @example 30000000-0000-4000-8000-000000000001
+                                     */
+                                    id: string;
+                                    /** @example DEL_NORTE */
+                                    codigo: string;
+                                    /** @example Delegación Municipal Norte */
+                                    nombre: string;
+                                } | null;
+                                /** @example 2026-12-01T12:00:00.000Z */
+                                actualizadoEn: string;
+                            }[];
+                            meta: {
+                                /**
+                                 * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+                                 * @example 42
+                                 */
+                                total: number;
+                                /**
+                                 * @description Cantidad de elementos efectivamente incluidos en la respuesta
+                                 * @example 42
+                                 */
+                                devueltos: number;
+                                /**
+                                 * @description Tope máximo de elementos permitidos por consulta cartográfica
+                                 * @example 2000
+                                 */
+                                limite: number;
+                                /**
+                                 * @description Indica si el resultado fue acotado por superar el tope máximo
+                                 * @example false
+                                 */
+                                truncado: boolean;
+                            };
+                        };
+                    };
+                };
+                /** @description Parámetros de consulta inválidos (bbox, delegacionId o estado) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado o token inválido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso 'geolocalizacion:mapa:leer' o 'recursos:leer'. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/delegaciones/limites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener límites geográficos de delegaciones municipales (HU-49)
+         * @description Retorna las cuatro Delegaciones Municipales activas con su polígono GeoJSON en EPSG:4326 (o geometry: null cuando aún no se ha cargado cartografía oficial). Requiere permiso 'geolocalizacion:mapa:leer'.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Filtrar límites por UUID específico de delegación municipal */
+                    delegacionId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Límites de delegaciones municipales obtenidos exitosamente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Límites de delegaciones municipales obtenidos exitosamente. */
+                            message: string;
+                            data: {
+                                /**
+                                 * Format: uuid
+                                 * @example 30000000-0000-4000-8000-000000000001
+                                 */
+                                id: string;
+                                /** @example DEL_NORTE */
+                                codigo: string;
+                                /** @example Delegación Municipal Norte */
+                                nombre: string;
+                                /** @example Las Ánimas, Valdivia */
+                                direccion: string | null;
+                                /** @example Jurisdicción y cobertura territorial norte de Valdivia */
+                                descripcion: string | null;
+                                /** @description Geometría GeoJSON (Polygon o MultiPolygon en EPSG:4326) o null si aún no se cargó cartografía oficial */
+                                geometry: {
+                                    /** @enum {string} */
+                                    type: "Polygon";
+                                    coordinates: number[][][];
+                                } | {
+                                    /** @enum {string} */
+                                    type: "MultiPolygon";
+                                    coordinates: number[][][][];
+                                } | unknown;
+                            }[];
+                            meta: {
+                                /**
+                                 * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+                                 * @example 42
+                                 */
+                                total: number;
+                                /**
+                                 * @description Cantidad de elementos efectivamente incluidos en la respuesta
+                                 * @example 42
+                                 */
+                                devueltos: number;
+                                /**
+                                 * @description Tope máximo de elementos permitidos por consulta cartográfica
+                                 * @example 2000
+                                 */
+                                limite: number;
+                                /**
+                                 * @description Indica si el resultado fue acotado por superar el tope máximo
+                                 * @example false
+                                 */
+                                truncado: boolean;
+                            };
+                        };
+                    };
+                };
+                /** @description Parámetro delegacionId inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado o token inválido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso 'geolocalizacion:mapa:leer'. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
                 500: {
                     headers: {
                         [name: string]: unknown;
@@ -15769,10 +16859,27 @@ export interface components {
                 /** @description Indica si el incidente posee una misión en estado EN_CURSO activa en terreno */
                 tieneMisionEnCurso?: boolean;
                 /**
+                 * @description Indica si una cuadrilla operativa ya aceptó (EN_CURSO o COMPLETADA) una misión de atención para este incidente (HU-40)
+                 * @default false
+                 */
+                cuadrillaAceptada: boolean;
+                /** @description Indica si la cuadrilla asignada ya reportó su llegada física a terreno (LLEGADA_TERRENO) */
+                cuadrillaEnTerreno?: boolean;
+                /**
                  * @description Último estado de trazabilidad de notificación de misión asociado al incidente (HU-35)
                  * @enum {string}
                  */
                 trazabilidadNotificacion?: "PENDIENTE_ENVIO" | "ENVIADA" | "RECIBIDA" | "LEIDA";
+                /**
+                 * Format: uuid
+                 * @description ID de la misión correspondiente a la última trazabilidad de notificación del incidente
+                 */
+                trazabilidadMisionId?: string | null;
+                /**
+                 * @description Tipo de unidad (PATRULLA o CUADRILLA) destinataria de la última notificación de misión del incidente
+                 * @enum {string|null}
+                 */
+                trazabilidadTipoUnidad?: "PATRULLA" | "CUADRILLA" | null;
                 /**
                  * @description Indica si la patrulla verificadora completó el diagnóstico técnico en terreno
                  * @default false
@@ -15788,6 +16895,18 @@ export interface components {
                 reclasificadoEnTerreno?: boolean;
                 /** @description Motivo o justificación técnica de la evaluación en terreno */
                 justificacionReclasificacion?: string | null;
+                /**
+                 * @description Indica si una unidad en terreno solicitó apoyo adicional de recursos materiales o humanos (HU-44)
+                 * @default false
+                 */
+                apoyoSolicitado: boolean;
+                /**
+                 * @description Indica si la solicitud de apoyo activa requiere despachar una cuadrilla adicional (HU-44)
+                 * @default false
+                 */
+                requiereCuadrillaAdicional: boolean;
+                /** @description Detalle del último apoyo adicional solicitado desde terreno (HU-44) */
+                detalleApoyoRequerido?: string | null;
                 /** @description Fecha y hora de registro en formato ISO 8601 */
                 creadoEn: string;
                 /** @description Última fecha y hora de actualización en formato ISO 8601 */
@@ -15932,6 +17051,11 @@ export interface components {
                      * @enum {string}
                      */
                     trazabilidadNotificacion?: "PENDIENTE_ENVIO" | "ENVIADA" | "RECIBIDA" | "LEIDA";
+                    /**
+                     * Format: uuid
+                     * @description ID de la notificación de misión más reciente asociada a esta misión
+                     */
+                    notificacionId?: string | null;
                     /** @description Patrulla verificadora asignada */
                     patrulla: {
                         /** Format: uuid */
@@ -16002,6 +17126,8 @@ export interface components {
                     observaciones: string | null;
                     personasAfectadas: number;
                     requiereApoyoAdicional: boolean;
+                    requiereCuadrillaAdicional?: boolean;
+                    detalleApoyoRequerido?: string | null;
                     horasHombre?: number | null;
                     materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][];
                     evaluacion: {
@@ -16058,6 +17184,18 @@ export interface components {
                 reclasificadoEnTerreno: boolean;
                 /** @description Justificación técnica en terreno */
                 justificacionReclasificacion?: string | null;
+                /**
+                 * @description Indica si una unidad en terreno solicitó apoyo adicional (HU-44)
+                 * @default false
+                 */
+                apoyoSolicitado: boolean;
+                /**
+                 * @description Indica si la solicitud de apoyo activa requiere despachar una cuadrilla adicional (HU-44)
+                 * @default false
+                 */
+                requiereCuadrillaAdicional: boolean;
+                /** @description Detalle del último apoyo adicional solicitado desde terreno (HU-44) */
+                detalleApoyoRequerido?: string | null;
                 /** @description Detalle de la última reclasificación de tipología en terreno si hubo cambio */
                 reclasificacionTipologia?: {
                     /** Format: uuid */
@@ -16092,6 +17230,8 @@ export interface components {
                     etiquetaReporte?: string | null;
                     horasHombre?: number | null;
                     requiereApoyoAdicional?: boolean;
+                    requiereCuadrillaAdicional?: boolean;
+                    detalleApoyoRequerido?: string | null;
                     materialesConsumidos?: components["schemas"]["MaterialConsumidoDetalle"][] | null;
                     versionReporte: number | null;
                     esRectificacion: boolean;
@@ -17059,6 +18199,16 @@ export interface components {
                     accionesRealizadas: string | null;
                     /** @description Indica si se requiere escalamiento logístico o relevo */
                     requiereApoyoAdicional: boolean;
+                    /**
+                     * @description Indica si el apoyo adicional solicitado requiere despachar una cuadrilla adicional con una misión distinta (HU-44)
+                     * @example true
+                     */
+                    requiereCuadrillaAdicional?: boolean;
+                    /**
+                     * @description Detalle de los recursos materiales o humanos adicionales solicitados desde terreno (HU-44)
+                     * @example Se solicita motoniveladora y cuadrilla adicional de despeje
+                     */
+                    detalleApoyoRequerido?: string | null;
                     /** @description Descripción o estimación preliminar de daños observados */
                     danosEstimados: string | null;
                     /** @description Observaciones de seguridad o condiciones de terreno */
@@ -17372,6 +18522,16 @@ export interface components {
                     accionesRealizadas: string | null;
                     /** @description Indica si se requiere escalamiento logístico o relevo */
                     requiereApoyoAdicional: boolean;
+                    /**
+                     * @description Indica si el apoyo adicional solicitado requiere despachar una cuadrilla adicional con una misión distinta (HU-44)
+                     * @example true
+                     */
+                    requiereCuadrillaAdicional?: boolean;
+                    /**
+                     * @description Detalle de los recursos materiales o humanos adicionales solicitados desde terreno (HU-44)
+                     * @example Se solicita motoniveladora y cuadrilla adicional de despeje
+                     */
+                    detalleApoyoRequerido?: string | null;
                     /** @description Descripción o estimación preliminar de daños observados */
                     danosEstimados: string | null;
                     /** @description Observaciones de seguridad o condiciones de terreno */
@@ -18933,9 +20093,24 @@ export interface components {
                     misionId: string;
                     /**
                      * Format: uuid
-                     * @description Identificador de la patrulla destinataria
+                     * @description Identificador del incidente asociado si aplica
                      */
-                    patrullaId: string;
+                    incidenteId?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la patrulla destinataria (null si corresponde a cuadrilla)
+                     */
+                    patrullaId: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la cuadrilla destinataria (null si corresponde a patrulla)
+                     */
+                    cuadrillaId?: string | null;
+                    /**
+                     * @description Tipo de unidad operativa destinataria (PATRULLA o CUADRILLA)
+                     * @enum {string}
+                     */
+                    tipoUnidad?: "PATRULLA" | "CUADRILLA";
                     /**
                      * @description Estado actual del ciclo de vida de la notificación
                      * @enum {string}
@@ -18995,7 +20170,7 @@ export interface components {
             tipoMision: "ATENCION_CUADRILLA";
             /**
              * Format: uuid
-             * @description UUID del incidente en estado REPORTADO o VERIFICANDO a atender
+             * @description UUID del incidente en estado REPORTADO, VERIFICANDO o EN_ATENCION a atender
              * @example 30000000-0000-4000-8000-000000000001
              */
             incidenteId: string;
@@ -19021,6 +20196,22 @@ export interface components {
              * @enum {string}
              */
             prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+            /** @description Recursos logísticos adicionales a incorporar permanentemente en la dotación activa de la cuadrilla al momento del despacho */
+            recursosAdicionales?: components["schemas"]["RecursoAdicionalDespachoInput"][];
+        };
+        RecursoAdicionalDespachoInput: {
+            /**
+             * Format: uuid
+             * @description UUID del recurso logístico adicional a incorporar en la cuadrilla
+             * @example b0000000-0000-4000-8000-000000000010
+             */
+            recursoId: string;
+            /**
+             * @description Cantidad física adicional a asignar a la cuadrilla
+             * @default 1
+             * @example 1
+             */
+            cantidad: number;
         };
         AsignarCuadrillaMisionResponse: {
             /** @example Cuadrilla asignada y despachada exitosamente al incidente. Patrulla verificadora liberada. */
@@ -19065,6 +20256,68 @@ export interface components {
                     descripcion: string;
                     creadoEn: string;
                 } | null;
+                /**
+                 * NotificacionMisionDetalle
+                 * @description Registro inicial de trazabilidad de notificación para la cuadrilla destinataria (HU-35 / HU-40)
+                 */
+                notificacion?: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador único de la notificación
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la misión asociada
+                     */
+                    misionId: string;
+                    /**
+                     * Format: uuid
+                     * @description Identificador del incidente asociado si aplica
+                     */
+                    incidenteId?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la patrulla destinataria (null si corresponde a cuadrilla)
+                     */
+                    patrullaId: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la cuadrilla destinataria (null si corresponde a patrulla)
+                     */
+                    cuadrillaId?: string | null;
+                    /**
+                     * @description Tipo de unidad operativa destinataria (PATRULLA o CUADRILLA)
+                     * @enum {string}
+                     */
+                    tipoUnidad?: "PATRULLA" | "CUADRILLA";
+                    /**
+                     * @description Estado actual del ciclo de vida de la notificación
+                     * @enum {string}
+                     */
+                    estado: "PENDIENTE_ENVIO" | "ENVIADA" | "RECIBIDA" | "LEIDA";
+                    /**
+                     * @description Contador de emisiones hacia la patrulla
+                     * @example 1
+                     */
+                    intentosEnvio: number;
+                    /** @description Marca temporal UTC de registro en base de datos */
+                    creadaAt: string;
+                    /** @description Marca temporal UTC de emisión hacia la sala de la patrulla */
+                    enviadaAt: string | null;
+                    /** @description Marca temporal UTC del acuse de recibo técnico automático */
+                    recibidaAt: string | null;
+                    /** @description Marca temporal UTC del acuse de lectura operativa */
+                    leidaAt: string | null;
+                };
+                recursosAdicionalesAsignados?: {
+                    /** Format: uuid */
+                    id: string;
+                    nombre: string;
+                    cantidadAsignada: number;
+                    cantidadEnUsoActual: number;
+                    estado: string;
+                }[];
             };
         };
         /** @description Datos de la patrulla verificadora previa que fue liberada automáticamente (null si no había patrulla) */
@@ -19143,6 +20396,22 @@ export interface components {
              * @example f1000000-0000-4000-8000-000000000001
              */
             unidadId?: string;
+            /**
+             * @description Cuando es true, entrega unidades activas en terreno con su señal Redis en vivo (senalActiva: true) o su última posición persistida en PostgreSQL (senalActiva: false).
+             * @example true
+             */
+            incluirUltimaPersistida?: boolean;
+            /**
+             * @description Bounding box opcional para acotar el área visible del mapa (minLng,minLat,maxLng,maxLat en EPSG:4326)
+             * @example -73.45,-39.90,-73.15,-39.75
+             */
+            bbox?: string;
+            /**
+             * Format: uuid
+             * @description Filtrar unidades en terreno por UUID de delegación territorial
+             * @example 30000000-0000-4000-8000-000000000001
+             */
+            delegacionId?: string;
         };
         PosicionUnidadActiva: {
             /**
@@ -19169,6 +20438,50 @@ export interface components {
             velocidad?: number | null;
             /** @description Fecha y hora en que la API persistió la telemetría */
             recibidoEn: string;
+            /**
+             * @description true si proviene de telemetría activa en Redis; false si es la última posición persistida en BD
+             * @example true
+             */
+            senalActiva?: boolean;
+            /**
+             * @description Código institucional de la unidad (ej. PV-SUR-01)
+             * @example PV-SUR-01
+             */
+            codigo?: string | null;
+            /**
+             * @description Nombre operativo de la patrulla o cuadrilla
+             * @example Patrulla Rápida Centro-Sur
+             */
+            nombre?: string;
+            /**
+             * @description Estado operativo actual de la unidad en terreno
+             * @example EN_VERIFICACION
+             */
+            estado?: string;
+            delegacion?: {
+                /**
+                 * Format: uuid
+                 * @example 30000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example DEL_NORTE */
+                codigo: string;
+                /** @example Delegación Municipal Norte */
+                nombre: string;
+            } | null;
+            misionActiva?: {
+                /**
+                 * Format: uuid
+                 * @example 70000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example MIS-2026-0001 */
+                codigo: string;
+                /** @example VERIFICACION */
+                tipoMision: string;
+                /** @example EN_CURSO */
+                estado: string;
+            } | null;
         };
         PosicionesActivasResponse: {
             /** @example Posiciones activas obtenidas exitosamente. */
@@ -19198,7 +20511,567 @@ export interface components {
                 velocidad?: number | null;
                 /** @description Fecha y hora en que la API persistió la telemetría */
                 recibidoEn: string;
+                /**
+                 * @description true si proviene de telemetría activa en Redis; false si es la última posición persistida en BD
+                 * @example true
+                 */
+                senalActiva?: boolean;
+                /**
+                 * @description Código institucional de la unidad (ej. PV-SUR-01)
+                 * @example PV-SUR-01
+                 */
+                codigo?: string | null;
+                /**
+                 * @description Nombre operativo de la patrulla o cuadrilla
+                 * @example Patrulla Rápida Centro-Sur
+                 */
+                nombre?: string;
+                /**
+                 * @description Estado operativo actual de la unidad en terreno
+                 * @example EN_VERIFICACION
+                 */
+                estado?: string;
+                delegacion?: {
+                    /**
+                     * Format: uuid
+                     * @example 30000000-0000-4000-8000-000000000001
+                     */
+                    id: string;
+                    /** @example DEL_NORTE */
+                    codigo: string;
+                    /** @example Delegación Municipal Norte */
+                    nombre: string;
+                } | null;
+                misionActiva?: {
+                    /**
+                     * Format: uuid
+                     * @example 70000000-0000-4000-8000-000000000001
+                     */
+                    id: string;
+                    /** @example MIS-2026-0001 */
+                    codigo: string;
+                    /** @example VERIFICACION */
+                    tipoMision: string;
+                    /** @example EN_CURSO */
+                    estado: string;
+                } | null;
             }[];
+            meta?: {
+                /**
+                 * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+                 * @example 42
+                 */
+                total: number;
+                /**
+                 * @description Cantidad de elementos efectivamente incluidos en la respuesta
+                 * @example 42
+                 */
+                devueltos: number;
+                /**
+                 * @description Tope máximo de elementos permitidos por consulta cartográfica
+                 * @example 2000
+                 */
+                limite: number;
+                /**
+                 * @description Indica si el resultado fue acotado por superar el tope máximo
+                 * @example false
+                 */
+                truncado: boolean;
+            };
+        };
+        MapaCapaMeta: {
+            /**
+             * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+             * @example 42
+             */
+            total: number;
+            /**
+             * @description Cantidad de elementos efectivamente incluidos en la respuesta
+             * @example 42
+             */
+            devueltos: number;
+            /**
+             * @description Tope máximo de elementos permitidos por consulta cartográfica
+             * @example 2000
+             */
+            limite: number;
+            /**
+             * @description Indica si el resultado fue acotado por superar el tope máximo
+             * @example false
+             */
+            truncado: boolean;
+        };
+        DelegacionResumenMapa: {
+            /**
+             * Format: uuid
+             * @example 30000000-0000-4000-8000-000000000001
+             */
+            id: string;
+            /** @example DEL_NORTE */
+            codigo: string;
+            /** @example Delegación Municipal Norte */
+            nombre: string;
+        };
+        MisionActivaMapa: {
+            /**
+             * Format: uuid
+             * @example 70000000-0000-4000-8000-000000000001
+             */
+            id: string;
+            /** @example MIS-2026-0001 */
+            codigo: string;
+            /** @example VERIFICACION */
+            tipoMision: string;
+            /** @example EN_CURSO */
+            estado: string;
+        };
+        IncidenteMapaItem: {
+            /**
+             * Format: uuid
+             * @example a0000000-0000-4000-8000-000000000001
+             */
+            id: string;
+            /** @example INC-2026-0001 */
+            codigo: string;
+            /** @example FOL-2026-0001 */
+            folio: string;
+            /** @example Inundación */
+            tipoIncidenteNombre: string | null;
+            /** @example Anegamiento de calzada */
+            tipoAfectacion: string;
+            /** @example Acumulación de agua lluvia en intersección principal */
+            descripcion: string | null;
+            /** @example Av. Picarte 1230, Valdivia */
+            direccion: string;
+            /** @example -39.8256 */
+            latitud: number;
+            /** @example -73.2321 */
+            longitud: number;
+            /**
+             * @example VERIFICANDO
+             * @enum {string}
+             */
+            estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION";
+            /**
+             * @example ALTA
+             * @enum {string}
+             */
+            prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+            /** @example false */
+            requiereAsistenciaSocial: boolean;
+            delegacion: {
+                /**
+                 * Format: uuid
+                 * @example 30000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example DEL_NORTE */
+                codigo: string;
+                /** @example Delegación Municipal Norte */
+                nombre: string;
+            } | null;
+            misionActiva: {
+                /**
+                 * Format: uuid
+                 * @example 70000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example MIS-2026-0001 */
+                codigo: string;
+                /** @example VERIFICACION */
+                tipoMision: string;
+                /** @example EN_CURSO */
+                estado: string;
+            } | null;
+            /** @example 2026-12-01T12:00:00.000Z */
+            creadoEn: string;
+            /** @example 2026-12-01T12:15:00.000Z */
+            actualizadoEn: string;
+        };
+        ListarIncidentesMapaResponse: {
+            /** @example Capa de incidentes activos obtenida exitosamente. */
+            message: string;
+            data: {
+                /**
+                 * Format: uuid
+                 * @example a0000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example INC-2026-0001 */
+                codigo: string;
+                /** @example FOL-2026-0001 */
+                folio: string;
+                /** @example Inundación */
+                tipoIncidenteNombre: string | null;
+                /** @example Anegamiento de calzada */
+                tipoAfectacion: string;
+                /** @example Acumulación de agua lluvia en intersección principal */
+                descripcion: string | null;
+                /** @example Av. Picarte 1230, Valdivia */
+                direccion: string;
+                /** @example -39.8256 */
+                latitud: number;
+                /** @example -73.2321 */
+                longitud: number;
+                /**
+                 * @example VERIFICANDO
+                 * @enum {string}
+                 */
+                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION";
+                /**
+                 * @example ALTA
+                 * @enum {string}
+                 */
+                prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                /** @example false */
+                requiereAsistenciaSocial: boolean;
+                delegacion: {
+                    /**
+                     * Format: uuid
+                     * @example 30000000-0000-4000-8000-000000000001
+                     */
+                    id: string;
+                    /** @example DEL_NORTE */
+                    codigo: string;
+                    /** @example Delegación Municipal Norte */
+                    nombre: string;
+                } | null;
+                misionActiva: {
+                    /**
+                     * Format: uuid
+                     * @example 70000000-0000-4000-8000-000000000001
+                     */
+                    id: string;
+                    /** @example MIS-2026-0001 */
+                    codigo: string;
+                    /** @example VERIFICACION */
+                    tipoMision: string;
+                    /** @example EN_CURSO */
+                    estado: string;
+                } | null;
+                /** @example 2026-12-01T12:00:00.000Z */
+                creadoEn: string;
+                /** @example 2026-12-01T12:15:00.000Z */
+                actualizadoEn: string;
+            }[];
+            meta: {
+                /**
+                 * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+                 * @example 42
+                 */
+                total: number;
+                /**
+                 * @description Cantidad de elementos efectivamente incluidos en la respuesta
+                 * @example 42
+                 */
+                devueltos: number;
+                /**
+                 * @description Tope máximo de elementos permitidos por consulta cartográfica
+                 * @example 2000
+                 */
+                limite: number;
+                /**
+                 * @description Indica si el resultado fue acotado por superar el tope máximo
+                 * @example false
+                 */
+                truncado: boolean;
+            };
+        };
+        PuntoCriticoMapaItem: {
+            /**
+             * Format: uuid
+             * @example 40000000-0000-4000-8000-000000000001
+             */
+            id: string;
+            /** @example PC-SUR-001 */
+            codigo: string;
+            /** @example Sector Humedal Angachilla - Pasaje Los Robles */
+            nombre: string;
+            /** @example Zona baja propensa a anegamiento por desborde invernal */
+            descripcion: string | null;
+            /** @example Inundación y anegamiento */
+            tipoRiesgo: string | null;
+            /**
+             * @description Nivel de riesgo utilizado para simbología cartográfica (BAJA, MEDIA, ALTA, CRITICA)
+             * @example ALTA
+             * @enum {string}
+             */
+            prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+            /** @example -39.8456 */
+            latitud: number;
+            /** @example -73.2389 */
+            longitud: number;
+            delegacion: {
+                /**
+                 * Format: uuid
+                 * @example 30000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example DEL_NORTE */
+                codigo: string;
+                /** @example Delegación Municipal Norte */
+                nombre: string;
+            } | null;
+            /**
+             * @description Cantidad de misiones preventivas activas (PLANIFICADA, DESPACHADA, EN_CURSO) vinculadas al punto crítico
+             * @example 1
+             */
+            misionesPreventivasActivas: number;
+            /** @example 2026-06-15T12:00:00.000Z */
+            creadoEn: string;
+            /** @example 2026-10-01T10:00:00.000Z */
+            actualizadoEn: string | null;
+        };
+        ListarPuntosCriticosMapaResponse: {
+            /** @example Capa de puntos críticos activos obtenida exitosamente. */
+            message: string;
+            data: {
+                /**
+                 * Format: uuid
+                 * @example 40000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example PC-SUR-001 */
+                codigo: string;
+                /** @example Sector Humedal Angachilla - Pasaje Los Robles */
+                nombre: string;
+                /** @example Zona baja propensa a anegamiento por desborde invernal */
+                descripcion: string | null;
+                /** @example Inundación y anegamiento */
+                tipoRiesgo: string | null;
+                /**
+                 * @description Nivel de riesgo utilizado para simbología cartográfica (BAJA, MEDIA, ALTA, CRITICA)
+                 * @example ALTA
+                 * @enum {string}
+                 */
+                prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                /** @example -39.8456 */
+                latitud: number;
+                /** @example -73.2389 */
+                longitud: number;
+                delegacion: {
+                    /**
+                     * Format: uuid
+                     * @example 30000000-0000-4000-8000-000000000001
+                     */
+                    id: string;
+                    /** @example DEL_NORTE */
+                    codigo: string;
+                    /** @example Delegación Municipal Norte */
+                    nombre: string;
+                } | null;
+                /**
+                 * @description Cantidad de misiones preventivas activas (PLANIFICADA, DESPACHADA, EN_CURSO) vinculadas al punto crítico
+                 * @example 1
+                 */
+                misionesPreventivasActivas: number;
+                /** @example 2026-06-15T12:00:00.000Z */
+                creadoEn: string;
+                /** @example 2026-10-01T10:00:00.000Z */
+                actualizadoEn: string | null;
+            }[];
+            meta: {
+                /**
+                 * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+                 * @example 42
+                 */
+                total: number;
+                /**
+                 * @description Cantidad de elementos efectivamente incluidos en la respuesta
+                 * @example 42
+                 */
+                devueltos: number;
+                /**
+                 * @description Tope máximo de elementos permitidos por consulta cartográfica
+                 * @example 2000
+                 */
+                limite: number;
+                /**
+                 * @description Indica si el resultado fue acotado por superar el tope máximo
+                 * @example false
+                 */
+                truncado: boolean;
+            };
+        };
+        RecursoMapaItem: {
+            /**
+             * Format: uuid
+             * @example e1000000-0000-4000-8000-000000000001
+             */
+            id: string;
+            /** @example Motobomba Caudal 4" */
+            nombre: string;
+            /** @example true */
+            esIndividual: boolean;
+            /**
+             * @example DISPONIBLE
+             * @enum {string}
+             */
+            estado: "DISPONIBLE" | "EN_MANTENCION" | "BAJO_STOCK";
+            /** @example Equipo móvil de achique de alto caudal */
+            descripcion: string | null;
+            /** @description Especificaciones técnicas del activo (patente, marca, modelo, etc.) */
+            detalles: {
+                [key: string]: unknown;
+            };
+            /** @example -39.8142 */
+            latitud: number;
+            /** @example -73.2459 */
+            longitud: number;
+            delegacion: {
+                /**
+                 * Format: uuid
+                 * @example 30000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example DEL_NORTE */
+                codigo: string;
+                /** @example Delegación Municipal Norte */
+                nombre: string;
+            } | null;
+            /** @example 2026-12-01T12:00:00.000Z */
+            actualizadoEn: string;
+        };
+        ListarRecursosMapaResponse: {
+            /** @example Capa de recursos individuales obtenida exitosamente. */
+            message: string;
+            data: {
+                /**
+                 * Format: uuid
+                 * @example e1000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example Motobomba Caudal 4" */
+                nombre: string;
+                /** @example true */
+                esIndividual: boolean;
+                /**
+                 * @example DISPONIBLE
+                 * @enum {string}
+                 */
+                estado: "DISPONIBLE" | "EN_MANTENCION" | "BAJO_STOCK";
+                /** @example Equipo móvil de achique de alto caudal */
+                descripcion: string | null;
+                /** @description Especificaciones técnicas del activo (patente, marca, modelo, etc.) */
+                detalles: {
+                    [key: string]: unknown;
+                };
+                /** @example -39.8142 */
+                latitud: number;
+                /** @example -73.2459 */
+                longitud: number;
+                delegacion: {
+                    /**
+                     * Format: uuid
+                     * @example 30000000-0000-4000-8000-000000000001
+                     */
+                    id: string;
+                    /** @example DEL_NORTE */
+                    codigo: string;
+                    /** @example Delegación Municipal Norte */
+                    nombre: string;
+                } | null;
+                /** @example 2026-12-01T12:00:00.000Z */
+                actualizadoEn: string;
+            }[];
+            meta: {
+                /**
+                 * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+                 * @example 42
+                 */
+                total: number;
+                /**
+                 * @description Cantidad de elementos efectivamente incluidos en la respuesta
+                 * @example 42
+                 */
+                devueltos: number;
+                /**
+                 * @description Tope máximo de elementos permitidos por consulta cartográfica
+                 * @example 2000
+                 */
+                limite: number;
+                /**
+                 * @description Indica si el resultado fue acotado por superar el tope máximo
+                 * @example false
+                 */
+                truncado: boolean;
+            };
+        };
+        DelegacionLimiteItem: {
+            /**
+             * Format: uuid
+             * @example 30000000-0000-4000-8000-000000000001
+             */
+            id: string;
+            /** @example DEL_NORTE */
+            codigo: string;
+            /** @example Delegación Municipal Norte */
+            nombre: string;
+            /** @example Las Ánimas, Valdivia */
+            direccion: string | null;
+            /** @example Jurisdicción y cobertura territorial norte de Valdivia */
+            descripcion: string | null;
+            /** @description Geometría GeoJSON (Polygon o MultiPolygon en EPSG:4326) o null si aún no se cargó cartografía oficial */
+            geometry: {
+                /** @enum {string} */
+                type: "Polygon";
+                coordinates: number[][][];
+            } | {
+                /** @enum {string} */
+                type: "MultiPolygon";
+                coordinates: number[][][][];
+            } | unknown;
+        };
+        ListarLimitesDelegacionesResponse: {
+            /** @example Límites de delegaciones municipales obtenidos exitosamente. */
+            message: string;
+            data: {
+                /**
+                 * Format: uuid
+                 * @example 30000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /** @example DEL_NORTE */
+                codigo: string;
+                /** @example Delegación Municipal Norte */
+                nombre: string;
+                /** @example Las Ánimas, Valdivia */
+                direccion: string | null;
+                /** @example Jurisdicción y cobertura territorial norte de Valdivia */
+                descripcion: string | null;
+                /** @description Geometría GeoJSON (Polygon o MultiPolygon en EPSG:4326) o null si aún no se cargó cartografía oficial */
+                geometry: {
+                    /** @enum {string} */
+                    type: "Polygon";
+                    coordinates: number[][][];
+                } | {
+                    /** @enum {string} */
+                    type: "MultiPolygon";
+                    coordinates: number[][][][];
+                } | unknown;
+            }[];
+            meta: {
+                /**
+                 * @description Total de elementos activos encontrados antes de aplicar el tope de seguridad
+                 * @example 42
+                 */
+                total: number;
+                /**
+                 * @description Cantidad de elementos efectivamente incluidos en la respuesta
+                 * @example 42
+                 */
+                devueltos: number;
+                /**
+                 * @description Tope máximo de elementos permitidos por consulta cartográfica
+                 * @example 2000
+                 */
+                limite: number;
+                /**
+                 * @description Indica si el resultado fue acotado por superar el tope máximo
+                 * @example false
+                 */
+                truncado: boolean;
+            };
         };
         TipoIncidenteCatalogoItem: {
             /**
@@ -19440,32 +21313,6 @@ export interface components {
              * @example -73.245209
              */
             longitud?: number;
-        };
-        ReportarLlegadaResponse: {
-            /** @example Llegada a terreno reportada exitosamente. */
-            message: string;
-            data: components["schemas"]["ReportarLlegadaResponseData"];
-        };
-        ReportarLlegadaResponseData: {
-            /** Format: uuid */
-            hitoId: string;
-            /** Format: uuid */
-            misionId: string;
-            codigoMision: string;
-            /** @enum {string} */
-            hito: "LLEGADA_TERRENO";
-            descripcion: string;
-            latitud: number;
-            longitud: number;
-            registradoEn: string;
-            registradoPor: {
-                /** Format: uuid */
-                id: string;
-                nombre: string;
-            };
-            /** @enum {string} */
-            estadoMision: "PLANIFICADA" | "DESPACHADA" | "EN_CURSO" | "COMPLETADA" | "CANCELADA" | "RECHAZADA";
-            miembrosActualizados: number;
         };
         AceptarMisionResponse: {
             /** @example Asignación de misión aceptada exitosamente. La cuadrilla inicia el desplazamiento y asume la atención del incidente. */
@@ -22684,6 +24531,16 @@ export interface components {
                 /** @description ¿Existe página anterior? */
                 hasPrev: boolean;
             };
+            /**
+             * @description Total general de registros coincidentes (alias raíz H34)
+             * @example 1
+             */
+            total: number;
+            /**
+             * @description Cantidad total de páginas (alias raíz H34)
+             * @example 1
+             */
+            totalPages: number;
         };
         ObtenerEventoAtpResponse: {
             /** @example Evento ATP obtenido exitosamente. */
@@ -22815,6 +24672,124 @@ export interface components {
                 totalVinculados: number;
             };
         };
+        ObtenerResumenEventoAtpResponse: {
+            /** @example Resumen de Evento ATP obtenido exitosamente. */
+            message: string;
+            data: {
+                /**
+                 * Format: uuid
+                 * @description Identificador único del Evento ATP
+                 * @example 50000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /**
+                 * @description Código único del Evento ATP
+                 * @example ATP-2026-0001
+                 */
+                codigo: string;
+                /**
+                 * @description Nombre del evento
+                 * @example Sistema Frontal Mayo 2026
+                 */
+                nombre: string;
+                /** @description Descripción detallada del evento */
+                descripcion: string;
+                /**
+                 * @description Tipo de amenaza del evento
+                 * @example METEOROLOGICA
+                 * @enum {string}
+                 */
+                tipoAmenaza: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+                /**
+                 * @description Nivel de alerta comunal
+                 * @example AMARILLA
+                 * @enum {string}
+                 */
+                nivelAlerta: "VERDE" | "AMARILLA" | "ROJA";
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de inicio en formato ISO-8601
+                 * @example 2026-05-01T10:00:00.000Z
+                 */
+                fechaInicio: string;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de término estimada en formato ISO-8601
+                 * @example 2026-05-03T18:00:00.000Z
+                 */
+                fechaTermino: string;
+                /**
+                 * @description Estado actual del Evento ATP
+                 * @example ACTIVO
+                 * @enum {string}
+                 */
+                estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
+                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                delegaciones: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador único de la delegación municipal
+                     * @example 30000000-0000-4000-8000-000000000001
+                     */
+                    id: string;
+                    /**
+                     * @description Código institucional de la delegación
+                     * @example DEL_NORTE
+                     */
+                    codigo: string;
+                    /**
+                     * @description Nombre legible de la delegación
+                     * @example Delegación Municipal Norte
+                     */
+                    nombre: string;
+                }[];
+                /**
+                 * Format: uuid
+                 * @description Identificador del usuario que registró el evento
+                 * @example 00000000-0000-4000-8000-000000000001
+                 */
+                creadoPorId: string | null;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de creación en formato ISO-8601
+                 * @example 2026-05-01T09:55:00.000Z
+                 */
+                creadoEn: string;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de última actualización en formato ISO-8601
+                 * @example 2026-05-01T09:55:00.000Z
+                 */
+                actualizadoEn: string;
+                contadores: {
+                    /**
+                     * @description Cantidad de incidentes vinculados al Evento ATP
+                     * @example 8
+                     */
+                    incidentes: number;
+                    /**
+                     * @description Cantidad de eventos de prevención vinculados
+                     * @example 3
+                     */
+                    eventosPrevencion: number;
+                    /**
+                     * @description Cantidad de operativos de recuperación vinculados
+                     * @example 2
+                     */
+                    recuperaciones: number;
+                    /**
+                     * @description Cantidad de eventos de asistencia social vinculados
+                     * @example 1
+                     */
+                    eventosAsistenciaSocial: number;
+                    /**
+                     * @description Suma total de entidades vinculadas
+                     * @example 14
+                     */
+                    total: number;
+                };
+            };
+        };
         VincularEntidadesInput: {
             /** @default [] */
             incidenteIds: string[];
@@ -22937,6 +24912,61 @@ export interface components {
              */
             confirmacionPassword: string;
         };
+        ReportarLlegadaResponse: {
+            /** @example Llegada a terreno reportada exitosamente. */
+            message: string;
+            data: components["schemas"]["ReportarLlegadaResponseData"];
+        };
+        ReportarLlegadaResponseData: {
+            /**
+             * Format: uuid
+             * @description Identificador único UUID del hito registrado
+             */
+            hitoId: string;
+            /**
+             * Format: uuid
+             * @description Identificador único UUID de la misión
+             */
+            misionId: string;
+            /**
+             * @description Código de la misión
+             * @example MIS-2026-001
+             */
+            codigoMision: string;
+            /**
+             * @description Tipo de hito registrado
+             * @enum {string}
+             */
+            hito: "LLEGADA_TERRENO";
+            /** @description Glosa descriptiva del hito */
+            descripcion: string;
+            /** @description Latitud registrada */
+            latitud: number;
+            /** @description Longitud registrada */
+            longitud: number;
+            /** @description Fecha y hora de registro en formato ISO 8601 */
+            registradoEn: string;
+            /** @description Usuario responsable que reportó la llegada */
+            registradoPor: {
+                /**
+                 * Format: uuid
+                 * @description ID del usuario delegado o administrador
+                 */
+                id: string;
+                /** @description Nombre completo del usuario */
+                nombre: string;
+            };
+            /**
+             * @description Nuevo estado de la misión
+             * @example EN_CURSO
+             */
+            estadoMision: string;
+            /**
+             * @description Cantidad de funcionarios de la cuadrilla cuya ubicación fue actualizada
+             * @example 4
+             */
+            miembrosActualizados: number;
+        };
         AdjuntoCreadoResponse: {
             /**
              * Format: uuid
@@ -22962,6 +24992,63 @@ export interface components {
         };
         ListarAdjuntosResponse: {
             data: components["schemas"]["AdjuntoCreadoResponse"][];
+        };
+        SolicitarApoyoMisionResponse: {
+            /** @example Solicitud de apoyo adicional registrada y alertada al Centro de Mando exitosamente. */
+            message: string;
+            data: {
+                /** Format: uuid */
+                reporteId: string;
+                /** Format: uuid */
+                misionId: string;
+                misionCodigo: string;
+                /** Format: uuid */
+                incidenteId: string | null;
+                requiereApoyoAdicional: boolean;
+                requiereCuadrillaAdicional: boolean;
+                detalleApoyoRequerido: string | null;
+                hito: components["schemas"]["MisionHitoRegistrado"] & unknown;
+                alertaEmitida: boolean;
+                creadoEn: string;
+            };
+        };
+        SolicitarApoyoMisionInput: {
+            /**
+             * @description Indica si la cuadrilla en terreno solicita apoyo adicional (camelCase).
+             * @example true
+             */
+            requiereApoyoAdicional?: boolean;
+            /**
+             * @description Indica si la cuadrilla en terreno solicita apoyo adicional (snake_case).
+             * @example true
+             */
+            requiere_apoyo_adicional?: boolean;
+            /**
+             * @description Indica si el apoyo adicional solicitado requiere despachar una cuadrilla adicional con una misión distinta a la original (HU-44).
+             * @example true
+             */
+            requiereCuadrillaAdicional?: boolean;
+            /**
+             * @description Indica si el apoyo adicional solicitado requiere despachar una cuadrilla adicional (snake_case).
+             * @example true
+             */
+            requiere_cuadrilla_adicional?: boolean;
+            /**
+             * @description Descripción obligatoria del apoyo requerido (5 a 1000 caracteres cuando requiereApoyoAdicional es true).
+             * @example Se solicita motoniveladora y cuadrilla adicional de despeje.
+             */
+            detalleApoyoRequerido?: string | null;
+            /**
+             * @description Descripción obligatoria del apoyo requerido en snake_case (5 a 1000 caracteres).
+             * @example Se solicita motoniveladora y cuadrilla adicional de despeje.
+             */
+            detalle_apoyo_requerido?: string | null;
+            /** @description Resumen técnico opcional en terreno (5 a 1000 caracteres; vacío o null usa resumen automático). */
+            resumenTecnico?: string | null;
+            /** @description Resumen técnico opcional en snake_case (5 a 1000 caracteres; vacío o null usa resumen automático). */
+            resumen_tecnico?: string | null;
+            /** @description Observaciones adicionales opcionales en terreno (máximo 1000 caracteres). */
+            observaciones?: string | null;
         };
     };
     responses: never;

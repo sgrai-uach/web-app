@@ -84,7 +84,11 @@ export const MisionAsignadaBanner: React.FC<MisionAsignadaBannerProps> = ({
               (alerta.tipoAfectacion ? formatearTipologia(alerta.tipoAfectacion) : '') ||
               'Despliegue preventivo en punto crítico'
             : (alerta.tipoAfectacion ? formatearTipologia(alerta.tipoAfectacion) : '') ||
-              'Verificación operativa de incidente'}
+              (alerta.tipoUnidad === 'CUADRILLA' ||
+              alerta.tipoMision === 'ATENCION_CUADRILLA' ||
+              Boolean(alerta.cuadrillaId)
+                ? 'Atención operativa de incidente'
+                : 'Verificación operativa de incidente')}
         </div>
 
         {esPrevencion && totalRecursos > 0 && (

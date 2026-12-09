@@ -1732,4 +1732,358 @@ describe('useConnectivity hook', () => {
     window.removeEventListener('sgrai:sync-error', syncErrorSpy);
     window.removeEventListener('sgrai:outbox-synced', outboxSyncedSpy);
   });
+
+  it('BUG-H44-PWA-02: drena SOLICITAR_APOYO (201) y ante 403/409 revierte campos H44, elimina del outbox y emite sgrai:sync-error', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    vi.mocked(offlineQueue.contarAccionesPendientes).mockResolvedValue(0);
+
+    const misionConUnPendiente = {
+      id: 'mis-apoyo-44',
+      incidenteId: 'inc-apoyo-44',
+      codigoIncidente: 'INC-2026-0044',
+      tipologia: 'Deslizamiento',
+      direccion: 'Av. Alemania 900',
+      prioridad: 'ALTA' as const,
+      estado: 'EN_CURSO' as const,
+      fechaDespacho: '2026-11-23T18:00:00.000Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        requiereApoyoAdicional: true,
+        requiereCuadrillaAdicional: true,
+        ultimoDetalleApoyoRequerido: 'Otra solicitud inválida',
+        solicitudesApoyoLocales: [
+          {
+            localId: 'apoyo-local-2',
+            misionId: 'mis-apoyo-44',
+            requiereApoyoAdicional: true,
+            requiereCuadrillaAdicional: true,
+            detalleApoyoRequerido: 'Otra solicitud inválida',
+            resumenTecnico: '',
+            observaciones: '',
+            creadoEn: '2026-11-23T18:11:00.000Z',
+            sincronizado: false,
+          },
+        ],
+      },
+      actualizadoEn: '2026-11-23T18:11:00.000Z',
+    };
+
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId)
+      .mockResolvedValueOnce({
+        ...misionConUnPendiente,
+        datosAdicionales: {
+          requiereApoyoAdicional: true,
+          requiereCuadrillaAdicional: false,
+          ultimoDetalleApoyoRequerido: 'Motoniveladora urgente',
+          solicitudesApoyoLocales: [
+            {
+              localId: 'apoyo-local-1',
+              misionId: 'mis-apoyo-44',
+              requiereApoyoAdicional: true,
+              requiereCuadrillaAdicional: false,
+              detalleApoyoRequerido: 'Motoniveladora urgente',
+              resumenTecnico: '',
+              observaciones: '',
+              creadoEn: '2026-11-23T18:10:00.000Z',
+              sincronizado: false,
+            },
+          ],
+        },
+      })
+      .mockResolvedValueOnce(misionConUnPendiente)
+      .mockResolvedValueOnce(misionConUnPendiente);
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        clone: () => ({
+          json: async () => ({
+            data: { reporteId: 'rep-remoto-44' },
+          }),
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        clone: () => ({
+          json: async () => ({ message: 'La misión no está EN_CURSO' }),
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        clone: () => ({
+          json: async () => ({ message: 'Sin permiso para solicitar apoyo en esta misión' }),
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const syncErrorEvents: Array<Record<string, unknown>> = [];
+    const syncErrorListener = (ev: Event) => {
+      syncErrorEvents.push((ev as CustomEvent).detail as Record<string, unknown>);
+    };
+    window.addEventListener('sgrai:sync-error', syncErrorListener);
+
+    let procesada201 = false;
+    let procesada409 = false;
+    let procesada403 = false;
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (ejecutor) => {
+      procesada201 = await ejecutor({
+        id: 'out-apoyo-1',
+        tipo: 'SOLICITAR_APOYO',
+        url: '/api/misiones/mis-apoyo-44/apoyo',
+        metodo: 'POST',
+        timestamp: '2026-11-23T18:10:00.000Z',
+        intentos: 0,
+        payload: {
+          requiereApoyoAdicional: true,
+          detalleApoyoRequerido: 'Motoniveladora urgente',
+          _localId: 'apoyo-local-1',
+        },
+      });
+      procesada409 = await ejecutor({
+        id: 'out-apoyo-2',
+        tipo: 'SOLICITAR_APOYO',
+        url: '/api/misiones/mis-apoyo-44/apoyo',
+        metodo: 'POST',
+        timestamp: '2026-11-23T18:11:00.000Z',
+        intentos: 0,
+        payload: {
+          requiereApoyoAdicional: true,
+          requiereCuadrillaAdicional: true,
+          detalleApoyoRequerido: 'Otra solicitud inválida',
+          _localId: 'apoyo-local-2',
+        },
+      });
+      procesada403 = await ejecutor({
+        id: 'out-apoyo-3',
+        tipo: 'SOLICITAR_APOYO',
+        url: '/api/misiones/mis-apoyo-44/apoyo',
+        metodo: 'POST',
+        timestamp: '2026-11-23T18:12:00.000Z',
+        intentos: 0,
+        payload: {
+          requiereApoyoAdicional: true,
+          detalleApoyoRequerido: 'Solicitud rechazada por RBAC',
+          _localId: 'apoyo-local-2',
+        },
+      });
+      return { total: 3, exitosas: 3, fallidas: 0 };
+    });
+
+    const { result } = renderHook(() => useConnectivity());
+
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(procesada201).toBe(true);
+    expect(procesada409).toBe(true);
+    expect(procesada403).toBe(true);
+    expect(offlineQueue.eliminarAccionOutbox).toHaveBeenCalledWith('out-apoyo-2');
+    expect(offlineQueue.eliminarAccionOutbox).toHaveBeenCalledWith('out-apoyo-3');
+    expect(offlineQueue.guardarMisionLocal).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: 'mis-apoyo-44',
+        sincronizacionPendiente: false,
+        datosAdicionales: expect.objectContaining({
+          requiereApoyoAdicional: false,
+          requiereCuadrillaAdicional: false,
+          ultimoDetalleApoyoRequerido: null,
+          solicitudesApoyoLocales: [],
+        }),
+      })
+    );
+    expect(syncErrorEvents).toEqual([
+      {
+        tipo: 'SOLICITAR_APOYO',
+        misionId: 'mis-apoyo-44',
+        status: 409,
+        mensaje: 'La misión no está EN_CURSO',
+      },
+      {
+        tipo: 'SOLICITAR_APOYO',
+        misionId: 'mis-apoyo-44',
+        status: 403,
+        mensaje: 'Sin permiso para solicitar apoyo en esta misión',
+      },
+    ]);
+    expect(obtenerDetalleMision).toHaveBeenCalledWith('mis-apoyo-44');
+
+    window.removeEventListener('sgrai:sync-error', syncErrorListener);
+    vi.unstubAllGlobals();
+  });
+
+  it('BUG-H44-PWA-04: actualiza tabla notificaciones en IndexedDB al drenar ACK_NOTIFICACION (200, 404 y 409)', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    vi.mocked(offlineQueue.contarAccionesPendientes).mockResolvedValue(0);
+    vi.mocked(offlineQueue.obtenerNotificacionLocal)
+      .mockResolvedValueOnce({
+        notificacionId: 'notif-200',
+        misionId: 'mis-notif-1',
+        estado: 'RECIBIDA',
+        procesadoEn: '2026-11-23T18:00:00.000Z',
+      })
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({
+        notificacionId: 'notif-409',
+        misionId: 'mis-notif-3',
+        estado: 'LEIDA',
+        procesadoEn: '2026-11-23T18:01:00.000Z',
+      });
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200 })
+      .mockResolvedValueOnce({ ok: false, status: 404 })
+      .mockResolvedValueOnce({ ok: false, status: 409 });
+    vi.stubGlobal('fetch', fetchMock);
+
+    let p200 = false;
+    let p404 = false;
+    let p409 = false;
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (ejecutor) => {
+      p200 = await ejecutor({
+        id: 'out-ack-200',
+        tipo: 'ACK_NOTIFICACION',
+        url: '/api/terreno/notificaciones/notif-200/estado',
+        metodo: 'PATCH',
+        timestamp: '2026-11-23T18:05:00.000Z',
+        intentos: 0,
+        payload: { estado: 'LEIDA', misionId: 'mis-notif-1' },
+      });
+      p404 = await ejecutor({
+        id: 'out-ack-404',
+        tipo: 'ACK_NOTIFICACION',
+        url: '/api/terreno/notificaciones/notif-404/estado',
+        metodo: 'PATCH',
+        timestamp: '2026-11-23T18:06:00.000Z',
+        intentos: 0,
+        payload: { estado: 'RECIBIDA', misionId: 'mis-notif-2' },
+      });
+      p409 = await ejecutor({
+        id: 'out-ack-409',
+        tipo: 'ACK_NOTIFICACION',
+        url: '/api/terreno/notificaciones/notif-409/estado',
+        metodo: 'PATCH',
+        timestamp: '2026-11-23T18:07:00.000Z',
+        intentos: 0,
+        payload: { estado: 'LEIDA', misionId: 'mis-notif-3' },
+      });
+      return { total: 3, exitosas: 3, fallidas: 0 };
+    });
+
+    const { result } = renderHook(() => useConnectivity());
+
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(p200).toBe(true);
+    expect(p404).toBe(true);
+    expect(p409).toBe(true);
+    expect(offlineQueue.guardarNotificacionLocal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        notificacionId: 'notif-200',
+        misionId: 'mis-notif-1',
+        estado: 'LEIDA',
+      })
+    );
+    expect(offlineQueue.guardarNotificacionLocal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        notificacionId: 'notif-404',
+        misionId: 'mis-notif-2',
+        estado: 'RECIBIDA',
+      })
+    );
+    expect(offlineQueue.guardarNotificacionLocal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        notificacionId: 'notif-409',
+        misionId: 'mis-notif-3',
+        estado: 'LEIDA',
+      })
+    );
+
+    vi.unstubAllGlobals();
+  });
+
+  it('drena acción ACEPTAR_MISION de cuadrilla actualizando fechaInicio, estadoCuadrilla y estadoIncidente desde la respuesta', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    vi.mocked(offlineQueue.contarAccionesPendientes).mockResolvedValue(0);
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+      id: '70000000-0000-4000-8000-000000000001',
+      incidenteId: '30000000-0000-4000-8000-000000000001',
+      codigoIncidente: 'INC-2026-0001',
+      tipologia: 'Árbol caído',
+      direccion: 'Av. Ramón Picarte 1100',
+      prioridad: 'ALTA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-11-22T13:30:00.000Z',
+      fechaInicio: '2026-11-22T13:45:00.000Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        tipoMision: 'ATENCION_CUADRILLA',
+        estadoCuadrilla: 'EN_MISION',
+        estadoIncidente: 'EN_ATENCION',
+      },
+      actualizadoEn: '2026-11-22T13:45:00.000Z',
+    });
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      clone: () => ({
+        json: async () => ({
+          data: {
+            mision: { fechaInicio: '2026-11-22T14:00:00.000Z' },
+            cuadrilla: { estado: 'EN_MISION' },
+            patrulla: null,
+            incidente: { estado: 'EN_ATENCION' },
+            hito: { descripcion: 'Asignación Aceptada por Cuadrilla' },
+          },
+        }),
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    let procesada = false;
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (ejecutor) => {
+      procesada = await ejecutor({
+        id: 'out-acc-1',
+        tipo: 'ACEPTAR_MISION',
+        url: '/api/misiones/70000000-0000-4000-8000-000000000001/aceptar',
+        metodo: 'POST',
+        timestamp: '2026-11-22T13:45:00.000Z',
+        intentos: 0,
+        payload: { latitud: -39.819588, longitud: -73.245209 },
+      });
+      return { total: 1, exitosas: 1, fallidas: 0 };
+    });
+
+    const { result } = renderHook(() => useConnectivity());
+
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(procesada).toBe(true);
+    expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: '70000000-0000-4000-8000-000000000001',
+        estado: 'EN_CURSO',
+        fechaInicio: '2026-11-22T14:00:00.000Z',
+        sincronizacionPendiente: false,
+        datosAdicionales: expect.objectContaining({
+          estadoCuadrilla: 'EN_MISION',
+          estadoIncidente: 'EN_ATENCION',
+          hitoAceptacion: 'Asignación Aceptada por Cuadrilla',
+        }),
+      })
+    );
+
+    vi.unstubAllGlobals();
+  });
+
 });

@@ -64,6 +64,24 @@ export function useTerrenoSocket(): void {
       }
     };
 
+    const manejarMisionAsignada = (data?: unknown) => {
+      manejarSincronizacionMision(data);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('sgrai:mision_asignada', { detail: data })
+        );
+      }
+    };
+
+    const manejarMisionActualizada = (data?: unknown) => {
+      manejarSincronizacionMision(data);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('sgrai:mision_actualizada', { detail: data })
+        );
+      }
+    };
+
     // `NotificacionesTerrenoContext` procesa `prevencion:actualizada` y emite `sgrai:mision-sincronizada`
     // tras persistir en IndexedDB cuando el payload corresponde a esta patrulla.
     // Aquí mantenemos únicamente la suscripción a `recurso:actualizado` (CA-6) y eventos de misión.
@@ -93,12 +111,12 @@ export function useTerrenoSocket(): void {
 
     socket.on('patrulla:desactivada', manejarDesactivacion);
     socket.on('cuadrilla:desactivada', manejarDesactivacion);
-    socket.on('mision:actualizada', manejarSincronizacionMision);
+    socket.on('mision:actualizada', manejarMisionActualizada);
     socket.on('incidente:actualizado', manejarSincronizacionMision);
     socket.on('patrulla:actualizada', manejarSincronizacionMision);
     socket.on('cuadrilla:actualizada', manejarSincronizacionMision);
     socket.on('patrulla:liberada', manejarSincronizacionMision);
-    socket.on('mision:asignada', manejarSincronizacionMision);
+    socket.on('mision:asignada', manejarMisionAsignada);
     socket.on('recurso:actualizado', manejarSincronizacionMision);
     socket.on('mision:rechazada', manejarMisionRechazada);
     socket.on('recuperacion:actualizada', manejarSincronizacionMision);
@@ -110,12 +128,12 @@ export function useTerrenoSocket(): void {
       socket.off('connect', suscribirSalas);
       socket.off('patrulla:desactivada', manejarDesactivacion);
       socket.off('cuadrilla:desactivada', manejarDesactivacion);
-      socket.off('mision:actualizada', manejarSincronizacionMision);
+      socket.off('mision:actualizada', manejarMisionActualizada);
       socket.off('incidente:actualizado', manejarSincronizacionMision);
       socket.off('patrulla:actualizada', manejarSincronizacionMision);
       socket.off('cuadrilla:actualizada', manejarSincronizacionMision);
       socket.off('patrulla:liberada', manejarSincronizacionMision);
-      socket.off('mision:asignada', manejarSincronizacionMision);
+      socket.off('mision:asignada', manejarMisionAsignada);
       socket.off('recurso:actualizado', manejarSincronizacionMision);
       socket.off('mision:rechazada', manejarMisionRechazada);
       socket.off('recuperacion:actualizada', manejarSincronizacionMision);

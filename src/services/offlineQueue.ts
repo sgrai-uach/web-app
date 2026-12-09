@@ -51,6 +51,10 @@ const CLAVES_EVALUACION_CACHEABLES = [
   'reporteCuadrillaEnviadoEn',
   'cuadrillaRecursos',
   'fechaCierre',
+  'solicitudesApoyoLocales',
+  'requiereApoyoAdicional',
+  'requiereCuadrillaAdicional',
+  'ultimoDetalleApoyoRequerido',
 ] as const;
 
 function leerMapaCacheEvaluaciones(): Record<string, Record<string, unknown>> {
@@ -176,6 +180,7 @@ export function fusionarDatosAdicionalesMision(
     'reportesTerreno',
     'recursosPrevencion',
     'recursosEventoPrevencion',
+    'solicitudesApoyoLocales',
   ] as const) {
     const listaActual = actuales[claveLista];
     const listaPrevia = combinadosPrevios[claveLista];
@@ -194,6 +199,9 @@ export function fusionarDatosAdicionalesMision(
     'estadoEventoPrevencion',
     'puntoCritico',
     'tipoMision',
+    'requiereApoyoAdicional',
+    'requiereCuadrillaAdicional',
+    'ultimoDetalleApoyoRequerido',
   ] as const) {
     if (actuales[claveObj] === undefined && combinadosPrevios[claveObj] !== undefined) {
       fusionados[claveObj] = combinadosPrevios[claveObj];
@@ -475,8 +483,8 @@ export async function encolarAccionOutbox(
   const db = await getDB();
   const existentes = await obtenerAccionesOutbox();
 
-  // Cada evidencia multimedia representa un archivo independiente aunque comparta ruta/misión (H43)
-  if (accion.tipo !== 'SUBIR_EVIDENCIA') {
+  // Cada evidencia multimedia o solicitud de apoyo adicional representa una operación independiente (H43/H44)
+  if (accion.tipo !== 'SUBIR_EVIDENCIA' && accion.tipo !== 'SOLICITAR_APOYO') {
     const duplicada = existentes.find(
       (item) => item.tipo === accion.tipo && item.url === accion.url
     );
@@ -486,6 +494,24 @@ export async function encolarAccionOutbox(
         ...duplicada,
         payload: accion.payload,
         // Sin reasignar timestamp: se preserva el orden causal original (BUG-INT-PWA-14)
+      };
+      await db.put('outbox', actualizada);
+      return actualizada;
+    }
+  } else if (
+    accion.tipo === 'SOLICITAR_APOYO' &&
+    typeof accion.payload?._localId === 'string'
+  ) {
+    const localIdNuevo = accion.payload._localId;
+    const duplicadaPorLocalId = existentes.find(
+      (item) =>
+        item.tipo === 'SOLICITAR_APOYO' &&
+        item.payload?._localId === localIdNuevo
+    );
+    if (duplicadaPorLocalId) {
+      const actualizada: AccionOutbox = {
+        ...duplicadaPorLocalId,
+        payload: accion.payload,
       };
       await db.put('outbox', actualizada);
       return actualizada;
@@ -614,6 +640,17 @@ export async function obtenerNotificacionLocal(
 export async function obtenerNotificacionesLocales(): Promise<NotificacionLocal[]> {
   const db = await getDB();
   return db.getAll('notificaciones');
+}
+
+export async function obtenerNotificacionLocalPorMisionId(
+  misionId: string
+): Promise<NotificacionLocal | undefined> {
+  const todas = await obtenerNotificacionesLocales();
+  const coincidencias = todas.filter((n) => n.misionId === misionId);
+  if (coincidencias.length === 0) return undefined;
+  return coincidencias.sort((a, b) =>
+    (b.procesadoEn || '').localeCompare(a.procesadoEn || '')
+  )[0];
 }
 
 // ==========================================

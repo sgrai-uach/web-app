@@ -45,6 +45,7 @@ function esUuidReal(id?: string | null): boolean {
 export interface NotificacionesTerrenoContextValue {
   alertaActiva: MisionAsignadaAlerta | null;
   descartarAlerta: () => void;
+  marcarAlertaLeidaPorMision: (misionId: string) => void;
   verMision: (alerta: MisionAsignadaAlerta) => Promise<void>;
   reconciliarMisiones: () => Promise<void>;
   historialAlertas: MisionAsignadaAlerta[];
@@ -61,6 +62,10 @@ export function useNotificacionesTerreno(): NotificacionesTerrenoContextValue {
     );
   }
   return ctx;
+}
+
+export function useNotificacionesTerrenoOptional(): NotificacionesTerrenoContextValue | null {
+  return useContext(NotificacionesTerrenoContext);
 }
 
 export function NotificacionesTerrenoProvider({
@@ -129,13 +134,20 @@ export function NotificacionesTerrenoProvider({
       const pendientes = await consultarMisionesPendientes(patrullaId);
 
       for (const item of pendientes) {
+        const tipoUnidadItem =
+          item.tipoUnidad ??
+          (item.cuadrillaId || item.tipoMision === 'ATENCION_CUADRILLA'
+            ? 'CUADRILLA'
+            : 'PATRULLA');
+
         const alerta: MisionAsignadaAlerta = {
           notificacionId: item.notificacionId,
           misionId: item.misionId,
           codigo: item.codigoMision,
           tipoMision: item.tipoMision,
-          patrullaId: item.patrullaId,
-          cuadrillaId: null,
+          tipoUnidad: tipoUnidadItem,
+          patrullaId: item.patrullaId ?? null,
+          cuadrillaId: item.cuadrillaId ?? null,
           incidenteId: item.incidenteId,
           incidenteCodigo: item.incidenteCodigo,
           incidenteFolio: item.incidenteFolio,
@@ -152,6 +164,11 @@ export function NotificacionesTerrenoProvider({
           activarAlertaSensorialMision();
           setAlertaActiva(alerta);
           setHistorialAlertas((prev) => [alerta, ...prev]);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('sgrai:mision_asignada', { detail: alerta })
+            );
+          }
         }
       }
     } finally {
@@ -183,6 +200,7 @@ export function NotificacionesTerrenoProvider({
 
       const esAsignacionCuadrilla =
         esCuadrilla ||
+        payload.tipoUnidad === 'CUADRILLA' ||
         payload.tipoMision === 'ATENCION_CUADRILLA' ||
         Boolean(payload.cuadrillaId);
 
@@ -191,10 +209,13 @@ export function NotificacionesTerrenoProvider({
         misionId: payload.misionId,
         codigo: payload.codigo,
         tipoMision: payload.tipoMision,
+        tipoUnidad: payload.tipoUnidad ?? (esAsignacionCuadrilla ? 'CUADRILLA' : 'PATRULLA'),
         patrullaId:
-          payload.patrullaId ?? (!esAsignacionCuadrilla ? usuario?.unidadId || '' : null),
+          payload.patrullaId ??
+          (!esAsignacionCuadrilla ? usuario?.unidadId || '' : null),
         cuadrillaId:
-          payload.cuadrillaId ?? (esAsignacionCuadrilla ? usuario?.unidadId || '' : null),
+          payload.cuadrillaId ??
+          (esAsignacionCuadrilla ? usuario?.unidadId || '' : null),
         incidenteId: payload.incidenteId,
         incidenteCodigo: payload.incidenteCodigo,
         incidenteFolio: payload.incidenteFolio,
@@ -212,6 +233,11 @@ export function NotificacionesTerrenoProvider({
         activarAlertaSensorialMision();
         setAlertaActiva(alerta);
         setHistorialAlertas((prev) => [alerta, ...prev]);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('sgrai:mision_asignada', { detail: alerta })
+          );
+        }
       }
     },
     [esCuadrilla, esPatrulla, puedeEmitirAckPatrulla, usuario?.unidadId]
@@ -264,9 +290,13 @@ export function NotificacionesTerrenoProvider({
     setAlertaActiva(null);
   }, []);
 
+  const marcarAlertaLeidaPorMision = useCallback((misionId: string) => {
+    setAlertaActiva((prev) => (prev?.misionId === misionId ? null : prev));
+  }, []);
+
   /**
    * Acción del operador al pulsar "Ver Misión":
-   * 1. Emite ACK LEIDA.
+   * 1. Emite ACK LEIDA si posee UUID válido.
    * 2. Navega a la vista de detalle de la misión según el rol/tipo.
    * 3. Cierra el banner emergente (HU-35 §3.4 / H40).
    */
@@ -282,7 +312,9 @@ export function NotificacionesTerrenoProvider({
         void emitirAckLectura(alerta.notificacionId, alerta.misionId);
       }
       const esDestinoCuadrilla =
-        esCuadrilla || alerta.tipoMision === 'ATENCION_CUADRILLA';
+        esCuadrilla ||
+        alerta.tipoUnidad === 'CUADRILLA' ||
+        alerta.tipoMision === 'ATENCION_CUADRILLA';
       const rutaDestino = esDestinoCuadrilla
         ? `/cuadrilla/misiones/${alerta.misionId}`
         : `/patrulla/misiones/${alerta.misionId}`;
@@ -322,6 +354,66 @@ export function NotificacionesTerrenoProvider({
       void reconciliarMisiones();
     };
     window.addEventListener('online', handleOnline);
+
+    // Reconciliar al volver a primer plano (PWA restaurada desde segundo plano)
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void reconciliarMisiones();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // Puente seguro ante eventos de asignación emitidos por terrenoSocket (/terreno/socket)
+    const handleMisionSincronizada = (e: Event) => {
+      const detail = (e as CustomEvent<Partial<MisionAsignadaPayload>>)?.detail;
+      if (
+        detail &&
+        typeof detail.misionId === 'string' &&
+        (typeof detail.notificacionId === 'string' || typeof detail.asignadoEn === 'string')
+      ) {
+        void handleMisionAsignada({
+          notificacionId: detail.notificacionId || '',
+          misionId: detail.misionId,
+          codigo: detail.codigo || 'MISION',
+          tipoMision:
+            detail.tipoMision || (esCuadrilla ? 'ATENCION_CUADRILLA' : 'VERIFICACION'),
+          tipoUnidad: detail.tipoUnidad ?? (esCuadrilla ? 'CUADRILLA' : 'PATRULLA'),
+          patrullaId: detail.patrullaId ?? (!esCuadrilla ? unidadId : null),
+          cuadrillaId: detail.cuadrillaId ?? (esCuadrilla ? unidadId : null),
+          incidenteId: detail.incidenteId ?? null,
+          incidenteCodigo: detail.incidenteCodigo ?? null,
+          incidenteFolio: detail.incidenteFolio ?? null,
+          tipoAfectacion: detail.tipoAfectacion ?? null,
+          direccion: detail.direccion ?? null,
+          prioridad: detail.prioridad || 'ALTA',
+          asignadoEn: detail.asignadoEn || new Date().toISOString(),
+        });
+      } else {
+        void reconciliarMisiones();
+      }
+    };
+    window.addEventListener('sgrai:mision-sincronizada', handleMisionSincronizada);
+
+    const handleMisionRechazada = (e: Event) => {
+      const detail = (e as CustomEvent<{ misionId?: string }>)?.detail;
+      if (detail?.misionId) {
+        marcarAlertaLeidaPorMision(detail.misionId);
+      } else {
+        setAlertaActiva(null);
+      }
+    };
+    window.addEventListener('sgrai:mision-rechazada', handleMisionRechazada);
+
+    // Sondeo de respaldo mientras la app está visible para garantizar visibilidad en Inicio (/terreno)
+    const intervaloReconciliacion = setInterval(() => {
+      const visible =
+        typeof document === 'undefined' || document.visibilityState === 'visible';
+      const online =
+        typeof navigator === 'undefined' || navigator.onLine !== false;
+      if (visible && online) {
+        void reconciliarMisiones();
+      }
+    }, 20000);
 
     // Reconciliación inicial al montar
     void reconciliarMisiones();
@@ -364,10 +456,14 @@ export function NotificacionesTerrenoProvider({
     }
 
     return () => {
+      clearInterval(intervaloReconciliacion);
       unsuscribeMision();
       unsuscribePrevencion();
       unsubscribeConnect();
       window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('sgrai:mision-sincronizada', handleMisionSincronizada);
+      window.removeEventListener('sgrai:mision-rechazada', handleMisionRechazada);
       if (typeof window !== 'undefined') {
         window.removeEventListener('sgrai:simular-mision', handleSimularMision);
       }
@@ -385,6 +481,7 @@ export function NotificacionesTerrenoProvider({
     token,
     handleMisionAsignada,
     handlePrevencionActualizada,
+    marcarAlertaLeidaPorMision,
     reconciliarMisiones,
   ]);
 
@@ -393,6 +490,7 @@ export function NotificacionesTerrenoProvider({
       value={{
         alertaActiva,
         descartarAlerta,
+        marcarAlertaLeidaPorMision,
         verMision,
         reconciliarMisiones,
         historialAlertas,

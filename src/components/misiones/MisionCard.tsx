@@ -22,6 +22,11 @@ interface MisionCardProps {
 }
 
 export function MisionCard({ mision, href, esInactiva = false }: MisionCardProps) {
+  const codigoMision =
+    typeof mision.datosAdicionales?.codigoMision === 'string' &&
+    mision.datosAdicionales.codigoMision !== mision.codigoIncidente
+      ? mision.datosAdicionales.codigoMision
+      : null;
   const esRecuperacion = mision.tipoMision === 'RECUPERACION';
   const esPrevencion = esMisionDePrevencion(mision);
   const contextoPrevencion = esPrevencion ? obtenerContextoPrevencionMision(mision) : null;
@@ -80,7 +85,10 @@ export function MisionCard({ mision, href, esInactiva = false }: MisionCardProps
       )}
 
       <div className={styles.footerRow}>
-        <span>Despachada: {formatearFechaHora24h(mision.fechaDespacho)}</span>
+        <span>
+          {codigoMision ? `${codigoMision} · ` : ''}
+          Despachada: {formatearFechaHora24h(mision.fechaDespacho)}
+        </span>
         {esInactiva && (
           <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Archive size={13} aria-hidden="true" />

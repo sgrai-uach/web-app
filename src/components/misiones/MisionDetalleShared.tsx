@@ -212,6 +212,8 @@ export interface MisionEstadoActivoCardProps {
   mensajeOffline: string;
   mensajeConfirmacion?: string | null;
   estadosCanonicos: EstadoCanonicoItem[];
+  badgeExtra?: React.ReactNode;
+  bannerExtra?: React.ReactNode;
   indicadorEstado?: React.ReactNode;
   avisoAdicional?: React.ReactNode;
 }
@@ -228,6 +230,8 @@ export function MisionEstadoActivoCard({
   mensajeOffline,
   mensajeConfirmacion,
   estadosCanonicos,
+  badgeExtra,
+  bannerExtra,
   indicadorEstado,
   avisoAdicional,
 }: MisionEstadoActivoCardProps) {
@@ -238,14 +242,8 @@ export function MisionEstadoActivoCard({
           {icono}
           <h2 className={styles.enTrayectoTitle}>{titulo}</h2>
         </div>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            flexWrap: 'wrap',
-          }}
-        >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {badgeExtra}
           {indicadorEstado}
           <Chip variant="success" size="sm">
             Misión activa
@@ -254,6 +252,7 @@ export function MisionEstadoActivoCard({
       </div>
 
       <div className={styles.enTrayectoContent}>
+        {bannerExtra}
         {avisoAdicional}
         {sincronizacionPendiente ? (
           <div className={styles.offlineQueueBanner} role="status">
@@ -319,26 +318,9 @@ export function MisionNoEncontradaCard({
       <div className={styles.notFoundCard} role="alert">
         <p className={styles.notFoundTitle}>Misión no encontrada</p>
         <p className={styles.notFoundDescription}>{descripcion}</p>
-        {ctaLabel && (
-          <Link
-            href={backHref}
-            style={{
-              display: 'inline-block',
-              marginTop: 'var(--space-4)',
-              padding: 'var(--space-2) var(--space-4)',
-              background: 'var(--color-primary-teal)',
-              color: 'var(--color-white)',
-              textDecoration: 'none',
-              fontWeight: 600,
-              fontSize: '0.875rem',
-              borderRadius: 0,
-              minHeight: '48px',
-              lineHeight: '48px',
-            }}
-          >
-            {ctaLabel}
-          </Link>
-        )}
+        <Link href={backHref} className={styles.notFoundBackLink}>
+          {ctaLabel || 'Volver a la bandeja'}
+        </Link>
       </div>
     </div>
   );
@@ -386,7 +368,7 @@ export function MisionDespachoActionsCard({
 
   return (
     <section className={styles.actionCard} aria-label={ariaLabel}>
-      <h2 className={styles.actionTitle}>{titulo}</h2>
+      <h2 className={styles.dispatchActionsTitle}>{titulo}</h2>
       <p className={styles.actionDescription}>{descripcion}</p>
 
       {errorAceptacion && (

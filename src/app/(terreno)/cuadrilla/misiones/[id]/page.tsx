@@ -12,9 +12,11 @@ import {
   FileCheck,
   ClipboardCheck,
   WifiOff,
+  LifeBuoy,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
+import { useNotificacionesTerrenoOptional } from '@/context/NotificacionesTerrenoContext';
 import { Chip } from '@/components/ui/Chip';
 import { Button } from '@/components/ui/Button';
 import { SeccionDesplegable } from '@/components/ui/SeccionDesplegable';
@@ -33,6 +35,7 @@ import { UnidadInactivaBanner } from '@/components/common/UnidadInactivaBanner';
 import { SinUnidadBanner } from '@/components/common/SinUnidadBanner';
 import { MapaModal } from '@/components/maps/MapaModal';
 import { useTelemetry } from '@/hooks/useTelemetry';
+import { useConfirmarLecturaMision } from '@/hooks/useConfirmarLecturaMision';
 import {
   TelemetryStatusBadge,
   TelemetryWarningBanner,
@@ -43,10 +46,15 @@ import {
 } from '@/components/misiones/RechazoMisionModal';
 import { CargaEvidenciaCard } from '@/components/misiones/CargaEvidenciaCard';
 import { CierreMisionCuadrillaCard } from '@/components/misiones/CierreMisionCuadrillaCard';
+import { SolicitudApoyoCuadrillaCard } from '@/components/misiones/SolicitudApoyoCuadrillaCard';
 import {
   obtenerReporteCierreCuadrillaMision,
   type ResultadoCierreCuadrilla,
 } from '@/services/cierreCuadrillaService';
+import {
+  obtenerSolicitudesApoyoMision,
+  type ResultadoSolicitudApoyo,
+} from '@/services/solicitudApoyoService';
 import {
   obtenerDetalleMision,
   aceptarMision,
@@ -73,6 +81,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   const misionId = resolvedParams?.id;
   const router = useRouter();
   const toast = useToastOptional();
+  const notificaciones = useNotificacionesTerrenoOptional();
   const toastRef = useRef(toast);
   useEffect(() => {
     toastRef.current = toast;
@@ -98,6 +107,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   const [mensajeConfirmacion, setMensajeConfirmacion] = useState<string | null>(null);
   const [mapaAbierto, setMapaAbierto] = useState<boolean>(false);
   const [modalRechazoAbierto, setModalRechazoAbierto] = useState<boolean>(false);
+  const [seccionApoyoAbierta, setSeccionApoyoAbierta] = useState<boolean>(true);
   const [seccionCierreAbierta, setSeccionCierreAbierta] = useState<boolean>(true);
 
   const cargarDetalle = useCallback(
@@ -120,6 +130,12 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   useEffect(() => {
     void cargarDetalle();
   }, [cargarDetalle]);
+
+  useConfirmarLecturaMision({
+    misionId,
+    mision,
+    enabled: Boolean(mision && !cargando && esCuadrilla),
+  });
 
   useEffect(() => {
     const handleSincronizacion = () => {
@@ -300,6 +316,17 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
       (incidenteIdMision || reporteTerrenoIdMision)
   );
 
+  // H44: Solicitud de apoyo adicional en terreno (sin interrumpir la faena EN_CURSO)
+  const puedeSolicitarApoyo = Boolean(
+    unidadActiva && esCuadrilla && tienePermisoEvidencia && esMisionActiva
+  );
+  const solicitudesApoyo = obtenerSolicitudesApoyoMision(mision);
+  const apoyoPendienteSync = solicitudesApoyo.some((s) => !s.sincronizado);
+  const apoyoRequiereCuadrilla = solicitudesApoyo.some(
+    (s) => Boolean(s.requiereCuadrillaAdicional)
+  );
+  const mostrarSeccionApoyo = puedeSolicitarApoyo || solicitudesApoyo.length > 0;
+
   const puedeEjecutarCierre = Boolean(
     unidadActiva &&
       esCuadrilla &&
@@ -456,6 +483,17 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
       };
     });
     await actualizarPendientes();
+  };
+
+  const handleApoyoSolicitado = async (resultado: ResultadoSolicitudApoyo) => {
+    if (resultado.mision) {
+      setMision(resultado.mision);
+    }
+    await actualizarPendientes();
+    notificaciones?.marcarAlertaLeidaPorMision(mision.id);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
+    }
   };
 
   const handleCierreEnviado = async (resultado: ResultadoCierreCuadrilla) => {
@@ -690,6 +728,37 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
           </div>
 
           <div className={styles.evaluationContent}>
+            {mostrarSeccionApoyo && (
+              <SeccionDesplegable
+                titulo="Solicitar Apoyo Adicional"
+                icono={<LifeBuoy size={18} aria-hidden="true" />}
+                abierto={seccionApoyoAbierta}
+                onToggle={setSeccionApoyoAbierta}
+                indicador={
+                  solicitudesApoyo.length > 0 ? (
+                    <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {apoyoRequiereCuadrilla && (
+                        <Chip variant="danger" size="sm">
+                          Cuadrilla adicional solicitada
+                        </Chip>
+                      )}
+                      <Chip variant="warning" size="sm">
+                        {apoyoPendienteSync
+                          ? `Pendiente sync (${solicitudesApoyo.length})`
+                          : `Apoyo solicitado (${solicitudesApoyo.length})`}
+                      </Chip>
+                    </span>
+                  ) : null
+                }
+              >
+                <SolicitudApoyoCuadrillaCard
+                  misionActual={mision}
+                  deshabilitado={!puedeSolicitarApoyo}
+                  onApoyoSolicitado={handleApoyoSolicitado}
+                />
+              </SeccionDesplegable>
+            )}
+
             <SeccionDesplegable
               titulo="Finalizar Misión e Informe Técnico"
               icono={<FileCheck size={18} aria-hidden="true" />}
@@ -723,6 +792,42 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
               />
             </SeccionDesplegable>
           </div>
+        </section>
+      )}
+
+      {!mostrarSeccionCierre && mostrarSeccionApoyo && (
+        <section
+          className={styles.evidenceStandaloneWrapper}
+          aria-label="Solicitud de apoyo adicional en terreno"
+        >
+          <SeccionDesplegable
+            titulo="Solicitar Apoyo Adicional"
+            icono={<LifeBuoy size={18} aria-hidden="true" />}
+            abierto={seccionApoyoAbierta}
+            onToggle={setSeccionApoyoAbierta}
+            indicador={
+              solicitudesApoyo.length > 0 ? (
+                <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {apoyoRequiereCuadrilla && (
+                    <Chip variant="danger" size="sm">
+                      Cuadrilla adicional solicitada
+                    </Chip>
+                  )}
+                  <Chip variant="warning" size="sm">
+                    {apoyoPendienteSync
+                      ? `Pendiente sync (${solicitudesApoyo.length})`
+                      : `Apoyo solicitado (${solicitudesApoyo.length})`}
+                  </Chip>
+                </span>
+              ) : null
+            }
+          >
+            <SolicitudApoyoCuadrillaCard
+              misionActual={mision}
+              deshabilitado={!puedeSolicitarApoyo}
+              onApoyoSolicitado={handleApoyoSolicitado}
+            />
+          </SeccionDesplegable>
         </section>
       )}
 

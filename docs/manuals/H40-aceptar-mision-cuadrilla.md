@@ -37,14 +37,14 @@ Este manual describe el procedimiento operativo mediante el cual el **Delegado d
 5. Al confirmarse la aceptación:
    - El estado de la misión cambia automáticamente de **Despachada** a **En curso** y la etiqueta de fecha pasa a mostrar **Inicio de trayecto**.
    - La cuadrilla actualiza su estado canónico a **En misión** (`EN_MISION`) y el incidente transiciona a **En atención** (`EN_ATENCION`).
-   - Se despliega la tarjeta activa **Faena en Curso** y quedan habilitados los módulos operativos en terreno (**Evidencia Multimedia** H43 y **Gestión Técnica de Faena / Cierre de Misión** H68).
+   - Se despliega la tarjeta activa **Faena en Curso**, queda habilitada la tarjeta **Confirmación de arribo ("Llegada a Terreno" — H42)** y los módulos operativos en terreno (**Evidencia Multimedia** H43 y **Gestión Técnica de Faena / Cierre de Misión** H68).
 
 ---
 
 ## 4. Comportamiento sin Conexión (Modo Offline)
 
 - **Aceptación en zonas de baja o nula señal:**
-  - Si el Delegado de Cuadrilla presiona **"Aceptar Asignación"** sin cobertura celular o Wi-Fi, la aplicación **no bloquea la operación**: cambia de inmediato la pantalla al estado **Faena en Curso** (habilitando los módulos de trabajo en terreno) y guarda la mutación en la cola local del dispositivo (`IndexedDB` -> `outbox` con tipo `ACEPTAR_MISION`).
+  - Si el Delegado de Cuadrilla presiona **"Aceptar Asignación"** sin cobertura celular o Wi-Fi, la aplicación **no bloquea la operación**: cambia de inmediato la pantalla al estado **Faena en Curso** (habilitando los módulos de trabajo en terreno y el paso siguiente de llegada a terreno) y guarda la mutación en la cola local del dispositivo (`IndexedDB` -> `outbox` con tipo `ACEPTAR_MISION`).
 - **Indicadores visuales de cola local:**
   - El sistema muestra un aviso de advertencia **"Guardado sin conexión"** y el distintivo superior **`ConnectionStatusBadge`** indicará las acciones pendientes de envío.
   - Dentro de la tarjeta **Faena en Curso** se desplegará una franja de alto contraste (`--color-charcoal`):
@@ -57,5 +57,5 @@ Este manual describe el procedimiento operativo mediante el cual el **Delegado d
 
 ## 5. Relación con Otros Repositorios
 
-- **`sgrai-api`:** Ejecuta la transacción atómica en `POST /api/misiones/{id}/aceptar` (misión `DESPACHADA -> EN_CURSO`, `cuadrilla.estado = EN_MISION`, `incidente.estado = EN_ATENCION`, hito `Asignación Aceptada por Cuadrilla`) y emite los eventos WebSocket `incidente:actualizado` y `mision:actualizada`.
+- **`sgrai-api`:** Ejecuta la transacción atómica en `POST /api/misiones/{id}/aceptar` (misión `DESPACHADA -> EN_CURSO`, `cuadrilla.estado = EN_MISION`, `incidente.estado = EN_ATENCION`, hito `Asignación Aceptada por Cuadrilla`) y emite los eventos WebSocket `incidente:actualizado`, `mision:actualizada` y `cuadrilla:actualizada`.
 - **`sgrai-web`:** Recibe en tiempo real las actualizaciones de estado en el tablero Kanban del Encargado del Centro de Mando, reflejando el paso del incidente a **En Atención**.
