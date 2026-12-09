@@ -143,75 +143,6 @@ Retorna la entidad `UsuarioSesion` descrita en el login.
 
 ---
 
-### 2.1.b Confirmar y Aceptar Asignación de Incidente por Delegado de Cuadrilla (H40)
-- **Historia:** H40
-- **Método:** `POST`
-- **Ruta:** `/api/misiones/{id}/aceptar`
-- **Permiso RBAC requerido:** `misiones:terreno:ejecutar`
-- **Tipo de misión:** `ATENCION_CUADRILLA`
-- **Headers:** `Authorization: Bearer <token>`, `Content-Type: application/json`
-
-#### Request Body (Opcional — timeout GPS no bloqueante de 5 segundos)
-```json
-{
-  "latitud": -39.819588,
-  "longitud": -73.245209
-}
-```
-> Si el dispositivo no cuenta con coordenadas GPS o supera los `5000 ms`, la PWA envía `{}` para no retrasar el despliegue.
-
-#### Response Exitosa (200 OK)
-```json
-{
-  "message": "Asignación de misión aceptada exitosamente. La cuadrilla inicia el desplazamiento y asume la atención del incidente.",
-  "data": {
-    "mision": {
-      "id": "70000000-0000-4000-8000-000000000001",
-      "codigo": "MIS-2026-0005",
-      "titulo": "Atención táctica - Incidente INC-2026-0001",
-      "descripcion": "Despeje de árbol caído sobre calzada",
-      "tipoMision": "ATENCION_CUADRILLA",
-      "estado": "EN_CURSO",
-      "prioridad": "ALTA",
-      "incidenteId": "30000000-0000-4000-8000-000000000001",
-      "patrullaId": null,
-      "cuadrillaId": "50000000-0000-4000-8000-000000000001",
-      "fechaInicio": "2026-11-22T14:00:00.000Z",
-      "actualizadoEn": "2026-11-22T14:00:00.000Z"
-    },
-    "cuadrilla": {
-      "id": "50000000-0000-4000-8000-000000000001",
-      "nombre": "Cuadrilla Vías y Canales 1",
-      "estado": "EN_MISION",
-      "delegacionId": "30000000-0000-4000-8000-000000000002"
-    },
-    "patrulla": null,
-    "incidente": {
-      "id": "30000000-0000-4000-8000-000000000001",
-      "codigo": "INC-2026-0001",
-      "estado": "EN_ATENCION",
-      "prioridad": "ALTA"
-    },
-    "hito": {
-      "id": "80000000-0000-4000-8000-000000000010",
-      "misionId": "70000000-0000-4000-8000-000000000001",
-      "hito": "MISION_ACEPTADA",
-      "descripcion": "Asignación Aceptada por Cuadrilla",
-      "registradoPorId": "d0000000-0000-4000-8000-000000000001",
-      "latitud": -39.819588,
-      "longitud": -73.245209,
-      "creadoEn": "2026-11-22T14:00:00.000Z"
-    }
-  }
-}
-```
-
-#### Eventos WebSocket Emitidos y Cola Offline
-- Al ejecutarse la transacción atómica en `sgrai-api`, se emiten `mision:actualizada`, `incidente:actualizado` (incidente en `EN_ATENCION`) y `cuadrilla:actualizada` hacia el Centro de Mando (`sgrai-web`) y la sala operativa de la unidad.
-- En ausencia de señal, la PWA persiste la misión optimista (`EN_CURSO`, `EN_MISION`, `EN_ATENCION`) en IndexedDB y encola `ACEPTAR_MISION` en `outbox` manejando de forma idempotente respuestas `409 Conflict` con estado `EN_CURSO`.
-
----
-
 ### 2.2 Adjuntar Evidencia Multimedia en Terreno (H43)
 - **Historia:** H43
 - **Método:** `POST`
@@ -460,6 +391,31 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
 - Sin red o ante fallos `5xx`, `cierreCuadrillaService` encola `CERRAR_FAENA` en IndexedDB (`outbox`) con `_adjuntosPendientesLocalIds`, actualiza la misión localmente como `COMPLETADA` (`sincronizacionPendiente: true`) y guarda `reporteCuadrilla`.
 - Al recuperar conectividad, `useConnectivity` resuelve primero las mutaciones `SUBIR_EVIDENCIA` precedentes; si alguna falla transitoriamente, pospone `CERRAR_FAENA` sin perder evidencias.
 - Ante rechazo terminal (`400/403/404/409/422`), `useConnectivity` ejecuta `revertirCierreCuadrillaOptimista` (limpiando IndexedDB y `sgrai_evaluaciones_mision_v1`), reconcilia con `obtenerDetalleMision` y emite `sgrai:sync-error`.
+
+### 2.9 `POST /api/misiones/{id}/apoyo` — Solicitud de Apoyo Adicional desde Terreno (HU-44)
+
+#### Request Body
+```json
+{
+  "requiereApoyoAdicional": true,
+  "requiereCuadrillaAdicional": true,
+  "detalleApoyoRequerido": "Se solicita motoniveladora y cuadrilla adicional de despeje",
+  "resumenTecnico": "Árbol de gran porte bloqueando ambas pistas",
+  "observaciones": "Sector con tránsito suspendido"
+}
+```
+- **Reglas de validación:**
+  - `requiereApoyoAdicional`: obligatorio (`true`).
+  - `requiereCuadrillaAdicional`: booleano opcional (`false` por defecto).
+  - `detalleApoyoRequerido`: obligatorio cuando se solicita apoyo, entre `5` y `1000` caracteres útiles (`trim()`).
+
+#### Response Exitosa (`201 Created`)
+- Registra `reporte_terreno` (`tipo_reporte = 'SOLICITUD_APOYO'`) manteniendo la misión `EN_CURSO` sin interrumpir la faena.
+- Emite evento WebSocket `mision:apoyo_solicitado` hacia la sala `encargado` y actualiza el estado de alerta del incidente.
+
+#### Comportamiento Offline-First
+- Ante falta de conexión o códigos recuperables (`408`, `429`, `5xx` o error de red), `solicitudApoyoService` guarda la solicitud en `solicitudesApoyoLocales` (`sincronizado: false`) y encola `SOLICITAR_APOYO` en `outbox` sin deduplicar por `(tipo, url)` para preservar múltiples solicitudes consecutivas en orden FIFO.
+- Ante rechazo terminal (`400/403/404/409/422`) al drenar la cola, `useConnectivity` elimina la acción del `outbox`, revierte la solicitud fallida recalculando `requiereApoyoAdicional`, `requiereCuadrillaAdicional` y `ultimoDetalleApoyoRequerido`, emite `sgrai:sync-error` y reconcilia con `obtenerDetalleMision`.
 
 ---
 

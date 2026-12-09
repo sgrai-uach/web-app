@@ -505,4 +505,40 @@ describe('offlineQueue (IndexedDB Offline Store)', () => {
       { id: 'rep-patrulla-1', tipoReporte: 'VERIFICACION_CIERRE' },
     ]);
   });
+
+  it('BUG-H44-PWA-01: encolarAccionOutbox preserva múltiples SOLICITAR_APOYO consecutivos en orden FIFO sin sobrescribir', async () => {
+    const url = '/api/misiones/mis-h44-fifo/apoyo';
+
+    const primera = await encolarAccionOutbox({
+      tipo: 'SOLICITAR_APOYO',
+      url,
+      metodo: 'POST',
+      payload: {
+        requiereApoyoAdicional: true,
+        detalleApoyoRequerido: 'Motoniveladora sector norte',
+        _localId: 'apoyo-local-1',
+      },
+    });
+
+    const segunda = await encolarAccionOutbox({
+      tipo: 'SOLICITAR_APOYO',
+      url,
+      metodo: 'POST',
+      payload: {
+        requiereApoyoAdicional: true,
+        requiereCuadrillaAdicional: true,
+        detalleApoyoRequerido: 'Cuadrilla adicional de despeje',
+        _localId: 'apoyo-local-2',
+      },
+    });
+
+    const acciones = await obtenerAccionesOutbox();
+    const apoyos = acciones.filter((a) => a.tipo === 'SOLICITAR_APOYO');
+
+    expect(apoyos).toHaveLength(2);
+    expect(primera.id).not.toBe(segunda.id);
+    expect(apoyos[0].payload?._localId).toBe('apoyo-local-1');
+    expect(apoyos[1].payload?._localId).toBe('apoyo-local-2');
+    expect(apoyos[0].timestamp <= apoyos[1].timestamp).toBe(true);
+  });
 });
