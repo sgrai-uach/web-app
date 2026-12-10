@@ -30,7 +30,6 @@
   font-size: 1rem !important;
   font-weight: 700 !important;
   background-color: var(--color-accent-mint) !important;
-  color: var(--color-white) !important;
   border-radius: 0 !important;
 }
 
@@ -52,7 +51,7 @@
 
 .contingencyButton {
   align-self: flex-start;
-  min-height: 44px;
+  min-height: 48px;
 }
 
 .activeWorkPanel {

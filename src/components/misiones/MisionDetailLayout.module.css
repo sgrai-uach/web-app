@@ -186,14 +186,8 @@
   width: 100%;
 }
 
+.dispatchActionsTitle,
 .actionTitle {
-  font-size: 1rem;
-  font-weight: 800;
-  color: var(--color-text-dark);
-  margin: 0;
-}
-
-.dispatchActionsTitle {
   font-size: 1rem;
   font-weight: 800;
   color: var(--color-text-dark);
@@ -490,17 +484,17 @@
 .rejectedHeader {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
+  color: var(--color-danger);
+  font-weight: 700;
   font-size: 0.9375rem;
-  font-weight: 800;
-  color: var(--color-danger-dark, #B71C1C);
 }
 
 .rejectedReason {
-  margin: 0;
   font-size: 0.875rem;
   color: var(--color-text-dark);
-  line-height: 1.45;
+  line-height: 1.4;
+  margin: 0;
 }
 
 .bitacoraCard {

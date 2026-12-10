@@ -60,7 +60,6 @@ describe('ToastProvider deduplication (sgrai-pwa)', () => {
 
     vi.useRealTimers();
   });
-
   it('useToastOptional retorna null fuera de ToastProvider sin lanzar error', () => {
     render(<OptionalConsumer />);
     expect(screen.getByTestId('toast-optional')).toHaveTextContent('nulo');

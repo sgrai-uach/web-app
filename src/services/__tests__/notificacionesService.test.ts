@@ -459,4 +459,49 @@ describe('notificacionesService (HU-35)', () => {
     expect(resultado?.mision.tipologia).toBe('Limpieza preventiva de colectores');
     expect(resultado?.mision.datosAdicionales?.recursosPrevencion).toHaveLength(1);
   });
+
+  it('BUG-H40-PWA-02: descarta ACK HTTP 400/403 sin encolar ACK_NOTIFICACION en outbox y omite IDs no UUID', async () => {
+    const { default: apiClient } = await import('@/lib/api/client');
+    const { encolarAccionOutbox } = await import('@/services/offlineQueue');
+
+    vi.mocked(socketClient.emitirAckNotificacionSocket).mockResolvedValue({
+      ok: false,
+      error: 'Socket desconectado',
+    });
+
+    // ID sintético no UUID: no debe emitir socket, HTTP ni outbox
+    await procesarMisionAsignada({
+      ...alerta,
+      notificacionId: 'notif-sintetico-123',
+      misionId: 'mision-sintetica-123',
+    });
+    expect(socketClient.emitirAckNotificacionSocket).not.toHaveBeenCalled();
+    expect(encolarAccionOutbox).not.toHaveBeenCalled();
+
+    // UUID real pero backend retorna 403 Forbidden: no debe encolar en outbox
+    const uuidReal = '11111111-1111-4111-8111-111111111111';
+    vi.mocked(apiClient.PATCH).mockResolvedValueOnce({
+      data: undefined,
+      error: { message: 'Se requiere permiso misiones:terreno:verificar' },
+      response: new Response(null, { status: 403 }),
+    } as never);
+
+    await procesarMisionAsignada({
+      ...alerta,
+      notificacionId: uuidReal,
+      misionId: 'mision-403-1',
+    });
+    expect(apiClient.PATCH).toHaveBeenCalledTimes(1);
+    expect(encolarAccionOutbox).not.toHaveBeenCalled();
+
+    // UUID real pero backend retorna 400 Bad Request en LEIDA: tampoco encola en outbox
+    vi.mocked(apiClient.PATCH).mockResolvedValueOnce({
+      data: undefined,
+      error: { message: 'Bad Request' },
+      response: new Response(null, { status: 400 }),
+    } as never);
+
+    await emitirAckLectura(uuidReal, 'mis-1');
+    expect(encolarAccionOutbox).not.toHaveBeenCalled();
+  });
 });

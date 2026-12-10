@@ -2,11 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   sincronizarMisiones,
   obtenerDetalleMision,
+  reportarLlegadaCuadrilla,
+  validarPayloadLlegadaMision,
+  rechazarMision,
   aceptarMision,
   aceptarMisionPatrulla,
   validarPayloadAceptarMision,
   obtenerCoordenadasOpcionales,
-  rechazarMision,
+  obtenerCoordenadasGps,
+  GeolocationError,
   MisionServiceError,
 } from '../misionesService';
 import apiClient from '@/lib/api/client';
@@ -462,6 +466,380 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
 
       expect(detalle?.estado).toBe('COMPLETADA');
       expect(detalle?.sincronizacionPendiente).toBe(true);
+    });
+  });
+
+  describe('validarPayloadLlegadaMision', () => {
+    it('debe aceptar coordenadas válidas dentro del rango geográfico', () => {
+      const payload = validarPayloadLlegadaMision({
+        latitud: -39.81422,
+        longitud: -73.24591,
+        observaciones: '  Equipo en terreno  ',
+      });
+
+      expect(payload.latitud).toBe(-39.81422);
+      expect(payload.longitud).toBe(-73.24591);
+      expect(payload.observaciones).toBe('Equipo en terreno');
+    });
+
+    it('debe arrojar MisionServiceError si la latitud está fuera de rango', () => {
+      expect(() =>
+        validarPayloadLlegadaMision({ latitud: -95, longitud: -73.24591 })
+      ).toThrow(MisionServiceError);
+    });
+
+    it('debe arrojar MisionServiceError si la longitud está fuera de rango', () => {
+      expect(() =>
+        validarPayloadLlegadaMision({ latitud: -39.8, longitud: 200 })
+      ).toThrow(MisionServiceError);
+    });
+  });
+
+  describe('reportarLlegadaCuadrilla (H42)', () => {
+    const mockMisionBase = {
+      id: 'mis-cuadrilla-01',
+      incidenteId: 'inc-01',
+      codigoIncidente: 'INC-2026-001',
+      tipologia: 'Caída de árbol',
+      direccion: 'Av. Ramón Picarte 1100',
+      coordenadas: { lat: -39.81422, lng: -73.24591 },
+      prioridad: 'ALTA',
+      estado: 'DESPACHADA',
+      fechaDespacho: '2026-11-08T19:00:00Z',
+      actualizadoEn: '2026-11-08T19:00:00Z',
+    };
+
+    it('debe reportar llegada exitosamente con 201 Created y actualizar a EN_CURSO', async () => {
+      const mockApiResponse = {
+        message: 'Llegada a terreno reportada exitosamente.',
+        data: {
+          hitoId: 'hito-001',
+          misionId: 'mis-cuadrilla-01',
+          codigoMision: 'MIS-2026-001',
+          hito: 'LLEGADA_TERRENO',
+          descripcion: 'Llegada a terreno reportada.',
+          latitud: -39.81422,
+          longitud: -73.24591,
+          registradoEn: '2026-11-08T19:30:00.000Z',
+          registradoPor: {
+            id: 'user-05',
+            nombre: 'Pedro Delegado',
+          },
+          estadoMision: 'EN_CURSO',
+          miembrosActualizados: 4,
+        },
+      };
+
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: mockApiResponse,
+        error: undefined,
+        response: new Response('', { status: 201 }),
+      } as never);
+
+      const resultado = await reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+        misionActual: mockMisionBase,
+        coordenadas: { latitud: -39.81422, longitud: -73.24591 },
+      });
+
+      expect(resultado.enColaOffline).toBe(false);
+      expect(resultado.mision.estado).toBe('EN_CURSO');
+      expect(resultado.mision.fechaLlegada).toBe('2026-11-08T19:30:00.000Z');
+      expect(offlineQueue.guardarMisionLocal).toHaveBeenCalled();
+    });
+
+    it('debe manejar idempotencia ante respuesta 409 Conflict fijando estado EN_CURSO', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: undefined,
+        error: { message: 'La llegada a terreno ya fue reportada' },
+        response: new Response('', { status: 409 }),
+      } as never);
+
+      const resultado = await reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+        misionActual: mockMisionBase,
+        coordenadas: { latitud: -39.81422, longitud: -73.24591 },
+      });
+
+      expect(resultado.yaReportadaPreviamente).toBe(true);
+      expect(resultado.mision.estado).toBe('EN_CURSO');
+      expect(resultado.enColaOffline).toBe(false);
+      expect(offlineQueue.guardarMisionLocal).toHaveBeenCalled();
+    });
+
+    it('debe lanzar MisionServiceError con 403 si el usuario no tiene permisos o no es el delegado', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: undefined,
+        error: { message: 'No es el delegado asignado' },
+        response: new Response('', { status: 403 }),
+      } as never);
+
+      await expect(
+        reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+          misionActual: mockMisionBase,
+          coordenadas: { latitud: -39.81422, longitud: -73.24591 },
+        })
+      ).rejects.toThrow(MisionServiceError);
+    });
+
+    it('debe usar coordenadas de la misión si se activa usarUbicacionMision', async () => {
+      const mockApiResponse = {
+        message: 'Llegada exitosa',
+        data: {
+          hitoId: 'hito-002',
+          misionId: 'mis-cuadrilla-01',
+          codigoMision: 'MIS-2026-001',
+          hito: 'LLEGADA_TERRENO',
+          descripcion: 'Llegada reportada con contingencia.',
+          latitud: -39.81422,
+          longitud: -73.24591,
+          registradoEn: '2026-11-08T19:35:00.000Z',
+          registradoPor: { id: 'user-05', nombre: 'Pedro Delegado' },
+          estadoMision: 'EN_CURSO',
+          miembrosActualizados: 4,
+        },
+      };
+
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: mockApiResponse,
+        error: undefined,
+        response: new Response('', { status: 201 }),
+      } as never);
+
+      const resultado = await reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+        misionActual: mockMisionBase,
+        usarUbicacionMision: true,
+      });
+
+      expect(resultado.mision.estado).toBe('EN_CURSO');
+      expect(apiClient.POST).toHaveBeenCalledWith(
+        '/api/misiones/{id}/llegada',
+        expect.objectContaining({
+          body: {
+            latitud: -39.81422,
+            longitud: -73.24591,
+          },
+        })
+      );
+    });
+
+    it('debe encolar en outbox y guardar optimistamente en IndexedDB en modo offline', async () => {
+      const onlineSpy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+
+      const resultado = await reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+        misionActual: mockMisionBase,
+        coordenadas: { latitud: -39.81422, longitud: -73.24591 },
+      });
+
+      expect(resultado.enColaOffline).toBe(true);
+      expect(resultado.mision.estado).toBe('EN_CURSO');
+      expect(resultado.mision.sincronizacionPendiente).toBe(true);
+      expect(offlineQueue.encolarAccionOutbox).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tipo: 'REPORTAR_LLEGADA',
+          url: '/api/misiones/mis-cuadrilla-01/llegada',
+          metodo: 'POST',
+        })
+      );
+
+      onlineSpy.mockRestore();
+    });
+
+    it('debe conservar fechaInicio previa al recibir 201 Created sin sobrescribirla con registradoEn (BUG-H42-PWA-01)', async () => {
+      const misionConInicio = {
+        ...mockMisionBase,
+        estado: 'EN_CURSO',
+        fechaInicio: '2026-11-08T19:05:00.000Z',
+      };
+
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: {
+          message: 'Llegada a terreno reportada exitosamente.',
+          data: {
+            hitoId: 'hito-003',
+            misionId: 'mis-cuadrilla-01',
+            codigoMision: 'MIS-2026-001',
+            hito: 'LLEGADA_TERRENO',
+            descripcion: 'Llegada a terreno reportada.',
+            latitud: -39.81422,
+            longitud: -73.24591,
+            registradoEn: '2026-11-08T19:30:00.000Z',
+            registradoPor: { id: 'user-05', nombre: 'Pedro Delegado' },
+            estadoMision: 'EN_CURSO',
+            miembrosActualizados: 4,
+          },
+        },
+        error: undefined,
+        response: new Response('', { status: 201 }),
+      } as never);
+
+      const resultado = await reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+        misionActual: misionConInicio,
+        coordenadas: { latitud: -39.81422, longitud: -73.24591 },
+      });
+
+      expect(resultado.mision.fechaInicio).toBe('2026-11-08T19:05:00.000Z');
+      expect(resultado.mision.fechaLlegada).toBe('2026-11-08T19:30:00.000Z');
+    });
+
+    it('debe lanzar MisionServiceError(409) sin regresar a EN_CURSO cuando el 409 corresponde a estado COMPLETADA (BUG-H42-PWA-01)', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: undefined,
+        error: {
+          message:
+            'No es posible reportar llegada a terreno para una misión con estado COMPLETADA.',
+        },
+        response: new Response('', { status: 409 }),
+      } as never);
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: undefined,
+        error: { message: 'No disponible' },
+      } as never);
+
+      await expect(
+        reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+          misionActual: { ...mockMisionBase, estado: 'COMPLETADA' },
+          coordenadas: { latitud: -39.81422, longitud: -73.24591 },
+        })
+      ).rejects.toThrow(MisionServiceError);
+
+      expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar MisionServiceError(422) sin encolar en outbox (BUG-H42-PWA-01)', async () => {
+      vi.mocked(apiClient.POST).mockResolvedValue({
+        data: undefined,
+        error: { message: 'Coordenadas fuera de rango permitido.' },
+        response: new Response('', { status: 422 }),
+      } as never);
+
+      await expect(
+        reportarLlegadaCuadrilla('mis-cuadrilla-01', {
+          misionActual: mockMisionBase,
+          coordenadas: { latitud: -39.81422, longitud: -73.24591 },
+        })
+      ).rejects.toThrow(MisionServiceError);
+
+      expect(offlineQueue.encolarAccionOutbox).not.toHaveBeenCalled();
+    });
+
+    it('obtenerDetalleMision preserva sincronizacionPendiente cuando la llegada offline está pendiente en EN_CURSO (BUG-H42-PWA-02)', async () => {
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        ...mockMisionBase,
+        estado: 'EN_CURSO',
+        fechaInicio: '2026-11-08T19:05:00.000Z',
+        fechaLlegada: '2026-11-08T19:30:00.000Z',
+        sincronizacionPendiente: true,
+      });
+
+      vi.mocked(apiClient.GET).mockResolvedValueOnce({
+        data: {
+          data: {
+            id: 'mis-cuadrilla-01',
+            codigo: 'MIS-2026-001',
+            titulo: 'Atención Cuadrilla',
+            descripcion: 'Despeje',
+            tipoMision: 'ATENCION_CUADRILLA',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            fechaInicio: '2026-11-08T19:05:00.000Z',
+            creadoEn: '2026-11-08T19:00:00.000Z',
+            actualizadoEn: '2026-11-08T19:05:00.000Z',
+            incidente: {
+              id: 'inc-01',
+              codigo: 'INC-2026-001',
+              tipoAfectacion: 'Caída de árbol',
+              direccion: 'Av. Ramón Picarte 1100',
+              latitud: -39.81422,
+              longitud: -73.24591,
+              estado: 'EN_ATENCION',
+            },
+            bitacoraTiempos: [],
+            reportesTerreno: [],
+          },
+        },
+        error: undefined,
+      } as never);
+
+      const detalle = await obtenerDetalleMision('mis-cuadrilla-01');
+      expect(detalle?.sincronizacionPendiente).toBe(true);
+      expect(detalle?.fechaLlegada).toBe('2026-11-08T19:30:00.000Z');
+    });
+  });
+
+  describe('obtenerCoordenadasGps (H42 — BUG-H42-PWA-06)', () => {
+    it('debe resolver coordenadas exitosas con enableHighAccuracy: true', async () => {
+      const getCurrentPositionMock = vi.fn((success) => {
+        success({ coords: { latitude: -39.81422, longitude: -73.24591 } });
+      });
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: getCurrentPositionMock },
+        configurable: true,
+      });
+
+      const coords = await obtenerCoordenadasGps(5000);
+      expect(coords).toEqual({ latitud: -39.81422, longitud: -73.24591 });
+      expect(getCurrentPositionMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('debe lanzar GeolocationError PERMISO_DENEGADO sin intentar fallback cuando code === 1', async () => {
+      const getCurrentPositionMock = vi.fn((_success, error) => {
+        error({ code: 1, message: 'User denied Geolocation' });
+      });
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: getCurrentPositionMock },
+        configurable: true,
+      });
+
+      await expect(obtenerCoordenadasGps(5000)).rejects.toMatchObject({
+        code: 'PERMISO_DENEGADO',
+      });
+      expect(getCurrentPositionMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('debe realizar fallback automático a enableHighAccuracy: false ante TIMEOUT (code === 3)', async () => {
+      const getCurrentPositionMock = vi
+        .fn()
+        .mockImplementationOnce((_success, error) => {
+          error({ code: 3, message: 'Timeout' });
+        })
+        .mockImplementationOnce((success) => {
+          success({ coords: { latitude: -39.815, longitude: -73.246 } });
+        });
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: getCurrentPositionMock },
+        configurable: true,
+      });
+
+      const coords = await obtenerCoordenadasGps(5000);
+      expect(coords).toEqual({ latitud: -39.815, longitud: -73.246 });
+      expect(getCurrentPositionMock).toHaveBeenCalledTimes(2);
+      expect(getCurrentPositionMock.mock.calls[1][2]).toMatchObject({
+        enableHighAccuracy: false,
+      });
+    });
+
+    it('debe lanzar GeolocationError POSICION_NO_DISPONIBLE si code === 2 falla también en fallback', async () => {
+      const getCurrentPositionMock = vi.fn((_success, error) => {
+        error({ code: 2, message: 'Position unavailable' });
+      });
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: getCurrentPositionMock },
+        configurable: true,
+      });
+
+      await expect(obtenerCoordenadasGps(5000)).rejects.toMatchObject({
+        code: 'POSICION_NO_DISPONIBLE',
+      });
+      expect(getCurrentPositionMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('debe lanzar GeolocationError NO_SOPORTADO cuando navigator.geolocation no existe', async () => {
+      Object.defineProperty(navigator, 'geolocation', {
+        value: undefined,
+        configurable: true,
+      });
+
+      await expect(obtenerCoordenadasGps(5000)).rejects.toBeInstanceOf(GeolocationError);
     });
   });
 
@@ -1118,6 +1496,69 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
         metodo: 'POST',
         payload: { latitud: -39.819588, longitud: -73.245209 },
       });
+    });
+
+    it('mapea estadoCuadrilla y hito LLEGADA_TERRENO en obtenerDetalleMision', async () => {
+      vi.mocked(apiClient.GET).mockResolvedValue({
+        data: {
+          message: 'OK',
+          data: {
+            id: misionCuadrillaDespachada.id,
+            codigo: 'MIS-2026-0005',
+            titulo: 'Atención táctica',
+            descripcion: 'Despeje de calzada',
+            tipoMision: 'ATENCION_CUADRILLA',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            justificacionRechazo: null,
+            fechaInicio: '2026-11-22T14:00:00.000Z',
+            fechaCierre: null,
+            creadoEn: '2026-11-22T13:30:00.000Z',
+            actualizadoEn: '2026-11-22T14:15:00.000Z',
+            creadoPor: null,
+            encargado: null,
+            incidente: {
+              id: '30000000-0000-4000-8000-000000000001',
+              codigo: 'INC-2026-0001',
+              codigoSeguimiento: 'SEG-001',
+              tipoAfectacion: 'CAIDA_ARBOL',
+              descripcion: 'Árbol en vía',
+              direccion: 'Av. Alemania 600',
+              latitud: -39.81,
+              longitud: -73.24,
+              estado: 'EN_ATENCION',
+              prioridad: 'ALTA',
+              requiereAsistenciaSocial: false,
+              delegacionNombre: 'Centro',
+            },
+            prevencion: null,
+            cuadrilla: {
+              id: '50000000-0000-4000-8000-000000000001',
+              nombre: 'Cuadrilla 1',
+              estado: 'EN_MISION',
+            },
+            patrulla: null,
+            bitacoraTiempos: [
+              {
+                hito: 'LLEGADA_TERRENO',
+                fecha: '2026-11-22',
+                hora: '14:15:00',
+                timestamp: '2026-11-22T14:15:00.000Z',
+                descripcion: 'Llegada a terreno reportada.',
+              },
+            ],
+            reportesTerreno: [],
+          },
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+
+      const detalle = await obtenerDetalleMision(misionCuadrillaDespachada.id);
+
+      expect(detalle?.fechaLlegada).toBe('2026-11-22T14:15:00.000Z');
+      expect(detalle?.datosAdicionales?.estadoCuadrilla).toBe('EN_MISION');
+      expect(detalle?.datosAdicionales?.estadoIncidente).toBe('EN_ATENCION');
     });
   });
 
@@ -2667,6 +3108,112 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       expect(res.mision.sincronizacionPendiente).toBe(false);
       expect(res.mision.datosAdicionales?.hitoAceptacion).not.toContain('(Pendiente de sincronizar)');
       expect(apiClient.GET).toHaveBeenCalled();
+    });
+
+    it('preserva sincronizacionPendiente cuando REPORTAR_LLEGADA está en outbox y limpia hitoLlegada cuando ya no está pendiente (BUG-H42-PWA-09)', async () => {
+      const misionId = '70000000-0000-4000-8000-000000000099';
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+        id: misionId,
+        incidenteId: '30000000-0000-4000-8000-000000000099',
+        codigoIncidente: 'INC-2026-0099',
+        tipologia: 'Anegamiento',
+        direccion: 'Valdivia',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-11-22T13:30:00.000Z',
+        fechaInicio: '2026-11-22T14:00:00.000Z',
+        fechaLlegada: '2026-11-22T14:15:00.000Z',
+        sincronizacionPendiente: true,
+        datosAdicionales: {
+          hitoLlegada: 'Llegada a terreno reportada (Pendiente de sincronizar)',
+        },
+        actualizadoEn: '2026-11-22T14:15:00.000Z',
+      });
+
+      vi.mocked(apiClient.GET).mockResolvedValue({
+        data: {
+          message: 'OK',
+          data: {
+            id: misionId,
+            codigo: 'MIS-2026-0099',
+            titulo: 'Atención',
+            descripcion: 'Despeje',
+            tipoMision: 'ATENCION_CUADRILLA',
+            estado: 'EN_CURSO',
+            prioridad: 'ALTA',
+            justificacionRechazo: null,
+            fechaInicio: '2026-11-22T14:00:00.000Z',
+            fechaCierre: null,
+            creadoEn: '2026-11-22T13:30:00.000Z',
+            actualizadoEn: '2026-11-22T14:00:00.000Z',
+            creadoPor: null,
+            encargado: null,
+            incidente: {
+              id: '30000000-0000-4000-8000-000000000099',
+              codigo: 'INC-2026-0099',
+              codigoSeguimiento: 'SEG-099',
+              tipoAfectacion: 'ANEGAMIENTO',
+              descripcion: 'Anegamiento',
+              direccion: 'Valdivia',
+              latitud: -39.81,
+              longitud: -73.24,
+              estado: 'EN_ATENCION',
+              prioridad: 'ALTA',
+              requiereAsistenciaSocial: false,
+              delegacionNombre: 'Centro',
+            },
+            prevencion: null,
+            cuadrilla: {
+              id: '50000000-0000-4000-8000-000000000099',
+              nombre: 'Cuadrilla 1',
+              estado: 'EN_MISION',
+            },
+            patrulla: null,
+            bitacoraTiempos: [],
+            reportesTerreno: [],
+          },
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([
+        {
+          id: 'outbox-lleg-99',
+          tipo: 'REPORTAR_LLEGADA',
+          url: `/api/misiones/${misionId}/llegada`,
+          metodo: 'POST',
+          payload: { latitud: -39.81, longitud: -73.24 },
+          timestamp: '2026-11-22T14:15:00.000Z',
+          intentos: 0,
+        },
+      ]);
+
+      const conOutbox = await obtenerDetalleMision(misionId);
+      expect(conOutbox?.sincronizacionPendiente).toBe(true);
+      expect(conOutbox?.fechaLlegada).toBe('2026-11-22T14:15:00.000Z');
+      expect(conOutbox?.datosAdicionales?.hitoLlegada).toContain('(Pendiente de sincronizar)');
+
+      vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValueOnce({
+        id: misionId,
+        incidenteId: '30000000-0000-4000-8000-000000000099',
+        codigoIncidente: 'INC-2026-0099',
+        tipologia: 'Anegamiento',
+        direccion: 'Valdivia',
+        prioridad: 'ALTA',
+        estado: 'EN_CURSO',
+        fechaDespacho: '2026-11-22T13:30:00.000Z',
+        fechaInicio: '2026-11-22T14:00:00.000Z',
+        fechaLlegada: null,
+        sincronizacionPendiente: false,
+        datosAdicionales: {},
+        actualizadoEn: '2026-11-22T14:16:00.000Z',
+      });
+      vi.mocked(offlineQueue.obtenerAccionesOutbox).mockResolvedValueOnce([]);
+      const sinOutbox = await obtenerDetalleMision(misionId);
+      expect(sinOutbox?.sincronizacionPendiente).toBe(false);
+      expect(sinOutbox?.fechaLlegada).toBeNull();
+      expect(sinOutbox?.datosAdicionales?.hitoLlegada).toBeUndefined();
     });
   });
 });

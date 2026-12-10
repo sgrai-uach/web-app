@@ -4477,14 +4477,14 @@ export interface paths {
         put?: never;
         /**
          * Reportar llegada a terreno de la cuadrilla (HU-42)
-         * @description Permite al Delegado de cuadrilla reportar el arribo del equipo a terreno capturando coordenadas GPS y hora actual mediante Geolocation API. Registra el hito LLEGADA_TERRENO en mision_hito, transiciona la misión a EN_CURSO, fija fecha_inicio para el cálculo de tiempos de respuesta, actualiza la última ubicación del personal de la cuadrilla y emite el evento en tiempo real mision:hito_registrado hacia la línea de tiempo del Centro de Mando.
+         * @description Permite al Delegado de cuadrilla reportar el arribo del equipo a terreno capturando coordenadas GPS y hora actual mediante Geolocation API. Registra el hito LLEGADA_TERRENO en mision_hito, transiciona la misión a EN_CURSO, fija fecha_inicio para el cálculo de tiempos de respuesta, actualiza la última ubicación del personal activo de la cuadrilla y emite el evento en tiempo real mision:hito_registrado hacia la línea de tiempo del Centro de Mando.
          */
         post: {
             parameters: {
                 query?: never;
-                header: {
+                header?: {
                     /** @description Token Bearer JWT de sesión */
-                    authorization: string;
+                    authorization?: string;
                     /** @description ID del usuario delegado en sesión (opcional para desarrollo) */
                     "x-user-id"?: string;
                 };
@@ -4495,7 +4495,7 @@ export interface paths {
                 cookie?: never;
             };
             /** @description Coordenadas geográficas GPS actuales y observaciones de terreno */
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
                         /**
@@ -4531,42 +4531,54 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
                 };
                 /** @description No autenticado o token ausente/inválido */
                 401: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
                 };
                 /** @description Acceso denegado: se requiere permiso misiones:terreno:ejecutar y ser el delegado asignado */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
                 };
                 /** @description Misión no encontrada */
                 404: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
                 };
-                /** @description Conflicto: la llegada ya fue reportada previamente o la misión se encuentra en estado inválido (COMPLETADA/CANCELADA/RECHAZADA) */
+                /** @description Conflicto: la llegada ya fue reportada previamente o la misión/cuadrilla/incidente se encuentra en estado inválido */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
                 };
                 /** @description Error interno del servidor */
                 500: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["MensajeGenericoResponse"];
+                    };
                 };
             };
         };
@@ -15246,79 +15258,6 @@ export interface components {
             /** @description Fecha de última modificación ISO 8601 */
             actualizadoEn: string;
         };
-        /** @description Coordenadas GPS y observaciones para el reporte de llegada a terreno de la cuadrilla */
-        ReportarLlegadaBody: {
-            /**
-             * @description Latitud WGS84 capturada mediante la Geolocation API
-             * @example -39.81422
-             */
-            latitud: number;
-            /**
-             * @description Longitud WGS84 capturada mediante la Geolocation API
-             * @example -73.24591
-             */
-            longitud: number;
-            /**
-             * @description Observaciones o comentarios de terreno opcionales al reportar arribo
-             * @example Equipo presente en el lugar, evaluando acceso con camión aljibe.
-             */
-            observaciones?: string | null;
-        };
-        ReportarLlegadaResponse: {
-            /** @example Llegada a terreno reportada exitosamente. */
-            message: string;
-            data: components["schemas"]["ReportarLlegadaResponseData"];
-        };
-        ReportarLlegadaResponseData: {
-            /**
-             * Format: uuid
-             * @description Identificador único UUID del hito registrado
-             */
-            hitoId: string;
-            /**
-             * Format: uuid
-             * @description Identificador único UUID de la misión
-             */
-            misionId: string;
-            /**
-             * @description Código de la misión
-             * @example MIS-2026-001
-             */
-            codigoMision: string;
-            /**
-             * @description Tipo de hito registrado
-             * @enum {string}
-             */
-            hito: "LLEGADA_TERRENO";
-            /** @description Glosa descriptiva del hito */
-            descripcion: string;
-            /** @description Latitud registrada */
-            latitud: number;
-            /** @description Longitud registrada */
-            longitud: number;
-            /** @description Fecha y hora de registro en formato ISO 8601 */
-            registradoEn: string;
-            /** @description Usuario responsable que reportó la llegada */
-            registradoPor: {
-                /**
-                 * Format: uuid
-                 * @description ID del usuario delegado o administrador
-                 */
-                id: string;
-                /** @description Nombre completo del usuario */
-                nombre: string;
-            };
-            /**
-             * @description Nuevo estado de la misión
-             * @example EN_CURSO
-             */
-            estadoMision: string;
-            /**
-             * @description Cantidad de funcionarios de la cuadrilla cuya ubicación fue actualizada
-             * @example 4
-             */
-            miembrosActualizados: number;
-        };
         DetalleEmpleadoResponse: {
             data: {
                 /** Format: uuid */
@@ -24972,6 +24911,61 @@ export interface components {
              * @example Valdivia2026!
              */
             confirmacionPassword: string;
+        };
+        ReportarLlegadaResponse: {
+            /** @example Llegada a terreno reportada exitosamente. */
+            message: string;
+            data: components["schemas"]["ReportarLlegadaResponseData"];
+        };
+        ReportarLlegadaResponseData: {
+            /**
+             * Format: uuid
+             * @description Identificador único UUID del hito registrado
+             */
+            hitoId: string;
+            /**
+             * Format: uuid
+             * @description Identificador único UUID de la misión
+             */
+            misionId: string;
+            /**
+             * @description Código de la misión
+             * @example MIS-2026-001
+             */
+            codigoMision: string;
+            /**
+             * @description Tipo de hito registrado
+             * @enum {string}
+             */
+            hito: "LLEGADA_TERRENO";
+            /** @description Glosa descriptiva del hito */
+            descripcion: string;
+            /** @description Latitud registrada */
+            latitud: number;
+            /** @description Longitud registrada */
+            longitud: number;
+            /** @description Fecha y hora de registro en formato ISO 8601 */
+            registradoEn: string;
+            /** @description Usuario responsable que reportó la llegada */
+            registradoPor: {
+                /**
+                 * Format: uuid
+                 * @description ID del usuario delegado o administrador
+                 */
+                id: string;
+                /** @description Nombre completo del usuario */
+                nombre: string;
+            };
+            /**
+             * @description Nuevo estado de la misión
+             * @example EN_CURSO
+             */
+            estadoMision: string;
+            /**
+             * @description Cantidad de funcionarios de la cuadrilla cuya ubicación fue actualizada
+             * @example 4
+             */
+            miembrosActualizados: number;
         };
         AdjuntoCreadoResponse: {
             /**

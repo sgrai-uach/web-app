@@ -6,15 +6,16 @@ import {
   ArrowLeft,
   AlertCircle,
   MapPin,
+  MapPinCheck,
   Map,
   Calendar,
+  Clock,
   CheckCircle,
   CheckCircle2,
   WifiOff,
   Archive,
   XCircle,
-  MapPinCheck,
-  Clock,
+  ShieldCheck,
   History,
   Send,
   FileCheck,
@@ -22,7 +23,6 @@ import {
   UserCheck,
   ChevronDown,
   ChevronUp,
-  ShieldCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -304,7 +304,7 @@ export function MisionNoEncontradaCard({
   pendingCount,
   onRetry,
   descripcion,
-  ctaLabel,
+  ctaLabel = 'Volver a la bandeja',
 }: MisionNoEncontradaCardProps) {
   return (
     <div className={styles.container}>
@@ -368,7 +368,7 @@ export function MisionDespachoActionsCard({
 
   return (
     <section className={styles.actionCard} aria-label={ariaLabel}>
-      <h2 className={styles.actionTitle}>{titulo}</h2>
+      <h2 className={styles.dispatchActionsTitle}>{titulo}</h2>
       <p className={styles.actionDescription}>{descripcion}</p>
 
       {errorAceptacion && (
@@ -423,7 +423,6 @@ export function MisionSoloLecturaNotice() {
     </div>
   );
 }
-
 export interface MisionRechazoBannerProps {
   titulo: string;
   justificacion?: string | null;
