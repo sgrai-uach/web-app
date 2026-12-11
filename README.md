@@ -117,6 +117,39 @@ npm start
 
 ---
 
+## Despliegue con Docker (Local y Servidor)
+
+### Desarrollo Local (`docker-compose.yml`)
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+La aplicación queda expuesta en `http://localhost:3002/terreno`.
+
+### Servidor de Producción (`docker-compose.server.yml`)
+
+En el servidor, la imagen se descarga desde GHCR (`ghcr.io/sgrai-uach/web-app:${IMAGE_TAG:-develop}`) sin construir localmente y se conecta a la red externa `red_taller_software` sin publicar puertos al host. `sgrai-web` (`grupo1_frontend:3001`) reenvía el tráfico `/terreno*` hacia `grupo1_pwa:3002`.
+
+Archivo `.env` junto a `docker-compose.server.yml`:
+
+```dotenv
+IMAGE_TAG=develop
+PORT=3002
+HOSTNAME=0.0.0.0
+```
+
+Comandos de despliegue:
+
+```bash
+docker network inspect red_taller_software >/dev/null 2>&1 || docker network create red_taller_software
+docker compose -f docker-compose.server.yml pull
+docker compose -f docker-compose.server.yml up -d --remove-orphans
+```
+
+---
+
 ## Documentación del Proyecto
 
 - **Directrices para Agentes de IA:** [`AGENTS.md`](./AGENTS.md)

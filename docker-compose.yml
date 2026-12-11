@@ -1,0 +1,28 @@
+services:
+  grupo1_pwa:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-}
+        - NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL:-}
+        - INTERNAL_API_URL=${INTERNAL_API_URL:-http://grupo1_backend:4001}
+    container_name: grupo1_pwa
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      - HOSTNAME=0.0.0.0
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-}
+      - NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL:-}
+      - INTERNAL_API_URL=${INTERNAL_API_URL:-http://grupo1_backend:4001}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - red_taller_software
+
+networks:
+  red_taller_software:
+    driver: bridge
