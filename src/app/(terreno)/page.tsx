@@ -33,7 +33,7 @@ export default function TerrenoHomePage() {
     }
   }, [autenticado, cargando]);
 
-  if (cargando) {
+  if (cargando || !autenticado) {
     return (
       <div
         style={{
@@ -42,7 +42,9 @@ export default function TerrenoHomePage() {
           color: 'var(--color-text-muted, #5F676E)',
         }}
       >
-        Cargando plataforma operativa de terreno...
+        {cargando
+          ? 'Cargando plataforma operativa de terreno...'
+          : 'Redirigiendo al inicio de sesión...'}
       </div>
     );
   }

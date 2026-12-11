@@ -130,7 +130,7 @@ La aplicación queda expuesta en `http://localhost:3002/terreno`.
 
 ### Servidor de Producción (`docker-compose.server.yml`)
 
-En el servidor, la imagen se descarga desde GHCR (`ghcr.io/sgrai-uach/web-app:${IMAGE_TAG:-develop}`) sin construir localmente y se conecta a la red externa `red_taller_software` sin publicar puertos al host. `sgrai-web` (`grupo1_frontend:3001`) reenvía el tráfico `/terreno*` hacia `grupo1_pwa:3002`.
+En el servidor (`https://sgrai.inf.uach.cl/terreno`), la imagen se descarga desde GHCR (`ghcr.io/sgrai-uach/web-app:${IMAGE_TAG:-develop}`) sin construir localmente y se conecta a la red externa `red_taller_software` sin publicar puertos al host. `sgrai-web` (`grupo1_frontend:3001`) reenvía el tráfico `/terreno*` hacia `grupo1_pwa:3002`.
 
 Archivo `.env` junto a `docker-compose.server.yml`:
 

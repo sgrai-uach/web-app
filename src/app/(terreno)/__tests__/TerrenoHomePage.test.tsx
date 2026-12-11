@@ -249,4 +249,21 @@ describe('TerrenoHomePage & TerrenoBottomNav — Hub Operativo de Terreno', () =
       '/patrulla/misiones'
     );
   });
+
+  it('no renderiza la interfaz operativa cuando autenticado=false y cargando=false', () => {
+    mockUseAuth.mockReturnValue(
+      buildAuthMock({
+        autenticado: false,
+        cargando: false,
+        usuario: null,
+        token: null,
+      })
+    );
+
+    render(<TerrenoHomePage />);
+
+    expect(screen.getByText(/redirigiendo al inicio de sesión/i)).toBeInTheDocument();
+    expect(screen.queryByText(/bienvenido\/a/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/misiones pendientes/i)).not.toBeInTheDocument();
+  });
 });

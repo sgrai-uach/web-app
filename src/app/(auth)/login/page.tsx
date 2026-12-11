@@ -21,6 +21,18 @@ export default function LoginRedirectPage() {
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
   const [procesando, setProcesando] = useState(false);
 
+  const esEntornoStandaloneTerreno =
+    typeof window !== 'undefined' &&
+    (window.location.port === '3002' ||
+      window.location.pathname.startsWith('/terreno'));
+
+  const searchParams =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search)
+      : null;
+  const motivo = searchParams?.get('motivo');
+  const returnUrl = searchParams?.get('returnUrl');
+
   useEffect(() => {
     if (cargando) return;
 
@@ -35,16 +47,11 @@ export default function LoginRedirectPage() {
       }
     }
 
-    const esEntornoStandaloneTerreno =
-      typeof window !== 'undefined' &&
-      (window.location.port === '3002' ||
-        window.location.pathname.startsWith('/terreno'));
-
     if (!esEntornoStandaloneTerreno) {
       const destino = `${UNIFIED_LOGIN_PATH}?returnUrl=${encodeURIComponent('/terreno')}`;
       router.push(destino);
     }
-  }, [autenticado, usuario, cargando, router]);
+  }, [autenticado, usuario, cargando, router, esEntornoStandaloneTerreno]);
 
   const handleIdentificadorBlur = () => {
     const trimmed = identificador.trim();
@@ -84,7 +91,14 @@ export default function LoginRedirectPage() {
     setProcesando(true);
     try {
       const perfil = await login({ identificador: identificadorFinal, password });
-      if (perfil.rolCodigo === 'PATRULLA_VERIFICADORA') {
+      if (
+        returnUrl &&
+        returnUrl.startsWith('/terreno/') &&
+        !returnUrl.startsWith('/terreno/login')
+      ) {
+        const rutaInterna = returnUrl.replace(/^\/terreno/, '') || '/';
+        router.push(rutaInterna);
+      } else if (perfil.rolCodigo === 'PATRULLA_VERIFICADORA') {
         router.push('/patrulla/misiones');
       } else if (perfil.rolCodigo === 'DELEGADO_CUADRILLA') {
         router.push('/cuadrilla/misiones');
@@ -122,8 +136,26 @@ export default function LoginRedirectPage() {
               Inicio de Sesión
             </Heading>
             <p className={styles.subtitle} role="status">
-              Redirigiendo al portal de autenticación institucional... Ingrese sus credenciales de terreno para continuar.
+              {esEntornoStandaloneTerreno
+                ? 'Ingrese sus credenciales de Patrulla Verificadora o Delegado de Cuadrilla para continuar.'
+                : 'Redirigiendo al portal de autenticación institucional... Ingrese sus credenciales de terreno para continuar.'}
             </p>
+
+            {motivo === 'sesion_expirada' && (
+              <div className={styles.infoBanner} role="status">
+                Su sesión ha expirado o no es válida. Ingrese sus credenciales nuevamente.
+              </div>
+            )}
+
+            {motivo === 'rol_no_terreno' && (
+              <div className={styles.infoBanner} role="status">
+                Tiene una sesión activa con un rol de oficina. Inicie sesión con credenciales de terreno para continuar, o{' '}
+                <a href="/gestion" className={styles.infoBannerLink}>
+                  volver al Portal de Gestión
+                </a>
+                .
+              </div>
+            )}
 
             {errorLocal && (
               <div className={styles.errorMessage} role="alert">

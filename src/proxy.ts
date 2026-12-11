@@ -4,6 +4,54 @@ import { AUTH_COOKIE_NAME } from '@/lib/utils/cookieUtils';
 
 export const UNIFIED_LOGIN_PATH = process.env.NEXT_PUBLIC_LOGIN_URL || '/login';
 
+const ROLES_TERRENO = new Set([
+  'PATRULLA_VERIFICADORA',
+  'PATRULLA',
+  'DELEGADO_CUADRILLA',
+  'CUADRILLA',
+]);
+
+export function decodificarPayloadJwt(
+  token?: string
+): { rolCodigo?: unknown; exp?: unknown } | null {
+  if (!token) return null;
+  try {
+    const partes = token.split('.');
+    if (partes.length !== 3) return null;
+    const base64Url = partes[1];
+    if (!base64Url) return null;
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const jsonPayload = atob(padded);
+    const parsed = JSON.parse(jsonPayload);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as { rolCodigo?: unknown; exp?: unknown };
+  } catch {
+    return null;
+  }
+}
+
+export function esTokenExpirado(
+  token?: string,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): boolean {
+  const payload = decodificarPayloadJwt(token);
+  if (!payload) return false;
+  return typeof payload.exp === 'number' && payload.exp <= nowSeconds;
+}
+
+export function obtenerRolDesdeToken(token?: string): string | null {
+  const payload = decodificarPayloadJwt(token);
+  if (!payload || typeof payload.rolCodigo !== 'string') return null;
+  const trimmed = payload.rolCodigo.trim().toUpperCase();
+  return trimmed || null;
+}
+
+export function esRolDeTerreno(rolCodigo: string | null): boolean {
+  if (!rolCodigo) return false;
+  return ROLES_TERRENO.has(rolCodigo);
+}
+
 function esRutaPublica(pathname: string): boolean {
   if (
     pathname === '/sw.js' ||
@@ -19,15 +67,34 @@ function esRutaPublica(pathname: string): boolean {
 }
 
 export function proxy(request: NextRequest) {
-  const { pathname, search, basePath } = request.nextUrl;
-  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  const { pathname: rawPathname, search, basePath, searchParams } = request.nextUrl;
   const prefijoTerreno = basePath || '/terreno';
+  const pathname = !basePath
+    ? rawPathname === '/terreno'
+      ? '/'
+      : rawPathname.startsWith('/terreno/')
+        ? rawPathname.slice('/terreno'.length)
+        : rawPathname
+    : rawPathname;
+  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  const tokenExpirado = Boolean(token && esTokenExpirado(token));
+  const rolCodigo = token && !tokenExpirado ? obtenerRolDesdeToken(token) : null;
 
-  // Permitir renderizar /terreno/login cuando no hay token; si ya tiene token, llevar a /terreno
+  // Permitir renderizar /terreno/login cuando no hay token, está expirado, viene por sesión expirada
+  // o pertenece a un rol de oficina; solo llevar a /terreno si tiene sesión vigente de terreno.
   if (pathname === '/login') {
-    if (token) {
+    if (searchParams.get('motivo') === 'sesion_expirada' || tokenExpirado) {
+      const res = NextResponse.next();
+      if (token) {
+        res.cookies.delete(AUTH_COOKIE_NAME);
+      }
+      return res;
+    }
+
+    if (token && esRolDeTerreno(rolCodigo)) {
       return NextResponse.redirect(new URL(prefijoTerreno, request.nextUrl.origin));
     }
+
     return NextResponse.next();
   }
 
@@ -36,12 +103,28 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Si no cuenta con token de sesión, redirigir a /terreno/login en el mismo origen
-  if (!token) {
+  // Si no cuenta con token de sesión o está expirado, redirigir a /terreno/login en el mismo origen
+  if (!token || tokenExpirado) {
+    const fullPath = `${prefijoTerreno}${pathname === '/' ? '' : pathname}${search}`;
+    const returnUrl = encodeURIComponent(fullPath);
+    const motivoParam = tokenExpirado ? 'motivo=sesion_expirada&' : '';
+    const loginUrl = new URL(
+      `${prefijoTerreno}/login?${motivoParam}returnUrl=${returnUrl}`,
+      request.nextUrl.origin
+    );
+    const res = NextResponse.redirect(loginUrl);
+    if (tokenExpirado) {
+      res.cookies.delete(AUTH_COOKIE_NAME);
+    }
+    return res;
+  }
+
+  // Si la sesión vigente pertenece a un rol de oficina, llevar a /terreno/login sin borrar su cookie de sgrai-web
+  if (rolCodigo !== null && !esRolDeTerreno(rolCodigo)) {
     const fullPath = `${prefijoTerreno}${pathname === '/' ? '' : pathname}${search}`;
     const returnUrl = encodeURIComponent(fullPath);
     const loginUrl = new URL(
-      `${prefijoTerreno}/login?returnUrl=${returnUrl}`,
+      `${prefijoTerreno}/login?motivo=rol_no_terreno&returnUrl=${returnUrl}`,
       request.nextUrl.origin
     );
     return NextResponse.redirect(loginUrl);

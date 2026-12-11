@@ -102,6 +102,24 @@
   margin-bottom: var(--space-4, 16px);
 }
 
+.infoBanner {
+  padding: 10px 14px;
+  background-color: var(--color-info-bg, #E0F2F1);
+  color: var(--color-primary-teal-dark, #14505A);
+  border-left: 4px solid var(--color-primary-teal, #1B6F7D);
+  border-radius: var(--radius-none, 0px);
+  font-size: var(--font-size-sm, 13px);
+  font-weight: 600;
+  line-height: 1.4;
+  margin-bottom: var(--space-4, 16px);
+}
+
+.infoBannerLink {
+  color: var(--color-primary-teal-dark, #14505A);
+  text-decoration: underline;
+  font-weight: 700;
+}
+
 .togglePasswordBtn {
   background: transparent;
   border: none;

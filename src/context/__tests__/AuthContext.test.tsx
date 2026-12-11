@@ -151,6 +151,40 @@ describe('AuthContext (Control de Sesión y RBAC de Terreno)', () => {
     expect(cookieUtils.removeAuthCookie).not.toHaveBeenCalled();
   });
 
+  it('finaliza carga sin redirigir cuando un rol de oficina consulta sesión desde /terreno/login', async () => {
+    window.history.pushState({}, '', '/terreno/login');
+    vi.mocked(cookieUtils.getAuthCookie).mockReturnValue('token-admin-activo');
+    vi.mocked(seguridadService.obtenerUsuarioActivo).mockResolvedValue({
+      id: 'user-admin-1',
+      rut: '22.222.222-2',
+      nombre: 'Carlos Admin',
+      email: 'admin@valdivia.cl',
+      activo: true,
+      rol: {
+        id: 'rol-admin',
+        nombre: 'Administrador General',
+        codigo: 'ADMIN',
+        esAdmin: true,
+      },
+      permisos: ['todo'],
+      delegacionId: null,
+      delegacionNombre: null,
+    });
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider>,
+    });
+
+    await act(async () => {
+      await result.current.recargarSesion();
+    });
+
+    expect(result.current.cargando).toBe(false);
+    expect(result.current.autenticado).toBe(false);
+    expect(cookieUtils.removeAuthCookie).not.toHaveBeenCalled();
+    window.history.pushState({}, '', '/');
+  });
+
   it('valida estrictamente misiones:terreno:verificar sin fallback permisivo y mapea datos de unidad', async () => {
     vi.mocked(cookieUtils.getAuthCookie).mockReturnValue('token-patrulla-activo');
     vi.mocked(seguridadService.obtenerUsuarioActivo).mockResolvedValue({
