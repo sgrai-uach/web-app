@@ -20,6 +20,8 @@ import type {
 import { esRolTerrenoPermitido } from '@/types/seguridad';
 import { limpiarAlmacenamientoOffline } from '@/services/offlineQueue';
 import { registrarPatrullaEnHistorial } from '@/services/perfilTerrenoService';
+import { desconectarSocket } from '@/lib/socket/socketClient';
+import { desconectarSocketTerreno } from '@/lib/socket/terrenoSocket';
 
 const SESSION_PROFILE_KEY = 'sgrai_usuario_sesion';
 
@@ -119,6 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    let redirigiendo = false;
     try {
       const detalle = await obtenerUsuarioActivo();
       const perfil = mapDetalleAUsuarioPerfil(detalle);
@@ -139,11 +142,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(null);
         try {
           if (typeof window !== 'undefined' && window.location) {
-            const gestionUrl = new URL('/gestion', window.location.origin).toString();
-            window.location.assign(gestionUrl);
+            const pathnameActual = window.location.pathname || '';
+            if (!pathnameActual.startsWith('/terreno/login') && pathnameActual !== '/login') {
+              redirigiendo = true;
+              const returnUrl = encodeURIComponent(
+                pathnameActual.startsWith('/terreno') ? pathnameActual : '/terreno'
+              );
+              const loginUrl = new URL(
+                `/terreno/login?motivo=rol_no_terreno&returnUrl=${returnUrl}`,
+                window.location.origin
+              ).toString();
+              window.location.assign(loginUrl);
+            }
           }
         } catch {
-          // Ignorado en pruebas unitarias
+          redirigiendo = false;
         }
         return;
       }
@@ -178,7 +191,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } finally {
-      setCargando(false);
+      if (!redirigiendo) {
+        setCargando(false);
+      }
     }
   }, [mapDetalleAUsuarioPerfil]);
 
@@ -216,6 +231,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    desconectarSocket();
+    desconectarSocketTerreno();
     removeAuthCookie();
     guardarPerfilSesion(null);
     void limpiarAlmacenamientoOffline();

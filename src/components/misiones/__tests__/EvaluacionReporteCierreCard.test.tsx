@@ -143,6 +143,13 @@ describe('EvaluacionReporteCierreCard (H39)', () => {
       })
     );
 
+    fireEvent.change(screen.getByLabelText(/Nombre de contacto/i), {
+      target: { value: 'María Pérez' },
+    });
+    fireEvent.change(screen.getByLabelText(/Teléfono de contacto/i), {
+      target: { value: '+56912345678' },
+    });
+
     fireEvent.click(
       screen.getByRole('button', { name: /Enviar Reporte y Cerrar Tarea/i })
     );
@@ -337,5 +344,198 @@ describe('EvaluacionReporteCierreCard (H39)', () => {
 
     rerender(<EvaluacionReporteCierreCard misionActual={misionYaEnviada} />);
     expect(screen.getByAltText('Miniatura de miniatura-cierre.jpg')).toBeInTheDocument();
+  });
+
+  it('BUG-H31-PWA-03 y 05: sincroniza familias desde H38, deriva personas_afectadas solo lectura, corrige 2da familia al activar FIBE y no duplica alertas', () => {
+    const { rerender } = render(
+      <EvaluacionReporteCierreCard misionActual={misionConPrioridadMock} />
+    );
+
+    const misionConFamiliasActualizadas: MisionLocal = {
+      ...misionConPrioridadMock,
+      datosAdicionales: {
+        ...misionConPrioridadMock.datosAdicionales,
+        reportesTerreno: [
+          {
+            tipoReporte: 'EVALUACION_PRIORIDAD',
+            personasAfectadas: 4,
+            evaluacion: {
+              familias: [
+                {
+                  id: 'fam-a',
+                  referencia: 'Familia A',
+                  nucleoFamiliarTotal: 4,
+                  cantidadNinos: 1,
+                  cantidadAdultosMayores: 0,
+                  personasDiscapacitadas: 0,
+                  personasElectrodependientes: 0,
+                  mascotasAfectadas: 0,
+                  nivelCompromisoVivienda: 'MODERADO',
+                  contactoNombre: 'Ana',
+                  contactoTelefono: '+56911111111',
+                },
+                {
+                  id: 'fam-b',
+                  referencia: 'Familia B',
+                  nucleoFamiliarTotal: 0,
+                  cantidadNinos: 0,
+                  cantidadAdultosMayores: 0,
+                  personasDiscapacitadas: 0,
+                  personasElectrodependientes: 0,
+                  mascotasAfectadas: 0,
+                  nivelCompromisoVivienda: 'SIN_DANO',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+
+    rerender(<EvaluacionReporteCierreCard misionActual={misionConFamiliasActualizadas} />);
+
+    // personas_afectadas sincronizado y en modo solo lectura
+    const personasInput = screen.getByLabelText(/Personas damnificadas \/ afectadas/i) as HTMLInputElement;
+    expect(personasInput.value).toBe('4');
+    expect(personasInput.readOnly).toBe(true);
+
+    // Activar switch FIBE -> debe corregir Familia B de 0 a 1 (total 5)
+    fireEvent.click(
+      screen.getByRole('switch', {
+        name: /Requiere Asistencia Social \(Levantamiento Ficha FIBE\)/i,
+      })
+    );
+    expect(personasInput.value).toBe('5');
+
+    // Completar resumen técnico válido pero dejar contacto de Familia B vacío -> única alerta de error
+    fireEvent.change(screen.getByLabelText(/Resumen técnico del siniestro/i), {
+      target: { value: 'Evaluación técnica completa con afectación de dos familias.' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Enviar Reporte y Cerrar Tarea/i })
+    );
+
+    const alertasFamilia = screen
+      .getAllByRole('alert')
+      .filter((el) => el.textContent?.includes('Familia #2'));
+    expect(alertasFamilia).toHaveLength(1);
+  });
+
+  it('BUG-H31-PWA-03 (Residual): descarta placeholder vacío heredado de H38, permite ingreso manual de personas afectadas y no envía familias vacías cuando FIBE=No', async () => {
+    const enviandoSpy = vi
+      .spyOn(reporteService, 'enviarReporteVerificacionTerreno')
+      .mockResolvedValue({
+        ok: true,
+        offline: false,
+        mensaje: 'Informe enviado.',
+        reporte: {
+          id: 'rep-cierre-res',
+          misionId: misionConPrioridadMock.id,
+          dictamen: 'REQUIERE_CUADRILLA',
+          motivo_no_abordable: '',
+          resumen_tecnico: 'Evaluación técnica de peligro eléctrico en poste.',
+          estado_terreno: 'ESTABLE',
+          personas_afectadas: 7,
+          danos_estimados: '',
+          observaciones: '',
+          requiere_asistencia_social: false,
+          familias: [],
+          adjuntoIds: [],
+          adjuntos: [],
+          creadoEn: '2026-12-02T10:00:00Z',
+          sincronizado: true,
+        },
+      });
+
+    const misionConPlaceholderH38: MisionLocal = {
+      ...misionConPrioridadMock,
+      datosAdicionales: {
+        prioridadEvaluada: true,
+        reportesTerreno: [
+          {
+            id: 'rep-prio-placeholder',
+            tipoReporte: 'EVALUACION_PRIORIDAD',
+            versionReporte: 1,
+            personasAfectadas: 0,
+            evaluacion: {
+              ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+            },
+            creadoEn: '2026-12-02T09:00:00Z',
+          },
+        ],
+      },
+    };
+
+    render(<EvaluacionReporteCierreCard misionActual={misionConPlaceholderH38} />);
+
+    const personasInput = screen.getByLabelText(
+      /Personas damnificadas \/ afectadas/i
+    ) as HTMLInputElement;
+    expect(personasInput.readOnly).toBe(false);
+
+    fireEvent.change(personasInput, { target: { value: '7' } });
+    expect(personasInput.value).toBe('7');
+
+    fireEvent.change(screen.getByLabelText(/Resumen técnico del siniestro/i), {
+      target: { value: 'Evaluación técnica de peligro eléctrico en poste.' },
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Enviar Reporte y Cerrar Tarea/i })
+    );
+
+    expect(screen.getByText('Confirmar Informe Técnico y Cierre')).toBeInTheDocument();
+    expect(screen.queryByText(/familia declarada/i)).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Confirmar y Cerrar Misión/i })
+    );
+
+    await waitFor(() => {
+      expect(enviandoSpy).toHaveBeenCalledWith(
+        misionConPrioridadMock.id,
+        expect.objectContaining({
+          personas_afectadas: 7,
+          requiere_asistencia_social: false,
+          familias: [],
+        }),
+        expect.anything()
+      );
+    });
+  });
+
+  it('BUG-H31-PWA-03 (Residual): mantiene personas_afectadas en solo lectura (0) cuando existe una familia no vacía con nucleoFamiliarTotal=0', () => {
+    const misionConMascotasSinPersonas: MisionLocal = {
+      ...misionConPrioridadMock,
+      datosAdicionales: {
+        prioridadEvaluada: true,
+        reportesTerreno: [
+          {
+            id: 'rep-prio-mascotas',
+            tipoReporte: 'EVALUACION_PRIORIDAD',
+            versionReporte: 1,
+            personasAfectadas: 0,
+            evaluacion: {
+              ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+              familias: [
+                {
+                  ...VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0],
+                  mascotasAfectadas: 2,
+                },
+              ],
+            },
+            creadoEn: '2026-12-02T09:00:00Z',
+          },
+        ],
+      },
+    };
+
+    render(<EvaluacionReporteCierreCard misionActual={misionConMascotasSinPersonas} />);
+
+    const personasInput = screen.getByLabelText(
+      /Personas damnificadas \/ afectadas/i
+    ) as HTMLInputElement;
+    expect(personasInput.value).toBe('0');
+    expect(personasInput.readOnly).toBe(true);
   });
 });

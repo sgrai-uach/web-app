@@ -1,13 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { getSocket } from '@/lib/socket/client';
+import {
+  conectarSocket,
+  unirseASalaPatrulla,
+  unirseASalaCuadrilla,
+} from '@/lib/socket/socketClient';
 import { useAuth } from '@/context/AuthContext';
 
 export interface MisionAsignadaSocketPayload {
   misionId: string;
   codigo: string;
   tipoMision: string;
+  tipoUnidad?: 'PATRULLA' | 'CUADRILLA';
   patrullaId?: string | null;
   cuadrillaId?: string | null;
   incidenteId?: string | null;
@@ -29,7 +34,7 @@ export function useMisionesSocket({
   intervaloPollingMs = 30000,
   vibrarAlAsignar = true,
 }: UseMisionesSocketOptions = {}) {
-  const { usuario, esPatrulla, esCuadrilla } = useAuth();
+  const { usuario, token, esPatrulla, esCuadrilla } = useAuth();
   const [conectado, setConectado] = useState<boolean>(false);
   const [ultimaMisionAsignada, setUltimaMisionAsignada] =
     useState<MisionAsignadaSocketPayload | null>(null);
@@ -46,9 +51,14 @@ export function useMisionesSocket({
   useEffect(() => {
     if (!habilitado || typeof window === 'undefined') return;
 
-    const socket = getSocket();
+    const socket = conectarSocket(token || undefined);
 
     function unirseASala() {
+      if (unidadTipo === 'cuadrilla' && unidadId) {
+        unirseASalaCuadrilla(unidadId);
+      } else if (unidadTipo === 'patrulla' && unidadId) {
+        unirseASalaPatrulla(unidadId);
+      }
       if (roomName) {
         socket.emit('join', roomName);
       }
@@ -64,11 +74,23 @@ export function useMisionesSocket({
     }
 
     function handleMisionAsignada(payload: MisionAsignadaSocketPayload) {
-      if (unidadTipo === 'patrulla' && payload.patrullaId && payload.patrullaId !== unidadId) {
-        return;
+      if (unidadTipo === 'patrulla') {
+        if (
+          (payload.patrullaId && payload.patrullaId !== unidadId) ||
+          payload.tipoUnidad === 'CUADRILLA' ||
+          (!payload.patrullaId && Boolean(payload.cuadrillaId))
+        ) {
+          return;
+        }
       }
-      if (unidadTipo === 'cuadrilla' && payload.cuadrillaId && payload.cuadrillaId !== unidadId) {
-        return;
+      if (unidadTipo === 'cuadrilla') {
+        if (
+          (payload.cuadrillaId && payload.cuadrillaId !== unidadId) ||
+          payload.tipoUnidad === 'PATRULLA' ||
+          (!payload.cuadrillaId && Boolean(payload.patrullaId))
+        ) {
+          return;
+        }
       }
 
       setUltimaMisionAsignada(payload);
@@ -114,11 +136,8 @@ export function useMisionesSocket({
       socket.off('mision:asignada', handleMisionAsignada);
       socket.off('mision:actualizada', handleMisionActualizada);
       socket.off('mision:rechazada', handleMisionActualizada);
-      if (roomName) {
-        socket.emit('leave', roomName);
-      }
     };
-  }, [habilitado, roomName, unidadId, unidadTipo, vibrarAlAsignar]);
+  }, [habilitado, roomName, token, unidadId, unidadTipo, vibrarAlAsignar]);
 
   // Capa 2: Refresco al reanudar primer plano / foco
   useEffect(() => {

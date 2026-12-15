@@ -453,5 +453,85 @@ describe('EvaluacionPrioridadCard (H38)', () => {
     expect(spyCalculo.mock.calls.length).toBe(llamadasIniciales);
     vi.useRealTimers();
   });
+
+  it('BUG-H31-PWA-02: recalcula totales y prioridad sugerida al decrementar contadores de 1 sola familia (ALTA -> MEDIA)', () => {
+    render(
+      <EvaluacionPrioridadCard
+        incidenteId={misionMock.incidenteId}
+        misionActual={misionMock}
+      />
+    );
+
+    const btnAumNucleo = screen.getByRole('button', {
+      name: /Aumentar Tamaño núcleo familiar Familia #1/i,
+    });
+    const btnAumNinos = screen.getByRole('button', {
+      name: /Aumentar Cantidad de niños Familia #1/i,
+    });
+    const btnAumDiscap = screen.getByRole('button', {
+      name: /Aumentar Personas con discapacidad Familia #1/i,
+    });
+    const btnDisNucleo = screen.getByRole('button', {
+      name: /Disminuir Tamaño núcleo familiar Familia #1/i,
+    });
+    const btnDisDiscap = screen.getByRole('button', {
+      name: /Disminuir Personas con discapacidad Familia #1/i,
+    });
+
+    // Subir núcleo a 4, niños a 2 y discapacidad a 1 -> Alta
+    for (let i = 0; i < 4; i++) fireEvent.click(btnAumNucleo);
+    for (let i = 0; i < 2; i++) fireEvent.click(btnAumNinos);
+    fireEvent.click(btnAumDiscap);
+    expect(screen.getByTestId('badge-prioridad-sugerida')).toHaveTextContent(/Alta/i);
+
+    // Decrementar discapacidad a 0 y núcleo a 3 (dejando 2 niños) -> Media (antes se congelaba)
+    fireEvent.click(btnDisDiscap);
+    fireEvent.click(btnDisNucleo);
+    expect(screen.getByTestId('valor-nucleoFamiliarTotal')).toHaveTextContent('3');
+    expect(screen.getByTestId('valor-cantidadNinos')).toHaveTextContent('2');
+    expect(screen.getByTestId('badge-prioridad-sugerida')).toHaveTextContent(/Media/i);
+  });
+
+  it('BUG-H31-PWA-04: bloquea abrir el modal de confirmación si una familia tiene RUT preliminar inválido', () => {
+    render(
+      <EvaluacionPrioridadCard
+        incidenteId={misionMock.incidenteId}
+        misionActual={misionMock}
+      />
+    );
+
+    const rutInput = screen.getByLabelText(/RUT preliminar \(Opcional\)/i);
+    fireEvent.change(rutInput, { target: { value: '12.345.678-0' } });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Confirmar prioridad y enviar reporte/i })
+    );
+
+    expect(screen.getAllByRole('alert').some((el) => el.textContent?.includes('RUT preliminar'))).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('BUG-H31-PWA-08: bloquea abrir el modal de confirmación si contactoNombre supera 150 caracteres o si la suma de electrodependientes supera 500', () => {
+    render(
+      <EvaluacionPrioridadCard
+        incidenteId={misionMock.incidenteId}
+        misionActual={misionMock}
+      />
+    );
+
+    const nombreInput = screen.getByLabelText(/Nombre de contacto/i);
+    fireEvent.change(nombreInput, { target: { value: 'X'.repeat(151) } });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Confirmar prioridad y enviar reporte/i })
+    );
+
+    expect(
+      screen
+        .getAllByRole('alert')
+        .some((el) => el.textContent?.includes('150 caracteres'))
+    ).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
 

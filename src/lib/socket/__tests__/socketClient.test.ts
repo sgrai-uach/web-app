@@ -8,6 +8,10 @@ import {
   salirDeSalaPatrulla,
   emitirAckNotificacionSocket,
 } from '../socketClient';
+import {
+  establecerSocketTerreno,
+  desconectarSocketTerreno,
+} from '../terrenoSocket';
 
 const mockSocket = {
   connected: false,
@@ -36,6 +40,7 @@ describe('socketClient — Resolución de origen, autenticación y salas (BUG-IN
 
   afterEach(() => {
     desconectarSocket();
+    desconectarSocketTerreno();
     if (originalSocketUrl !== undefined) {
       process.env.NEXT_PUBLIC_SOCKET_URL = originalSocketUrl;
     } else {
@@ -99,6 +104,24 @@ describe('socketClient — Resolución de origen, autenticación y salas (BUG-IN
     const res = await emitirAckNotificacionSocket('notif-1', 'RECIBIDA');
     expect(res.ok).toBe(false);
     expect(res.error).toMatch(/no conectado/i);
+  });
+
+  it('reutiliza la instancia compartida registrada via establecerSocketTerreno sin abrir segundo socket (BUG-H40-PWA-01)', () => {
+    const socketTerrenoCompartido = {
+      connected: true,
+      auth: { token: 'jwt-terreno' },
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      on: vi.fn(),
+      off: vi.fn(),
+      emit: vi.fn(),
+    } as unknown as socketIoClient.Socket;
+
+    establecerSocketTerreno(socketTerrenoCompartido, 'jwt-terreno');
+
+    const obtenido = getSocket('jwt-terreno');
+    expect(obtenido).toBe(socketTerrenoCompartido);
+    expect(socketIoClient.io).not.toHaveBeenCalled();
   });
 });
 

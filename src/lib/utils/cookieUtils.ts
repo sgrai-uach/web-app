@@ -47,5 +47,11 @@ export function getAuthCookie(): string | null {
 
 export function removeAuthCookie(): void {
   if (typeof document === 'undefined') return;
-  document.cookie = `${AUTH_COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax`;
+  let cookieString = `${AUTH_COOKIE_NAME}=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
+
+  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
+    cookieString += '; Secure';
+  }
+
+  document.cookie = cookieString;
 }

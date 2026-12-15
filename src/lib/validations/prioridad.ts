@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { formatearRut, validarRutChileno } from './rut';
 import type {
   EvaluacionTerrenoPrioridadForm,
+  FamiliaAfectadaItem,
   NivelCompromisoVivienda,
   PrioridadIncidente,
 } from '@/types/offline';
@@ -56,6 +58,12 @@ const contadorEnteroSchema = z
   .min(0, { message: 'El valor no puede ser negativo.' })
   .max(999, { message: 'El valor excede el límite permitido.' });
 
+const contadorElectrodependientesSchema = z
+  .number({ message: 'Debe ser un número válido.' })
+  .int({ message: 'Debe ser un número entero.' })
+  .min(0, { message: 'El valor no puede ser negativo.' })
+  .max(500, { message: 'La cantidad de electrodependientes no puede superar 500.' });
+
 export interface ContadoresFamiliaLimites {
   nucleoFamiliarTotal: number;
   cantidadNinos: number;
@@ -85,14 +93,15 @@ export function calcularLimitesFamilia(fam: ContadoresFamiliaLimites) {
 
 function validarLimitesNucleoFamiliar(
   data: ContadoresFamiliaLimites,
-  ctx: z.RefinementCtx
+  ctx: z.RefinementCtx,
+  pathPrefix: Array<string | number> = []
 ) {
   if (data.cantidadNinos + data.cantidadAdultosMayores > data.nucleoFamiliarTotal) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message:
         'La suma de niños y adultos mayores no puede superar el tamaño del núcleo familiar.',
-      path: ['cantidadNinos'],
+      path: [...pathPrefix, 'cantidadNinos'],
     });
   }
   if (data.personasDiscapacitadas > data.nucleoFamiliarTotal) {
@@ -100,7 +109,7 @@ function validarLimitesNucleoFamiliar(
       code: z.ZodIssueCode.custom,
       message:
         'Las personas con discapacidad no pueden superar el tamaño del núcleo familiar.',
-      path: ['personasDiscapacitadas'],
+      path: [...pathPrefix, 'personasDiscapacitadas'],
     });
   }
   if (data.personasElectrodependientes > data.nucleoFamiliarTotal) {
@@ -108,7 +117,7 @@ function validarLimitesNucleoFamiliar(
       code: z.ZodIssueCode.custom,
       message:
         'Las personas electrodependientes no pueden superar el tamaño del núcleo familiar.',
-      path: ['personasElectrodependientes'],
+      path: [...pathPrefix, 'personasElectrodependientes'],
     });
   }
 }
@@ -116,16 +125,160 @@ function validarLimitesNucleoFamiliar(
 export const familiaAfectadaSchema = z
   .object({
     id: z.string().default(() => Math.random().toString(36).substring(2, 9)),
-    referencia: z.string().trim().max(100).optional().default(''),
+    referencia: z.string().trim().max(120).optional().default(''),
     nucleoFamiliarTotal: contadorEnteroSchema,
     cantidadNinos: contadorEnteroSchema,
     cantidadAdultosMayores: contadorEnteroSchema,
     personasDiscapacitadas: contadorEnteroSchema,
-    personasElectrodependientes: contadorEnteroSchema,
+    personasElectrodependientes: contadorElectrodependientesSchema,
     mascotasAfectadas: contadorEnteroSchema,
     nivelCompromisoVivienda: z.enum(NIVELES_COMPROMISO_VIVIENDA),
+    contactoNombre: z
+      .string()
+      .trim()
+      .max(150, 'El nombre de contacto no puede superar 150 caracteres.')
+      .optional()
+      .default(''),
+    contactoTelefono: z
+      .string()
+      .trim()
+      .max(50, 'El teléfono de contacto no puede superar 50 caracteres.')
+      .optional()
+      .default(''),
+    contactoRut: z
+      .string()
+      .trim()
+      .max(20, 'El RUT de contacto no puede superar 20 caracteres.')
+      .optional()
+      .default('')
+      .transform((val) => (val && validarRutChileno(val) ? formatearRut(val, false) : val)),
   })
-  .superRefine(validarLimitesNucleoFamiliar);
+  .superRefine((data, ctx) => {
+    validarLimitesNucleoFamiliar(data, ctx);
+    if (data.contactoRut && data.contactoRut.trim().length > 0 && !validarRutChileno(data.contactoRut)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'El RUT preliminar ingresado no es válido.',
+        path: ['contactoRut'],
+      });
+    }
+  });
+
+export function esFamiliaVaciaPlaceholder(fam: FamiliaAfectadaItem): boolean {
+  return (
+    fam.nucleoFamiliarTotal === 0 &&
+    fam.cantidadNinos === 0 &&
+    fam.cantidadAdultosMayores === 0 &&
+    fam.personasDiscapacitadas === 0 &&
+    fam.personasElectrodependientes === 0 &&
+    fam.mascotasAfectadas === 0 &&
+    fam.nivelCompromisoVivienda === 'SIN_DANO' &&
+    !(fam.referencia?.trim()) &&
+    !(fam.contactoNombre?.trim()) &&
+    !(fam.contactoTelefono?.trim()) &&
+    !(fam.contactoRut?.trim())
+  );
+}
+
+export function validarCoherenciaFamiliaTerreno(
+  fam: FamiliaAfectadaItem,
+  contactoObligatorio = false
+): Record<string, string> {
+  const errores: Record<string, string> = {};
+  if ((fam.referencia?.trim().length ?? 0) > 120) {
+    errores.referencia = 'La referencia del hogar no puede superar 120 caracteres.';
+  }
+  if (contactoObligatorio && fam.nucleoFamiliarTotal < 1) {
+    errores.nucleoFamiliarTotal = 'Cada familia debe registrar al menos 1 integrante.';
+  }
+  if (fam.cantidadNinos + fam.cantidadAdultosMayores > fam.nucleoFamiliarTotal) {
+    errores.cantidadNinos =
+      'La suma de niños y adultos mayores no puede superar el total de integrantes.';
+  }
+  if (fam.personasDiscapacitadas > fam.nucleoFamiliarTotal) {
+    errores.personasDiscapacitadas =
+      'Las personas con discapacidad no pueden superar el total de integrantes.';
+  }
+  if (fam.personasElectrodependientes > 500) {
+    errores.personasElectrodependientes =
+      'Las personas electrodependientes no pueden superar 500.';
+  } else if (fam.personasElectrodependientes > fam.nucleoFamiliarTotal) {
+    errores.personasElectrodependientes =
+      'Las personas electrodependientes no pueden superar el total de integrantes.';
+  }
+  if ((fam.contactoNombre?.trim().length ?? 0) > 150) {
+    errores.contactoNombre =
+      'El nombre de contacto no puede superar 150 caracteres.';
+  } else if (contactoObligatorio && (fam.contactoNombre?.trim().length ?? 0) < 2) {
+    errores.contactoNombre =
+      'El nombre de contacto preliminar es obligatorio (mínimo 2 caracteres).';
+  }
+  if ((fam.contactoTelefono?.trim().length ?? 0) > 50) {
+    errores.contactoTelefono =
+      'El teléfono de contacto no puede superar 50 caracteres.';
+  } else if (contactoObligatorio && (fam.contactoTelefono?.trim().length ?? 0) < 7) {
+    errores.contactoTelefono =
+      'El teléfono de contacto preliminar es obligatorio (mínimo 7 caracteres).';
+  }
+  if ((fam.contactoRut?.trim().length ?? 0) > 20) {
+    errores.contactoRut =
+      'El RUT de contacto no puede superar 20 caracteres.';
+  } else if (
+    fam.contactoRut &&
+    fam.contactoRut.trim().length > 0 &&
+    !validarRutChileno(fam.contactoRut)
+  ) {
+    errores.contactoRut = 'El RUT preliminar ingresado no es válido.';
+  }
+  return errores;
+}
+
+export function validarFamiliasRequerimientoSocial(
+  familias: FamiliaAfectadaItem[] | undefined,
+  ctx: z.RefinementCtx
+): void {
+  if (!Array.isArray(familias) || familias.length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['familias'],
+      message:
+        'Cuando se requiere asistencia social (posterior FIBE), debe declarar al menos una familia afectada con sus datos de contacto preliminares.',
+    });
+    return;
+  }
+
+  familias.forEach((fam, idx) => {
+    if (fam.nucleoFamiliarTotal < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['familias', idx, 'nucleoFamiliarTotal'],
+        message: `Familia #${idx + 1}: debe registrar al menos 1 integrante.`,
+      });
+    }
+    validarLimitesNucleoFamiliar(fam, ctx, ['familias', idx]);
+    if ((fam.contactoNombre?.trim().length ?? 0) < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['familias', idx, 'contactoNombre'],
+        message: `Familia #${idx + 1}: el nombre de contacto preliminar es obligatorio (mínimo 2 caracteres).`,
+      });
+    }
+    if ((fam.contactoTelefono?.trim().length ?? 0) < 7) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['familias', idx, 'contactoTelefono'],
+        message: `Familia #${idx + 1}: el teléfono de contacto preliminar es obligatorio (mínimo 7 caracteres).`,
+      });
+    }
+    if (fam.contactoRut && fam.contactoRut.trim().length > 0 && !validarRutChileno(fam.contactoRut)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['familias', idx, 'contactoRut'],
+        message: `Familia #${idx + 1}: el RUT preliminar ingresado no es válido.`,
+      });
+    }
+  });
+}
 
 const evaluacionTerrenoBaseSchema = z.object({
   familias: z.array(familiaAfectadaSchema).optional().default([]),
@@ -133,7 +286,7 @@ const evaluacionTerrenoBaseSchema = z.object({
   cantidadNinos: contadorEnteroSchema,
   cantidadAdultosMayores: contadorEnteroSchema,
   personasDiscapacitadas: contadorEnteroSchema,
-  personasElectrodependientes: contadorEnteroSchema,
+  personasElectrodependientes: contadorElectrodependientesSchema,
   mascotasAfectadas: contadorEnteroSchema,
   viviendasAfectadas: contadorEnteroSchema,
   nivelCompromisoVivienda: z.enum(NIVELES_COMPROMISO_VIVIENDA, {

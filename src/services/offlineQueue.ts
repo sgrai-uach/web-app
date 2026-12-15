@@ -38,11 +38,23 @@ const CLAVES_EVALUACION_CACHEABLES = [
   'reporteVerificacionEnviado',
   'reporteVerificacionEnviadoEn',
   'dictamenVerificacion',
+  'tipoMision',
+  'eventoPrevencionId',
+  'eventoPrevencion',
+  'estadoEventoPrevencion',
+  'puntoCritico',
+  'recursosPrevencion',
+  'recursosEventoPrevencion',
+  'estadoPatrulla',
   'reporteCuadrilla',
   'reporteCuadrillaEnviado',
   'reporteCuadrillaEnviadoEn',
   'cuadrillaRecursos',
   'fechaCierre',
+  'solicitudesApoyoLocales',
+  'requiereApoyoAdicional',
+  'requiereCuadrillaAdicional',
+  'ultimoDetalleApoyoRequerido',
 ] as const;
 
 function leerMapaCacheEvaluaciones(): Record<string, Record<string, unknown>> {
@@ -85,6 +97,10 @@ function tieneDatosEvaluacion(datos?: Record<string, unknown>): boolean {
       datos.reporteCuadrillaEnviado ||
       datos.reporteCuadrilla ||
       datos.ultimoReportePrioridad ||
+      datos.eventoPrevencionId ||
+      datos.eventoPrevencion ||
+      datos.puntoCritico ||
+      (Array.isArray(datos.recursosPrevencion) && datos.recursosPrevencion.length > 0) ||
       (Array.isArray(datos.reportesPrioridad) && datos.reportesPrioridad.length > 0) ||
       (Array.isArray(datos.reportesTerreno) && datos.reportesTerreno.length > 0)
   );
@@ -159,7 +175,13 @@ export function fusionarDatosAdicionalesMision(
     ...actuales,
   };
 
-  for (const claveLista of ['reportesPrioridad', 'reportesTerreno'] as const) {
+  for (const claveLista of [
+    'reportesPrioridad',
+    'reportesTerreno',
+    'recursosPrevencion',
+    'recursosEventoPrevencion',
+    'solicitudesApoyoLocales',
+  ] as const) {
     const listaActual = actuales[claveLista];
     const listaPrevia = combinadosPrevios[claveLista];
     if (
@@ -168,6 +190,21 @@ export function fusionarDatosAdicionalesMision(
       listaPrevia.length > 0
     ) {
       fusionados[claveLista] = listaPrevia;
+    }
+  }
+
+  for (const claveObj of [
+    'eventoPrevencionId',
+    'eventoPrevencion',
+    'estadoEventoPrevencion',
+    'puntoCritico',
+    'tipoMision',
+    'requiereApoyoAdicional',
+    'requiereCuadrillaAdicional',
+    'ultimoDetalleApoyoRequerido',
+  ] as const) {
+    if (actuales[claveObj] === undefined && combinadosPrevios[claveObj] !== undefined) {
+      fusionados[claveObj] = combinadosPrevios[claveObj];
     }
   }
 
@@ -212,6 +249,9 @@ export function fusionarDatosAdicionalesMision(
 
   return {
     ...mision,
+    ...(mision.tipoMision === undefined && typeof combinadosPrevios.tipoMision === 'string'
+      ? { tipoMision: combinadosPrevios.tipoMision }
+      : {}),
     tipologia: tipologiaFinal,
     datosAdicionales: fusionados,
   };
@@ -443,8 +483,8 @@ export async function encolarAccionOutbox(
   const db = await getDB();
   const existentes = await obtenerAccionesOutbox();
 
-  // Cada evidencia multimedia representa un archivo independiente aunque comparta ruta/misión (H43)
-  if (accion.tipo !== 'SUBIR_EVIDENCIA') {
+  // Cada evidencia multimedia o solicitud de apoyo adicional representa una operación independiente (H43/H44)
+  if (accion.tipo !== 'SUBIR_EVIDENCIA' && accion.tipo !== 'SOLICITAR_APOYO') {
     const duplicada = existentes.find(
       (item) => item.tipo === accion.tipo && item.url === accion.url
     );
@@ -454,6 +494,24 @@ export async function encolarAccionOutbox(
         ...duplicada,
         payload: accion.payload,
         // Sin reasignar timestamp: se preserva el orden causal original (BUG-INT-PWA-14)
+      };
+      await db.put('outbox', actualizada);
+      return actualizada;
+    }
+  } else if (
+    accion.tipo === 'SOLICITAR_APOYO' &&
+    typeof accion.payload?._localId === 'string'
+  ) {
+    const localIdNuevo = accion.payload._localId;
+    const duplicadaPorLocalId = existentes.find(
+      (item) =>
+        item.tipo === 'SOLICITAR_APOYO' &&
+        item.payload?._localId === localIdNuevo
+    );
+    if (duplicadaPorLocalId) {
+      const actualizada: AccionOutbox = {
+        ...duplicadaPorLocalId,
+        payload: accion.payload,
       };
       await db.put('outbox', actualizada);
       return actualizada;
@@ -582,6 +640,17 @@ export async function obtenerNotificacionLocal(
 export async function obtenerNotificacionesLocales(): Promise<NotificacionLocal[]> {
   const db = await getDB();
   return db.getAll('notificaciones');
+}
+
+export async function obtenerNotificacionLocalPorMisionId(
+  misionId: string
+): Promise<NotificacionLocal | undefined> {
+  const todas = await obtenerNotificacionesLocales();
+  const coincidencias = todas.filter((n) => n.misionId === misionId);
+  if (coincidencias.length === 0) return undefined;
+  return coincidencias.sort((a, b) =>
+    (b.procesadoEn || '').localeCompare(a.procesadoEn || '')
+  )[0];
 }
 
 // ==========================================
@@ -738,6 +807,43 @@ export async function revertirCierreCuadrillaOptimista(misionId: string): Promis
     await db.put('misiones', {
       ...local,
       estado: estadoRestaurado,
+      sincronizacionPendiente: false,
+      datosAdicionales: datosRestaurados,
+      actualizadoEn: new Date().toISOString(),
+    });
+  } catch {
+    // Ignorar fallos secundarios de IndexedDB en rollback
+  }
+}
+
+/**
+ * Revierte el reporte de cierre optimista de recuperación en IndexedDB cuando la cola
+ * outbox recibe un rechazo definitivo (4xx / 409) al sincronizar con el servidor.
+ */
+export async function revertirReporteRecuperacionOptimista(
+  misionId: string
+): Promise<void> {
+  if (!misionId) return;
+
+  try {
+    const db = await getDB();
+    const local = await db.get('misiones', misionId);
+    if (!local) return;
+
+    const datosRestaurados: Record<string, unknown> = {
+      ...(local.datosAdicionales || {}),
+    };
+    const recActual = datosRestaurados.recuperacion;
+    if (recActual && typeof recActual === 'object') {
+      const recLimpia: Record<string, unknown> = {
+        ...(recActual as Record<string, unknown>),
+      };
+      delete recLimpia.reportePatrulla;
+      datosRestaurados.recuperacion = recLimpia;
+    }
+
+    await db.put('misiones', {
+      ...local,
       sincronizacionPendiente: false,
       datosAdicionales: datosRestaurados,
       actualizadoEn: new Date().toISOString(),

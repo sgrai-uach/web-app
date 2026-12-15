@@ -1,0 +1,192 @@
+.sectionWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+  width: 100%;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+  min-height: 28px;
+}
+
+.sectionTitle {
+  font-family: var(--font-family-heading);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--color-text-muted, #5F676E);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+.badgeCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-family-base);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  background-color: #F2F2F2;
+  color: var(--color-primary-teal, #1B6F7D);
+  border: 1px solid var(--color-border, #CBD5E1);
+  border-radius: var(--radius-none, 0px);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.misionesList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+  width: 100%;
+}
+
+.missionCard {
+  background-color: var(--color-white, #FFFFFF);
+  border: 1px solid var(--color-border, #CBD5E1);
+  border-left-width: 4px;
+  border-left-style: solid;
+  border-radius: var(--radius-none, 0px);
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  min-height: 92px;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+  text-decoration: none !important;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.missionCardPendientes {
+  border-left-color: var(--color-accent-mint, #4FAE9B);
+}
+
+.missionCardPendientes:hover {
+  background-color: #F4FBF9;
+  text-decoration: none !important;
+}
+
+.missionCardPendientes:active {
+  background-color: #E2F4EE;
+  text-decoration: none !important;
+}
+
+.missionCardEnCurso {
+  border-left-color: var(--color-primary-teal, #1B6F7D);
+}
+
+.missionCardEnCurso:hover {
+  background-color: #F8FAFC;
+  text-decoration: none !important;
+}
+
+.missionCardEnCurso:active {
+  background-color: #DEE4EA;
+  text-decoration: none !important;
+}
+
+.missionCard:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.cardMainInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}
+
+.code {
+  font-family: var(--font-family-heading);
+  font-weight: 800;
+  font-size: 0.9375rem;
+  color: var(--color-primary-teal, #1B6F7D);
+}
+
+.missionCodeTag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted, #5F676E);
+}
+
+.typology {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-text-dark, #2B2B2B);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timestampRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--color-text-muted, #5F676E);
+}
+
+.chevronArea {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.chevronPendientes {
+  color: var(--color-accent-mint, #4FAE9B);
+}
+
+.chevronEnCurso {
+  color: var(--color-primary-teal, #1B6F7D);
+}
+
+.emptyCard {
+  background-color: var(--color-white, #FFFFFF);
+  border: 1px solid var(--color-border, #CBD5E1);
+  border-left-width: 4px;
+  border-left-style: solid;
+  border-radius: var(--radius-none, 0px);
+  padding: var(--space-4, 16px);
+  min-height: 60px;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  color: var(--color-text-muted, #5F676E);
+  font-size: var(--font-size-sm, 0.875rem);
+  line-height: 1.35;
+}
+
+.emptyCardPendientes {
+  border-left-color: var(--color-accent-mint, #4FAE9B);
+}
+
+.emptyCardEnCurso {
+  border-left-color: var(--color-primary-teal, #1B6F7D);
+}
+
+.emptyIcon {
+  flex-shrink: 0;
+}

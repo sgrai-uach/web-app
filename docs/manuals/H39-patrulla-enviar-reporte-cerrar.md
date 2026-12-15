@@ -47,9 +47,13 @@ Este manual describe el procedimiento operativo para que la **Patrulla Verificad
      > *"Rescatado de la evaluación de prioridad previa; puede modificarlo si constató un número distinto."*
    - Puede ajustar el número entero (`>= 0`) utilizando los botones táctiles `-` y `+` o escribiendo directamente en el campo numérico.
    - Opcionalmente, ingrese los **Daños materiales estimados** y **Observaciones generales**.
-6. **Paso 4 — Asistencia Social (Ficha FIBE) y Evidencia Fotográfica:**
+6. **Paso 4 — Asistencia Social (Ficha FIBE), Catastro Preliminar por Familia y Evidencia Fotográfica:**
    - Active el interruptor **"Requiere Asistencia Social (Levantamiento Ficha FIBE)"** si constató familias que requieren derivación a Asistente Social.
-   - La sección **Evidencia Fotográfica** muestra el contenedor preparado para la carga de fotografías en terreno (integración con H43).
+   - **Catastro Preliminar por Familia y Contacto Condicional:**
+     - Puede registrar familias afectadas en forma opcional aun sin activar FIBE; cuando haya familias declaradas, el campo **Personas damnificadas / afectadas** se calcula automáticamente en modo solo lectura como la suma de sus integrantes para evitar inconsistencias.
+     - Cuando active **Requiere Asistencia Social (Levantamiento Ficha FIBE)**, será obligatorio declarar al menos una familia afectada (con al menos `1` integrante por familia), coherencia demográfica (`niños + adultos mayores <= integrantes`, `discapacidad <= integrantes`, `electrodependientes <= integrantes` hasta `500`) y datos preliminares de contacto por cada familia (**Nombre** ≥ 2 caracteres y **Teléfono** ≥ 7 caracteres; el **RUT** es opcional y se valida con Módulo 11 si se ingresa).
+     - Estos antecedentes son estrictamente preliminares y **no constituyen una FIBE** (*Ficha Básica de Emergencias*), cuyo levantamiento formal por familia corresponde a una historia de usuario aparte.
+   - La sección **Evidencia Fotográfica** permite capturar o adjuntar fotografías y documentos directamente desde terreno (integración H43), persistiendo en cola offline si no hay cobertura.
 7. **Envío y Cierre de Tarea:**
    - Presione **"Enviar Reporte y Cerrar Tarea"**.
    - Revise el resumen en el modal de confirmación y pulse **"Confirmar y Cerrar Misión"**.
@@ -60,7 +64,7 @@ Este manual describe el procedimiento operativo para que la **Patrulla Verificad
 ## 5. Comportamiento sin Conexión (Modo Offline-First)
 
 1. **Validación Local Previa:**
-   - Antes de persistir localmente, el formulario valida mediante Zod la longitud mínima del resumen técnico (`>= 10` caracteres), la obligatoriedad del motivo de no abordabilidad (`>= 15` caracteres) cuando el dictamen es `NO_ABORDABLE` y el conteo entero no negativo de personas afectadas.
+   - Antes de persistir localmente, el formulario valida mediante Zod la longitud mínima del resumen técnico (`>= 10` caracteres), la obligatoriedad del motivo de no abordabilidad (`>= 15` caracteres) cuando el dictamen es `NO_ABORDABLE`, el conteo entero no negativo de personas afectadas, la coherencia demográfica del arreglo `familias`, el tope de `500` para electrodependientes, el contacto preliminar obligatorio cuando FIBE está activo y la validez Módulo 11 del RUT preliminar si fue informado (normalizado antes de enviar o encolar).
 2. **Encolado en `Outbox` (`IndexedDB`):**
    - Si no hay cobertura celular al presionar **"Confirmar y Cerrar Misión"**, la PWA guarda el payload en la cola local `outbox` bajo la acción `ENVIAR_REPORTE` (`POST /api/misiones/{id}/reporte`) y actualiza optimísticamente la misión a estado `COMPLETADA` con `sincronizacionPendiente: true`.
 3. **Notificación y Retorno Seguro:**
@@ -74,4 +78,4 @@ Este manual describe el procedimiento operativo para que la **Patrulla Verificad
 
 - **Almacenamiento Local (`IndexedDB`):** Requerido para almacenar el informe técnico en la cola de sincronización offline (`outbox`) y preservar la trazabilidad local hasta confirmar su recepción en el servidor.
 - **Geolocalización (GPS):** Opcional (captura no bloqueante con tiempo máximo de espera de 3 segundos) para asociar coordenadas al hito de cierre en `mision_hito`. Si el usuario deniega el permiso de ubicación en el navegador móvil, el informe técnico se envía igualmente sin bloquear el cierre.
-- **Cámara / Archivos:** Reservado para el adjunto de evidencia fotográfica (integración H43). Para habilitar ubicación o cámara en navegadores móviles (Chrome/Safari), revise la configuración de permisos del sitio en el icono de candado de la barra de direcciones.
+- **Cámara / Archivos:** Requerido para capturar y adjuntar evidencia fotográfica en terreno (H43). Para habilitar ubicación o cámara en navegadores móviles (Chrome/Safari), revise la configuración de permisos del sitio en el icono de candado de la barra de direcciones.
