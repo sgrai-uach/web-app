@@ -12,15 +12,26 @@ import {
   Minus,
   Info,
   Phone,
+  UserPlus,
+  Trash2,
 } from 'lucide-react';
 import { Chip } from '@/components/ui/Chip';
 import {
   NIVELES_COMPROMISO_VIVIENDA,
   calcularLimitesFamilia,
+  crearIntegrantePorDefecto,
+  resumirIntegrantesFamilia,
+  sincronizarIntegrantesPorEtario,
+  sincronizarIntegrantesPorTotal,
   validarCoherenciaFamiliaTerreno,
 } from '@/lib/validations/prioridad';
 import { ETIQUETAS_COMPROMISO_VIVIENDA } from '@/lib/utils/labels';
-import type { FamiliaAfectadaItem, NivelCompromisoVivienda } from '@/types/offline';
+import type {
+  FamiliaAfectadaItem,
+  IntegranteFamiliaItem,
+  NivelCompromisoVivienda,
+  SexoPersona,
+} from '@/types/offline';
 import styles from './FamiliasTerrenoSection.module.css';
 
 export interface FamiliasTerrenoSectionProps {
@@ -90,6 +101,7 @@ export function FamiliasTerrenoSection({
       contactoNombre: '',
       contactoTelefono: '',
       contactoRut: '',
+      ...(contactoObligatorio ? { integrantes: [crearIntegrantePorDefecto(30)] } : {}),
     };
     onChange([...familias, nueva]);
   };
@@ -113,7 +125,65 @@ export function FamiliasTerrenoSection({
   ) => {
     const { min, max } = obtenerRangoContadorFamilia(fam, campo, contactoObligatorio);
     const siguienteValor = Math.max(min, Math.min(max, fam[campo] + delta));
+
+    if (campo === 'nucleoFamiliarTotal') {
+      actualizarFamilia(fam.id, sincronizarIntegrantesPorTotal(fam, siguienteValor));
+      return;
+    }
+
+    if (campo === 'cantidadNinos' || campo === 'cantidadAdultosMayores') {
+      actualizarFamilia(fam.id, sincronizarIntegrantesPorEtario(fam, campo, siguienteValor));
+      return;
+    }
+
     actualizarFamilia(fam.id, { [campo]: siguienteValor });
+  };
+
+  const aplicarIntegrantes = (
+    fam: FamiliaAfectadaItem,
+    nuevosIntegrantes: IntegranteFamiliaItem[]
+  ) => {
+    if (nuevosIntegrantes.length === 0) {
+      actualizarFamilia(fam.id, {
+        integrantes: [],
+        nucleoFamiliarTotal: contactoObligatorio ? 1 : 0,
+        cantidadNinos: 0,
+        cantidadAdultosMayores: 0,
+      });
+      return;
+    }
+    const resumen = resumirIntegrantesFamilia(nuevosIntegrantes);
+    actualizarFamilia(fam.id, {
+      integrantes: nuevosIntegrantes,
+      nucleoFamiliarTotal: resumen.total,
+      cantidadNinos: resumen.ninos,
+      cantidadAdultosMayores: resumen.adultosMayores,
+    });
+  };
+
+  const agregarIntegrante = (fam: FamiliaAfectadaItem) => {
+    const objetivo = Math.max(fam.nucleoFamiliarTotal, fam.integrantes?.length ?? 0) + 1;
+    actualizarFamilia(fam.id, sincronizarIntegrantesPorTotal(fam, objetivo));
+  };
+
+  const actualizarIntegrante = (
+    fam: FamiliaAfectadaItem,
+    index: number,
+    parche: Partial<IntegranteFamiliaItem>
+  ) => {
+    const actuales = fam.integrantes ?? [];
+    const actualizados = actuales.map((item, idx) =>
+      idx === index ? { ...item, ...parche } : item
+    );
+    aplicarIntegrantes(fam, actualizados);
+  };
+
+  const eliminarIntegrante = (fam: FamiliaAfectadaItem, index: number) => {
+    const actuales = fam.integrantes ?? [];
+    aplicarIntegrantes(
+      fam,
+      actuales.filter((_, idx) => idx !== index)
+    );
   };
 
   return (
@@ -291,6 +361,104 @@ export function FamiliasTerrenoSection({
                     {errores.personasElectrodependientes}
                   </p>
                 )}
+
+                <div className={styles.integrantesBox}>
+                  <div className={styles.integrantesHeader}>
+                    <span className={styles.infoLabel}>
+                      Integrantes del hogar (Sexo y Edad — SENAPRED)
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.btnAgregarIntegrante}
+                      disabled={disabled}
+                      onClick={() => agregarIntegrante(fam)}
+                    >
+                      <UserPlus size={16} aria-hidden="true" />
+                      <span>Agregar integrante</span>
+                    </button>
+                  </div>
+
+                  {(fam.integrantes?.length ?? 0) > 0 && (
+                    <>
+                      {(() => {
+                        const res = resumirIntegrantesFamilia(fam.integrantes);
+                        return (
+                          <div className={styles.integrantesResumenRow}>
+                            <Chip variant="info" size="sm">
+                              Adultas: {res.adultasH} H / {res.adultasM} M
+                            </Chip>
+                            <Chip variant="teal" size="sm">
+                              NNA (&lt;18): {res.nnaH} H / {res.nnaM} M
+                            </Chip>
+                          </div>
+                        );
+                      })()}
+
+                      <div className={styles.integrantesList}>
+                        {(fam.integrantes ?? []).map((intg, iIdx) => (
+                          <div
+                            key={intg.id || `int-${iIdx}`}
+                            className={styles.integranteRow}
+                          >
+                            <span className={styles.integranteIndex}>#{iIdx + 1}</span>
+                            <div
+                              className={styles.sexoToggleGroup}
+                              role="group"
+                              aria-label={`Sexo integrante #${iIdx + 1} Familia #${fIndex + 1}`}
+                            >
+                              {(['H', 'M'] as SexoPersona[]).map((sx) => (
+                                <button
+                                  key={sx}
+                                  type="button"
+                                  disabled={disabled}
+                                  aria-pressed={intg.sexo === sx}
+                                  onClick={() =>
+                                    actualizarIntegrante(fam, iIdx, { sexo: sx })
+                                  }
+                                  className={`${styles.sexoBtn} ${
+                                    intg.sexo === sx ? styles.sexoBtnActive : ''
+                                  }`.trim()}
+                                >
+                                  {sx === 'H' ? 'Hombre (H)' : 'Mujer (M)'}
+                                </button>
+                              ))}
+                            </div>
+
+                            <label className={styles.edadField}>
+                              <span className={styles.edadLabel}>Edad</span>
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                max={120}
+                                step={1}
+                                disabled={disabled}
+                                value={intg.edad}
+                                aria-label={`Edad integrante #${iIdx + 1} Familia #${fIndex + 1}`}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  const num = raw === '' ? 0 : Math.max(0, Math.min(120, Math.trunc(Number(raw) || 0)));
+                                  actualizarIntegrante(fam, iIdx, { edad: num });
+                                }}
+                                className={styles.edadInput}
+                              />
+                            </label>
+
+                            <button
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => eliminarIntegrante(fam, iIdx)}
+                              aria-label={`Quitar integrante #${iIdx + 1} Familia #${fIndex + 1}`}
+                              className={styles.btnQuitarIntegrante}
+                            >
+                              <Trash2 size={16} aria-hidden="true" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
 
                 <div className={styles.fieldGroup}>
                   <span className={styles.infoLabel}>

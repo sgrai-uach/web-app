@@ -3,6 +3,7 @@ import { formatearRut, validarRutChileno } from './rut';
 import type {
   EvaluacionTerrenoPrioridadForm,
   FamiliaAfectadaItem,
+  IntegranteFamiliaItem,
   NivelCompromisoVivienda,
   PrioridadIncidente,
 } from '@/types/offline';
@@ -122,6 +123,199 @@ function validarLimitesNucleoFamiliar(
   }
 }
 
+export const integranteFamiliaSchema = z.object({
+  id: z.string().trim().max(100).optional(),
+  sexo: z.enum(['H', 'M']),
+  edad: z.number().int().min(0).max(120),
+  clasificacionSenapred: z
+    .enum([
+      'AFECTADAS',
+      'AISLADAS',
+      'ALBERGADAS',
+      'DAMNIFICADAS',
+      'DAMNIFICADAS_LABORALES',
+      'DESAPARECIDAS',
+      'EVACUADAS',
+      'EXTRAVIADAS',
+      'FALLECIDAS',
+      'LESIONADAS',
+    ])
+    .optional(),
+});
+
+export function resumirIntegrantesFamilia(integrantes?: IntegranteFamiliaItem[]) {
+  const lista = Array.isArray(integrantes) ? integrantes : [];
+  let ninos = 0;
+  let adultosMayores = 0;
+  let adultasH = 0;
+  let adultasM = 0;
+  let nnaH = 0;
+  let nnaM = 0;
+
+  for (const item of lista) {
+    if (item.edad < 18) {
+      ninos += 1;
+      if (item.sexo === 'H') nnaH += 1;
+      else nnaM += 1;
+    } else {
+      if (item.edad >= 65) adultosMayores += 1;
+      if (item.sexo === 'H') adultasH += 1;
+      else adultasM += 1;
+    }
+  }
+
+  return {
+    total: lista.length,
+    ninos,
+    adultosMayores,
+    adultasH,
+    adultasM,
+    nnaH,
+    nnaM,
+  };
+}
+
+export const MAX_INTEGRANTES_SINCRONIZADOS = 500;
+
+export function crearIntegrantePorDefecto(
+  edad = 30,
+  prefijo = 'int'
+): IntegranteFamiliaItem {
+  return {
+    id: `${prefijo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    sexo: 'H',
+    edad,
+  };
+}
+
+function materializarIntegrantesDesdeContadores(
+  total: number,
+  cantidadNinos: number,
+  cantidadAdultosMayores: number
+): IntegranteFamiliaItem[] {
+  const limite = Math.max(0, Math.min(MAX_INTEGRANTES_SINCRONIZADOS, Math.trunc(total)));
+  const ninos = Math.max(0, Math.min(limite, Math.trunc(cantidadNinos)));
+  const mayores = Math.max(
+    0,
+    Math.min(limite - ninos, Math.trunc(cantidadAdultosMayores))
+  );
+  const adultos = Math.max(0, limite - ninos - mayores);
+
+  const lista: IntegranteFamiliaItem[] = [];
+  for (let i = 0; i < adultos; i++) lista.push(crearIntegrantePorDefecto(30));
+  for (let i = 0; i < ninos; i++) lista.push(crearIntegrantePorDefecto(10));
+  for (let i = 0; i < mayores; i++) lista.push(crearIntegrantePorDefecto(70));
+  return lista;
+}
+
+export function sincronizarIntegrantesPorTotal(
+  fam: FamiliaAfectadaItem,
+  nuevoTotal: number
+): Pick<
+  FamiliaAfectadaItem,
+  'integrantes' | 'nucleoFamiliarTotal' | 'cantidadNinos' | 'cantidadAdultosMayores'
+> {
+  const totalEntero = Math.max(0, Math.trunc(nuevoTotal));
+  const objetivo = Math.min(MAX_INTEGRANTES_SINCRONIZADOS, totalEntero);
+
+  if (objetivo === 0) {
+    return {
+      integrantes: [],
+      nucleoFamiliarTotal: 0,
+      cantidadNinos: 0,
+      cantidadAdultosMayores: 0,
+    };
+  }
+
+  const base =
+    Array.isArray(fam.integrantes) && fam.integrantes.length > 0
+      ? fam.integrantes.map((item) => ({ ...item }))
+      : materializarIntegrantesDesdeContadores(
+          Math.min(Math.max(0, fam.nucleoFamiliarTotal), objetivo),
+          fam.cantidadNinos,
+          fam.cantidadAdultosMayores
+        );
+
+  while (base.length < objetivo) {
+    base.push(crearIntegrantePorDefecto(30));
+  }
+
+  while (base.length > objetivo) {
+    let idxEliminar = -1;
+    for (let i = base.length - 1; i >= 0; i--) {
+      const edad = base[i]?.edad ?? 30;
+      if (edad >= 18 && edad < 65) {
+        idxEliminar = i;
+        break;
+      }
+    }
+    if (idxEliminar === -1) {
+      idxEliminar = base.length - 1;
+    }
+    base.splice(idxEliminar, 1);
+  }
+
+  const resumen = resumirIntegrantesFamilia(base);
+  return {
+    integrantes: base,
+    nucleoFamiliarTotal: totalEntero,
+    cantidadNinos: resumen.ninos,
+    cantidadAdultosMayores: resumen.adultosMayores,
+  };
+}
+
+export function sincronizarIntegrantesPorEtario(
+  fam: FamiliaAfectadaItem,
+  campo: 'cantidadNinos' | 'cantidadAdultosMayores',
+  nuevoValor: number
+): Partial<FamiliaAfectadaItem> {
+  const valorEntero = Math.max(0, Math.trunc(nuevoValor));
+  if (fam.nucleoFamiliarTotal <= 0) {
+    return { [campo]: valorEntero };
+  }
+
+  const base =
+    Array.isArray(fam.integrantes) && fam.integrantes.length > 0
+      ? fam.integrantes.map((item) => ({ ...item }))
+      : materializarIntegrantesDesdeContadores(
+          fam.nucleoFamiliarTotal,
+          fam.cantidadNinos,
+          fam.cantidadAdultosMayores
+        );
+
+  const esNinos = campo === 'cantidadNinos';
+  const actualesEnGrupo = base.filter((item) =>
+    esNinos ? item.edad < 18 : item.edad >= 65
+  ).length;
+  const diff = valorEntero - actualesEnGrupo;
+
+  if (diff > 0) {
+    let pendientes = diff;
+    for (let i = base.length - 1; i >= 0 && pendientes > 0; i--) {
+      const edad = base[i]?.edad ?? 30;
+      if (edad >= 18 && edad < 65) {
+        base[i] = { ...base[i]!, edad: esNinos ? 10 : 70 };
+        pendientes -= 1;
+      }
+    }
+  } else if (diff < 0) {
+    let pendientes = Math.abs(diff);
+    for (let i = base.length - 1; i >= 0 && pendientes > 0; i--) {
+      const edad = base[i]?.edad ?? 30;
+      const pertenece = esNinos ? edad < 18 : edad >= 65;
+      if (pertenece) {
+        base[i] = { ...base[i]!, edad: 30 };
+        pendientes -= 1;
+      }
+    }
+  }
+
+  return {
+    integrantes: base,
+    [campo]: valorEntero,
+  };
+}
+
 export const familiaAfectadaSchema = z
   .object({
     id: z.string().default(() => Math.random().toString(36).substring(2, 9)),
@@ -152,6 +346,7 @@ export const familiaAfectadaSchema = z
       .optional()
       .default('')
       .transform((val) => (val && validarRutChileno(val) ? formatearRut(val, false) : val)),
+    integrantes: z.array(integranteFamiliaSchema).max(500).optional(),
   })
   .superRefine((data, ctx) => {
     validarLimitesNucleoFamiliar(data, ctx);
@@ -176,7 +371,8 @@ export function esFamiliaVaciaPlaceholder(fam: FamiliaAfectadaItem): boolean {
     !(fam.referencia?.trim()) &&
     !(fam.contactoNombre?.trim()) &&
     !(fam.contactoTelefono?.trim()) &&
-    !(fam.contactoRut?.trim())
+    !(fam.contactoRut?.trim()) &&
+    (fam.integrantes?.length ?? 0) === 0
   );
 }
 

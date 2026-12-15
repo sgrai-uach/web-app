@@ -150,6 +150,27 @@ export type NivelCompromisoVivienda =
   | 'MODERADO'
   | 'GRAVE_INHABITABLE';
 
+export type SexoPersona = 'H' | 'M';
+
+export type ClasificacionAfectacionPersonaSenapred =
+  | 'AFECTADAS'
+  | 'AISLADAS'
+  | 'ALBERGADAS'
+  | 'DAMNIFICADAS'
+  | 'DAMNIFICADAS_LABORALES'
+  | 'DESAPARECIDAS'
+  | 'EVACUADAS'
+  | 'EXTRAVIADAS'
+  | 'FALLECIDAS'
+  | 'LESIONADAS';
+
+export interface IntegranteFamiliaItem {
+  id?: string;
+  sexo: SexoPersona;
+  edad: number;
+  clasificacionSenapred?: ClasificacionAfectacionPersonaSenapred;
+}
+
 export interface FamiliaAfectadaItem {
   id: string;
   referencia?: string; // Ej: "Familia Pérez", "Casa 2", "Depto 201"
@@ -163,6 +184,7 @@ export interface FamiliaAfectadaItem {
   contactoNombre?: string;
   contactoTelefono?: string;
   contactoRut?: string;
+  integrantes?: IntegranteFamiliaItem[];
 }
 
 export interface EvaluacionTerrenoPrioridadForm {

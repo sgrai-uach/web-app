@@ -17,6 +17,7 @@ import type {
   CalcularPrioridadPayload,
   EvaluacionTerrenoPrioridadForm,
   EvaluadorReporteTerreno,
+  IntegranteFamiliaItem,
   MisionLocal,
   NivelCompromisoVivienda,
   PrioridadIncidente,
@@ -200,6 +201,26 @@ export function obtenerReportesPrioridadMision(
               typeof (f.contactoRut ?? f.contacto_rut) === 'string'
                 ? String(f.contactoRut ?? f.contacto_rut)
                 : '',
+            integrantes: Array.isArray(f.integrantes)
+              ? (f.integrantes as Record<string, unknown>[])
+                  .filter(
+                    (it) =>
+                      it &&
+                      (it.sexo === 'H' || it.sexo === 'M') &&
+                      typeof it.edad === 'number'
+                  )
+                  .map((it) => ({
+                    ...(typeof it.id === 'string' ? { id: it.id } : {}),
+                    sexo: it.sexo as 'H' | 'M',
+                    edad: Math.max(0, Math.min(120, Math.trunc(Number(it.edad)))),
+                    ...(typeof it.clasificacionSenapred === 'string'
+                      ? {
+                          clasificacionSenapred:
+                            it.clasificacionSenapred as IntegranteFamiliaItem['clasificacionSenapred'],
+                        }
+                      : {}),
+                  }))
+              : undefined,
           }))
         : [
             {
