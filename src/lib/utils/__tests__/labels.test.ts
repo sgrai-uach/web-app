@@ -16,6 +16,13 @@ describe('labels — Mapeo estricto a lenguaje natural y respaldo seguro', () =>
     expect(formatearEtiquetaSegura('COMPLETADA', ETIQUETAS_ESTADO)).toBe('Finalizada');
   });
 
+  it('mapea los estados del ciclo de incidente con tildes correctas (HU-86)', () => {
+    expect(formatearEtiquetaSegura('REPORTADO', ETIQUETAS_ESTADO)).toBe('Reportado');
+    expect(formatearEtiquetaSegura('VERIFICANDO', ETIQUETAS_ESTADO)).toBe('Verificando');
+    expect(formatearEtiquetaSegura('EN_ATENCION', ETIQUETAS_ESTADO)).toBe('En atención');
+    expect(formatearEtiquetaSegura('RESUELTO', ETIQUETAS_ESTADO)).toBe('Resuelto');
+  });
+
   it('mapea prioridades a lenguaje natural', () => {
     expect(formatearEtiquetaSegura('CRITICA', ETIQUETAS_PRIORIDAD)).toBe('Crítica');
     expect(formatearEtiquetaSegura('ALTA', ETIQUETAS_PRIORIDAD)).toBe('Alta');

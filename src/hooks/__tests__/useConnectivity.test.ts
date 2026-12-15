@@ -88,7 +88,14 @@ describe('useConnectivity hook', () => {
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ message: 'Conflict' }), { status: 409 }));
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            message: 'La misión se encuentra DESPACHADA y pendiente de aceptación por la patrulla.',
+          }),
+          { status: 409 }
+        )
+      );
 
     const { result } = renderHook(() => useConnectivity());
     await act(async () => {
@@ -99,6 +106,67 @@ describe('useConnectivity hook', () => {
     expect(ejecutorResultado).toBe(false);
     expect(offlineQueue.guardarMisionLocal).not.toHaveBeenCalled();
     expect(offlineQueue.eliminarAccionOutbox).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it('HU-86: descarta ACTUALIZAR_TIPOLOGIA y emite sgrai:sync-error cuando el 409 indica incidente RESUELTO', async () => {
+    const misionId = '60000000-0000-4000-8000-000000000186';
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+      id: misionId,
+      incidenteId: '50000000-0000-4000-8000-000000000186',
+      codigoIncidente: 'INC-2026-0186',
+      tipologia: 'Inundación',
+      direccion: 'Valdivia',
+      prioridad: 'ALTA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-12-01T00:00:00Z',
+      actualizadoEn: '2026-12-01T00:00:00Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: { tipologiaEvaluada: true },
+    });
+    vi.mocked(offlineQueue.obtenerMisionesLocales).mockResolvedValue([]);
+
+    let ejecutorResultado = true;
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (ejecutor) => {
+      ejecutorResultado = await ejecutor({
+        id: 'act-tip-resuelto',
+        tipo: 'ACTUALIZAR_TIPOLOGIA',
+        url: '/api/incidentes/50000000-0000-4000-8000-000000000186/tipologia',
+        metodo: 'PATCH',
+        payload: {
+          misionId,
+          tipoIncidenteId: '40000000-0000-4000-8000-000000000001',
+          justificacion: 'Motivo',
+        },
+        timestamp: new Date().toISOString(),
+        intentos: 0,
+      });
+      return { total: 1, exitosas: ejecutorResultado ? 1 : 0, fallidas: ejecutorResultado ? 0 : 1 };
+    });
+
+    const syncErrorSpy = vi.fn();
+    window.addEventListener('sgrai:sync-error', syncErrorSpy as EventListener);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          message: 'El incidente ya se encuentra en estado RESUELTO y no acepta cambios.',
+        }),
+        { status: 409 }
+      )
+    );
+
+    const { result } = renderHook(() => useConnectivity());
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(ejecutorResultado).toBe(true);
+    expect(offlineQueue.eliminarAccionOutbox).toHaveBeenCalledWith('act-tip-resuelto');
+    expect(offlineQueue.guardarMisionLocal).toHaveBeenCalled();
+    expect(obtenerDetalleMision).toHaveBeenCalledWith(misionId);
+    expect(syncErrorSpy).toHaveBeenCalledTimes(1);
+
+    window.removeEventListener('sgrai:sync-error', syncErrorSpy as EventListener);
     fetchSpy.mockRestore();
   });
 
@@ -404,15 +472,120 @@ describe('useConnectivity hook', () => {
 
     expect(ejecutorResultado).toBe(true);
     expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledTimes(1);
+    const misionGuardada = vi.mocked(offlineQueue.guardarMisionLocal).mock.calls[0]?.[0];
+    expect(misionGuardada).toEqual(
+      expect.objectContaining({
+        prioridad: 'MEDIA',
+        sincronizacionPendiente: false,
+      })
+    );
+    expect(misionGuardada?.datosAdicionales?.reportesPrioridad).toBeUndefined();
+    expect(obtenerDetalleMision).toHaveBeenCalledWith(
+      '60000000-0000-4000-8000-000000000001'
+    );
+    fetchSpy.mockRestore();
+  });
+
+  it('HU-86: AJUSTAR_PRIORIDAD ante 409 revierte caché local/IndexedDB, limpia localStorage, reconcilia y emite sgrai:sync-error', async () => {
+    const misionId = '60000000-0000-4000-8000-000000000286';
+    localStorage.setItem(
+      'sgrai_evaluaciones_mision_v1',
+      JSON.stringify({
+        [misionId]: {
+          prioridadEvaluada: true,
+          prioridadSugerida: 'ALTA',
+          justificacionPrioridad: 'Justificación optimista',
+          versionReportePrioridad: 2,
+          ultimoReportePrioridad: { versionReporte: 2, sincronizado: false },
+          reportesPrioridad: [{ versionReporte: 2, sincronizado: false }],
+        },
+      })
+    );
+
+    vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
+      id: misionId,
+      incidenteId: '50000000-0000-4000-8000-000000000286',
+      codigoIncidente: 'INC-2026-0286',
+      tipologia: 'Inundación',
+      direccion: 'Valdivia',
+      prioridad: 'CRITICA',
+      estado: 'EN_CURSO',
+      fechaDespacho: '2026-12-01T00:00:00Z',
+      actualizadoEn: '2026-12-01T00:00:00Z',
+      sincronizacionPendiente: true,
+      datosAdicionales: {
+        prioridadEvaluada: true,
+        prioridadSugerida: 'ALTA',
+        justificacionPrioridad: 'Justificación optimista',
+        versionReportePrioridad: 2,
+        ultimoReportePrioridad: { versionReporte: 2, sincronizado: false },
+        reportesPrioridad: [
+          { versionReporte: 1, prioridadAsignada: 'MEDIA', sincronizado: true },
+          { versionReporte: 2, prioridadAsignada: 'CRITICA', sincronizado: false },
+        ],
+      },
+    });
+    vi.mocked(offlineQueue.obtenerMisionesLocales).mockResolvedValue([]);
+    vi.mocked(obtenerDetalleMision).mockResolvedValue({
+      id: misionId,
+      prioridad: 'MEDIA',
+      estado: 'EN_CURSO',
+    } as never);
+
+    let ejecutorResultado = false;
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (ejecutor) => {
+      ejecutorResultado = await ejecutor({
+        id: 'act-prio-resuelto',
+        tipo: 'AJUSTAR_PRIORIDAD',
+        url: '/api/incidentes/50000000-0000-4000-8000-000000000286/prioridad',
+        metodo: 'PATCH',
+        payload: { misionId, prioridad: 'CRITICA' },
+        timestamp: new Date().toISOString(),
+        intentos: 0,
+      });
+      return { total: 1, exitosas: ejecutorResultado ? 1 : 0, fallidas: ejecutorResultado ? 0 : 1 };
+    });
+
+    const syncErrorSpy = vi.fn();
+    window.addEventListener('sgrai:sync-error', syncErrorSpy as EventListener);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          message: 'El incidente ya se encuentra en estado RESUELTO y no acepta cambios.',
+        }),
+        { status: 409 }
+      )
+    );
+
+    const { result } = renderHook(() => useConnectivity());
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(ejecutorResultado).toBe(true);
+    expect(obtenerDetalleMision).toHaveBeenCalledWith(misionId);
     expect(offlineQueue.guardarMisionLocal).toHaveBeenCalledWith(
       expect.objectContaining({
         prioridad: 'MEDIA',
         sincronizacionPendiente: false,
-        datosAdicionales: expect.objectContaining({
-          reportesPrioridad: [expect.objectContaining({ sincronizado: false })],
-        }),
       })
     );
+    const guardada = vi.mocked(offlineQueue.guardarMisionLocal).mock.calls[0]?.[0];
+    expect(guardada?.datosAdicionales?.prioridadEvaluada).toBeUndefined();
+    expect(guardada?.datosAdicionales?.versionReportePrioridad).toBeUndefined();
+    expect(guardada?.datosAdicionales?.reportesPrioridad).toEqual([
+      expect.objectContaining({ versionReporte: 1, prioridadAsignada: 'MEDIA', sincronizado: true }),
+    ]);
+
+    const cacheActualizada = JSON.parse(
+      localStorage.getItem('sgrai_evaluaciones_mision_v1') || '{}'
+    );
+    expect(cacheActualizada[misionId]?.prioridadEvaluada).toBeUndefined();
+    expect(cacheActualizada[misionId]?.reportesPrioridad).toBeUndefined();
+    expect(syncErrorSpy).toHaveBeenCalledTimes(1);
+
+    window.removeEventListener('sgrai:sync-error', syncErrorSpy as EventListener);
+    localStorage.removeItem('sgrai_evaluaciones_mision_v1');
     fetchSpy.mockRestore();
   });
 

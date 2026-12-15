@@ -312,7 +312,23 @@ export function useConnectivity() {
             } catch {
               esConflictoTerminal = true;
             }
-          } else if (accion.tipo !== 'ACTUALIZAR_TIPOLOGIA') {
+          } else if (accion.tipo === 'ACTUALIZAR_TIPOLOGIA') {
+            // Solo se mantiene en cola si el servidor indica que la misión aún
+            // está pendiente de aceptación (DESPACHADA); conflictos por incidente
+            // cerrado/resuelto o cualquier otro conflicto son terminales.
+            try {
+              const errJson = await res.clone().json();
+              const msg = typeof errJson?.message === 'string' ? errJson.message : '';
+              const esPendienteAceptacion =
+                /DESPACHADA/i.test(msg) ||
+                /pendiente\s+de\s+aceptaci[oó]n|debe\s+ser\s+aceptada|a[uú]n\s+no\s+.*aceptada/i.test(
+                  msg
+                );
+              esConflictoTerminal = !esPendienteAceptacion;
+            } catch {
+              esConflictoTerminal = true;
+            }
+          } else {
             esConflictoTerminal = true;
           }
         }
@@ -380,7 +396,37 @@ export function useConnectivity() {
                 await eliminarAccionOutbox(accion.id);
               }
               if (targetMisionId) {
-                await obtenerDetalleMision(targetMisionId);
+                try {
+                  await obtenerDetalleMision(targetMisionId);
+                } catch {
+                  // Ignorar fallo de reconciliación remota
+                }
+              }
+              let mensajeError = '';
+              try {
+                const errJson = (await res.clone().json()) as {
+                  message?: unknown;
+                  error?: unknown;
+                } | null;
+                if (typeof errJson?.message === 'string') {
+                  mensajeError = errJson.message;
+                } else if (typeof errJson?.error === 'string') {
+                  mensajeError = errJson.error;
+                }
+              } catch {
+                // Sin cuerpo JSON legible
+              }
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                  new CustomEvent('sgrai:sync-error', {
+                    detail: {
+                      tipo: accion.tipo,
+                      misionId: targetMisionId,
+                      status: res.status,
+                      mensaje: mensajeError,
+                    },
+                  })
+                );
               }
             } catch {
               // Ignorar fallos al refrescar estado real
@@ -399,6 +445,16 @@ export function useConnectivity() {
                 const todas = await obtenerMisionesLocales();
                 local = todas.find((m) => m.incidenteId === incidenteId);
               }
+              const targetMisionId = local?.id || misionId;
+              let detalleServidor: Awaited<ReturnType<typeof obtenerDetalleMision>> | undefined;
+              if ((esConflictoTerminal || esErrorIrrecuperable) && targetMisionId) {
+                try {
+                  detalleServidor = await obtenerDetalleMision(targetMisionId);
+                } catch {
+                  // Si falla la consulta remota, se aplica rollback con la información local disponible
+                }
+              }
+
               if (local) {
                 let prioridadServidor = local.prioridad;
                 if (esExito) {
@@ -410,28 +466,148 @@ export function useConnectivity() {
                   } catch {
                     // Ignorar si no hay JSON
                   }
+                } else if (detalleServidor && typeof detalleServidor.prioridad === 'string') {
+                  prioridadServidor = detalleServidor.prioridad;
+                } else {
+                  const reportesLista = Array.isArray(local.datosAdicionales?.reportesPrioridad)
+                    ? (local.datosAdicionales.reportesPrioridad as Array<Record<string, unknown>>)
+                    : [];
+                  const sincronizados = reportesLista.filter((rep) => rep.sincronizado === true);
+                  const ultimoSincronizado = sincronizados[sincronizados.length - 1];
+                  if (typeof ultimoSincronizado?.prioridadAsignada === 'string') {
+                    prioridadServidor = ultimoSincronizado.prioridadAsignada;
+                  } else if (
+                    typeof local.datosAdicionales?.prioridadSugerida === 'string' &&
+                    local.datosAdicionales.prioridadEvaluada === true &&
+                    reportesLista.some((rep) => rep.sincronizado === false)
+                  ) {
+                    prioridadServidor = local.datosAdicionales.prioridadSugerida;
+                  }
                 }
+
                 const reportesPrevios = Array.isArray(local.datosAdicionales?.reportesPrioridad)
-                  ? (local.datosAdicionales.reportesPrioridad as Array<Record<string, unknown>>).map(
-                    (rep) => ({
-                      ...rep,
-                      sincronizado: esExito ? true : rep.sincronizado,
-                    })
-                  )
+                  ? esExito
+                    ? (local.datosAdicionales.reportesPrioridad as Array<Record<string, unknown>>).map(
+                        (rep) => ({
+                          ...rep,
+                          sincronizado: true,
+                        })
+                      )
+                    : (local.datosAdicionales.reportesPrioridad as Array<Record<string, unknown>>).filter(
+                        (rep) => rep.sincronizado === true
+                      )
                   : local.datosAdicionales?.reportesPrioridad;
 
-                await guardarMisionLocal({
-                  ...local,
-                  prioridad: prioridadServidor,
-                  sincronizacionPendiente: false,
-                  actualizadoEn: new Date().toISOString(),
-                  datosAdicionales: {
-                    ...local.datosAdicionales,
-                    ...(reportesPrevios !== undefined
-                      ? { reportesPrioridad: reportesPrevios }
-                      : {}),
-                  },
-                });
+                if (esExito) {
+                  await guardarMisionLocal({
+                    ...local,
+                    prioridad: prioridadServidor,
+                    sincronizacionPendiente: false,
+                    actualizadoEn: new Date().toISOString(),
+                    datosAdicionales: {
+                      ...local.datosAdicionales,
+                      ...(reportesPrevios !== undefined
+                        ? { reportesPrioridad: reportesPrevios }
+                        : {}),
+                    },
+                  });
+                } else {
+                  const datosRestaurados: Record<string, unknown> = {
+                    ...(local.datosAdicionales || {}),
+                  };
+                  delete datosRestaurados.prioridadEvaluada;
+                  delete datosRestaurados.prioridadSugerida;
+                  delete datosRestaurados.justificacionPrioridad;
+                  delete datosRestaurados.versionReportePrioridad;
+                  delete datosRestaurados.ultimoReportePrioridad;
+                  if (reportesPrevios !== undefined) {
+                    if (Array.isArray(reportesPrevios) && reportesPrevios.length > 0) {
+                      datosRestaurados.reportesPrioridad = reportesPrevios;
+                      datosRestaurados.ultimoReportePrioridad =
+                        reportesPrevios[reportesPrevios.length - 1];
+                    } else {
+                      delete datosRestaurados.reportesPrioridad;
+                    }
+                  }
+                  await guardarMisionLocal({
+                    ...local,
+                    prioridad: prioridadServidor,
+                    sincronizacionPendiente: false,
+                    actualizadoEn: new Date().toISOString(),
+                    datosAdicionales: datosRestaurados,
+                  });
+                }
+              }
+
+              if (esConflictoTerminal || esErrorIrrecuperable) {
+                if (targetMisionId && typeof window !== 'undefined' && window.localStorage) {
+                  try {
+                    const rawCache = window.localStorage.getItem(
+                      'sgrai_evaluaciones_mision_v1'
+                    );
+                    if (rawCache) {
+                      const parsedCache = JSON.parse(rawCache) as Record<
+                        string,
+                        Record<string, unknown>
+                      >;
+                      const entrada = parsedCache[targetMisionId];
+                      if (entrada) {
+                        delete entrada.prioridadEvaluada;
+                        delete entrada.prioridadSugerida;
+                        delete entrada.justificacionPrioridad;
+                        delete entrada.versionReportePrioridad;
+                        delete entrada.ultimoReportePrioridad;
+                        if (Array.isArray(entrada.reportesPrioridad)) {
+                          const restantes = (
+                            entrada.reportesPrioridad as Array<Record<string, unknown>>
+                          ).filter((rep) => rep.sincronizado === true);
+                          if (restantes.length > 0) {
+                            entrada.reportesPrioridad = restantes;
+                            entrada.ultimoReportePrioridad =
+                              restantes[restantes.length - 1];
+                          } else {
+                            delete entrada.reportesPrioridad;
+                          }
+                        }
+                        window.localStorage.setItem(
+                          'sgrai_evaluaciones_mision_v1',
+                          JSON.stringify(parsedCache)
+                        );
+                      }
+                    }
+                  } catch {
+                    // Ignorar errores de localStorage
+                  }
+                }
+                if (typeof eliminarAccionOutbox === 'function') {
+                  await eliminarAccionOutbox(accion.id);
+                }
+                let mensajeError = '';
+                try {
+                  const errJson = (await res.clone().json()) as {
+                    message?: unknown;
+                    error?: unknown;
+                  } | null;
+                  if (typeof errJson?.message === 'string') {
+                    mensajeError = errJson.message;
+                  } else if (typeof errJson?.error === 'string') {
+                    mensajeError = errJson.error;
+                  }
+                } catch {
+                  // Sin cuerpo JSON legible
+                }
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('sgrai:sync-error', {
+                      detail: {
+                        tipo: accion.tipo,
+                        misionId: targetMisionId,
+                        status: res.status,
+                        mensaje: mensajeError,
+                      },
+                    })
+                  );
+                }
               }
             } catch {
               // Ignorar fallos de persistencia secundaria

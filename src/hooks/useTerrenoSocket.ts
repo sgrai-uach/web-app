@@ -7,6 +7,7 @@ import {
   conectarSocketTerreno,
   desconectarSocketTerreno,
 } from '@/lib/socket/terrenoSocket';
+import { normalizarIncidenteActualizado } from '@/lib/utils/incidenteSocket';
 
 /**
  * Hook para la sincronización reactiva en tiempo real vía Socket.io para personal de terreno.
@@ -82,6 +83,22 @@ export function useTerrenoSocket(): void {
       }
     };
 
+    const manejarIncidenteActualizado = (data?: unknown) => {
+      const incidente = normalizarIncidenteActualizado(data);
+      if (!incidente) return;
+      manejarSincronizacionMision(incidente);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('sgrai:incidente-actualizado', { detail: incidente })
+        );
+        if (incidente.nuevoEstado === 'RESUELTO') {
+          window.dispatchEvent(
+            new CustomEvent('sgrai:incidente-resuelto', { detail: incidente })
+          );
+        }
+      }
+    };
+
     // `NotificacionesTerrenoContext` procesa `prevencion:actualizada` y emite `sgrai:mision-sincronizada`
     // tras persistir en IndexedDB cuando el payload corresponde a esta patrulla.
     // Aquí mantenemos únicamente la suscripción a `recurso:actualizado` (CA-6) y eventos de misión.
@@ -112,7 +129,7 @@ export function useTerrenoSocket(): void {
     socket.on('patrulla:desactivada', manejarDesactivacion);
     socket.on('cuadrilla:desactivada', manejarDesactivacion);
     socket.on('mision:actualizada', manejarMisionActualizada);
-    socket.on('incidente:actualizado', manejarSincronizacionMision);
+    socket.on('incidente:actualizado', manejarIncidenteActualizado);
     socket.on('patrulla:actualizada', manejarSincronizacionMision);
     socket.on('cuadrilla:actualizada', manejarSincronizacionMision);
     socket.on('patrulla:liberada', manejarSincronizacionMision);
@@ -129,7 +146,7 @@ export function useTerrenoSocket(): void {
       socket.off('patrulla:desactivada', manejarDesactivacion);
       socket.off('cuadrilla:desactivada', manejarDesactivacion);
       socket.off('mision:actualizada', manejarMisionActualizada);
-      socket.off('incidente:actualizado', manejarSincronizacionMision);
+      socket.off('incidente:actualizado', manejarIncidenteActualizado);
       socket.off('patrulla:actualizada', manejarSincronizacionMision);
       socket.off('cuadrilla:actualizada', manejarSincronizacionMision);
       socket.off('patrulla:liberada', manejarSincronizacionMision);
