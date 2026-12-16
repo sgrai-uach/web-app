@@ -18400,7 +18400,11 @@ export interface components {
         IntegranteFamilia: {
             id?: string;
             sexo: components["schemas"]["SexoPersona"];
-            edad: number | null;
+            /**
+             * @description Edad de la persona en años cumplidos (0 a 120; menores de 18 cuentan como NNA*).
+             * @example 32
+             */
+            edad: number;
             clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
         };
         /**
@@ -27688,6 +27692,13 @@ export interface components {
             observacionesSociales?: string | null;
             /** @description Desglose de integrantes del hogar con sexo (H/M), edad y clasificación SENAPRED opcional para alimentar el Informe ALFA */
             integrantes?: components["schemas"]["IntegranteFamilia"][];
+            /** @description Desglose por familia/hogar cuando el expediente FIBE abarca múltiples familias */
+            familias?: components["schemas"]["FamiliaFibeIntegrantesInput"][];
+        };
+        FamiliaFibeIntegrantesInput: {
+            id?: string;
+            referencia?: string;
+            integrantes: components["schemas"]["IntegranteFamilia"][];
         };
         AdjuntoCreadoResponse: {
             /**

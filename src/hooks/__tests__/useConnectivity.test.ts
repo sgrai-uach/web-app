@@ -2086,4 +2086,60 @@ describe('useConnectivity hook', () => {
     vi.unstubAllGlobals();
   });
 
+  it('sincroniza desde outbox offline preservando familias[].integrantes en AJUSTAR_PRIORIDAD (BUG-H46-PWA-04)', async () => {
+    const integrantesPayload = [
+      { id: 'int-1', sexo: 'H', edad: 34 },
+      { id: 'int-2', sexo: 'M', edad: 8 },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ message: 'OK', data: { prioridad: 'ALTA' } }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    let procesada = false;
+    vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (ejecutor) => {
+      procesada = await ejecutor({
+        id: 'acc-prio-h46',
+        tipo: 'AJUSTAR_PRIORIDAD',
+        url: '/api/incidentes/inc-h46/prioridad',
+        metodo: 'PATCH',
+        timestamp: '2026-12-15T10:00:00.000Z',
+        intentos: 0,
+        payload: {
+          incidenteId: 'inc-h46',
+          prioridadAsignada: 'ALTA',
+          familias: [
+            {
+              id: 'fam-1',
+              nucleoFamiliarTotal: 2,
+              cantidadNinos: 1,
+              cantidadAdultosMayores: 0,
+              personasDiscapacitadas: 0,
+              personasElectrodependientes: 0,
+              mascotasAfectadas: 0,
+              nivelCompromisoVivienda: 'MODERADO',
+              integrantes: integrantesPayload,
+            },
+          ],
+        },
+      });
+      return { total: 1, exitosas: 1, fallidas: 0 };
+    });
+
+    const { result } = renderHook(() => useConnectivity());
+
+    await act(async () => {
+      await result.current.sincronizar();
+    });
+
+    expect(procesada).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const bodyEnviado = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body ?? '{}'));
+    expect(bodyEnviado.familias?.[0]?.integrantes).toEqual(integrantesPayload);
+
+    vi.unstubAllGlobals();
+  });
+
 });

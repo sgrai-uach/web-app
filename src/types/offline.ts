@@ -150,26 +150,12 @@ export type NivelCompromisoVivienda =
   | 'MODERADO'
   | 'GRAVE_INHABITABLE';
 
-export type SexoPersona = 'H' | 'M';
+export type SexoPersona = components['schemas']['SexoPersona'];
 
 export type ClasificacionAfectacionPersonaSenapred =
-  | 'AFECTADAS'
-  | 'AISLADAS'
-  | 'ALBERGADAS'
-  | 'DAMNIFICADAS'
-  | 'DAMNIFICADAS_LABORALES'
-  | 'DESAPARECIDAS'
-  | 'EVACUADAS'
-  | 'EXTRAVIADAS'
-  | 'FALLECIDAS'
-  | 'LESIONADAS';
+  components['schemas']['ClasificacionAfectacionPersonaSenapred'];
 
-export interface IntegranteFamiliaItem {
-  id?: string;
-  sexo: SexoPersona;
-  edad: number;
-  clasificacionSenapred?: ClasificacionAfectacionPersonaSenapred;
-}
+export type IntegranteFamiliaItem = components['schemas']['IntegranteFamilia'];
 
 export interface FamiliaAfectadaItem {
   id: string;

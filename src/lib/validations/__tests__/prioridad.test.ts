@@ -1,10 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import {
   VALORES_INICIALES_EVALUACION_PRIORIDAD,
+  MAX_INTEGRANTES_SINCRONIZADOS,
   asignarPrioridadSchema,
   calcularPrioridadSugerida,
   esFamiliaVaciaPlaceholder,
   familiaAfectadaSchema,
+  hidratarFamiliaConIntegrantes,
+  normalizarFamiliasTerreno,
+  sincronizarIntegrantesPorEtario,
+  sincronizarIntegrantesPorTotal,
   validarCoherenciaFamiliaTerreno,
 } from '../prioridad';
 import { validarRutChileno, formatearRut } from '../rut';
@@ -312,6 +317,59 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
           mascotasAfectadas: 1,
         })
       ).toBe(false);
+    });
+  });
+
+  describe('Sincronización y validación cruzada de integrantes (BUG-H46-PWA-01..03)', () => {
+    const famBase = VALORES_INICIALES_EVALUACION_PRIORIDAD.familias[0];
+
+    it('tope homologado a 500 en sincronizarIntegrantesPorTotal y rechazo de inconsistencias en schema/coherencia', () => {
+      const sinc = sincronizarIntegrantesPorTotal(famBase, 505);
+      expect(sinc.nucleoFamiliarTotal).toBe(MAX_INTEGRANTES_SINCRONIZADOS);
+      expect(sinc.integrantes).toHaveLength(MAX_INTEGRANTES_SINCRONIZADOS);
+      expect(
+        familiaAfectadaSchema.safeParse({ ...famBase, ...sinc }).success
+      ).toBe(true);
+
+      const desalineada = {
+        ...famBase,
+        nucleoFamiliarTotal: 4,
+        cantidadNinos: 0,
+        integrantes: [{ id: 'i1', sexo: 'M' as const, edad: 10 }],
+      };
+      expect(familiaAfectadaSchema.safeParse(desalineada).success).toBe(false);
+      expect(validarCoherenciaFamiliaTerreno(desalineada).nucleoFamiliarTotal).toBeDefined();
+
+      const etario = sincronizarIntegrantesPorEtario(
+        { ...famBase, ...sincronizarIntegrantesPorTotal(famBase, 2) },
+        'cantidadNinos',
+        1
+      );
+      expect(etario.integrantes?.filter((i) => i.edad < 18)).toHaveLength(1);
+    });
+
+    it('hidratarFamiliaConIntegrantes materializa filas faltantes y normalizarFamiliasTerreno sanitiza nulls', () => {
+      const hidratada = hidratarFamiliaConIntegrantes({
+        ...famBase,
+        nucleoFamiliarTotal: 3,
+      });
+      expect(hidratada.integrantes).toHaveLength(3);
+
+      const normalizadas = normalizarFamiliasTerreno([
+        {
+          id: 'fam-1',
+          nucleoFamiliarTotal: 1,
+          contactoNombre: null,
+          integrantes: [
+            { id: 'int-1', sexo: 'M', edad: null },
+            { id: 'int-2', sexo: 'H', edad: 28 },
+          ],
+        },
+      ]);
+      expect(normalizadas[0]?.contactoNombre).toBe('');
+      expect(normalizadas[0]?.integrantes).toEqual([
+        { id: 'int-2', sexo: 'H', edad: 28 },
+      ]);
     });
   });
 });

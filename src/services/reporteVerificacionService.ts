@@ -5,7 +5,10 @@ import {
 } from '@/services/offlineQueue';
 import { obtenerCoordenadasOpcionales } from '@/services/misionesService';
 import { formatearRut, validarRutChileno } from '@/lib/validations/rut';
-import { esFamiliaVaciaPlaceholder } from '@/lib/validations/prioridad';
+import {
+  esFamiliaVaciaPlaceholder,
+  normalizarFamiliasTerreno,
+} from '@/lib/validations/prioridad';
 import {
   crearReporteVerificacionSchema,
   DICTAMENES_ATENCION,
@@ -18,7 +21,6 @@ import type {
   DictamenAtencion,
   EstadoTerrenoVerificacion,
   EvaluadorReporteTerreno,
-  FamiliaAfectadaItem,
   MisionLocal,
   ReporteVerificacionTerrenoLocal,
 } from '@/types/offline';
@@ -118,19 +120,21 @@ export function obtenerReporteVerificacionMision(
         cierreRemoto.evaluacion && typeof cierreRemoto.evaluacion === 'object'
           ? (cierreRemoto.evaluacion as Record<string, unknown>)
           : undefined;
-      const familiasRemotas = Array.isArray(detallesEval?.familias)
-        ? (detallesEval.familias as FamiliaAfectadaItem[])
+      const familiasCrudas = Array.isArray(detallesEval?.familias)
+        ? detallesEval.familias
         : Array.isArray(cierreRemoto.familias)
-          ? (cierreRemoto.familias as FamiliaAfectadaItem[])
+          ? cierreRemoto.familias
           : Array.isArray(evalObj?.familias)
-            ? (evalObj.familias as FamiliaAfectadaItem[])
+            ? evalObj.familias
             : Array.isArray(
                   (mision.datosAdicionales.reporteVerificacion as Record<string, unknown> | undefined)
                     ?.familias
                 )
-              ? ((mision.datosAdicionales.reporteVerificacion as Record<string, unknown>)
-                  .familias as FamiliaAfectadaItem[])
+              ? (mision.datosAdicionales.reporteVerificacion as Record<string, unknown>).familias
               : undefined;
+      const familiasRemotas = familiasCrudas
+        ? normalizarFamiliasTerreno(familiasCrudas)
+        : undefined;
 
       return {
         id: typeof cierreRemoto.id === 'string' ? cierreRemoto.id : undefined,

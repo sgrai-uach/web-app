@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Users,
   Baby,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Chip } from '@/components/ui/Chip';
 import {
+  MAX_INTEGRANTES_SINCRONIZADOS,
   NIVELES_COMPROMISO_VIVIENDA,
   calcularLimitesFamilia,
   crearIntegrantePorDefecto,
@@ -61,7 +62,10 @@ function obtenerRangoContadorFamilia(
 
   switch (campo) {
     case 'nucleoFamiliarTotal':
-      return { min: Math.max(contactoObligatorio ? 1 : 0, minimoNucleo), max: 999 };
+      return {
+        min: Math.max(contactoObligatorio ? 1 : 0, minimoNucleo),
+        max: MAX_INTEGRANTES_SINCRONIZADOS,
+      };
     case 'cantidadNinos':
       return { min: 0, max: fam.cantidadNinos + cupoEtarioDisponible };
     case 'cantidadAdultosMayores':
@@ -87,6 +91,14 @@ export function FamiliasTerrenoSection({
   disabled = false,
   permitirListaVacia = false,
 }: FamiliasTerrenoSectionProps) {
+  const [borradoresEdad, setBorradoresEdad] = useState<Record<string, string>>({});
+
+  const obtenerMinimoIntegrantes = (fam: FamiliaAfectadaItem): number =>
+    Math.max(
+      contactoObligatorio ? 1 : 0,
+      fam.personasDiscapacitadas,
+      fam.personasElectrodependientes
+    );
   const agregarFamilia = () => {
     const nueva: FamiliaAfectadaItem = {
       id: `fam-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -162,7 +174,10 @@ export function FamiliasTerrenoSection({
   };
 
   const agregarIntegrante = (fam: FamiliaAfectadaItem) => {
-    const objetivo = Math.max(fam.nucleoFamiliarTotal, fam.integrantes?.length ?? 0) + 1;
+    const objetivo = Math.min(
+      MAX_INTEGRANTES_SINCRONIZADOS,
+      Math.max(fam.nucleoFamiliarTotal, fam.integrantes?.length ?? 0) + 1
+    );
     actualizarFamilia(fam.id, sincronizarIntegrantesPorTotal(fam, objetivo));
   };
 
@@ -180,6 +195,7 @@ export function FamiliasTerrenoSection({
 
   const eliminarIntegrante = (fam: FamiliaAfectadaItem, index: number) => {
     const actuales = fam.integrantes ?? [];
+    if (actuales.length <= obtenerMinimoIntegrantes(fam)) return;
     aplicarIntegrantes(
       fam,
       actuales.filter((_, idx) => idx !== index)
@@ -433,11 +449,31 @@ export function FamiliasTerrenoSection({
                                 max={120}
                                 step={1}
                                 disabled={disabled}
-                                value={intg.edad}
+                                value={
+                                  borradoresEdad[`${fam.id}:${intg.id ?? iIdx}`] ??
+                                  String(intg.edad)
+                                }
                                 aria-label={`Edad integrante #${iIdx + 1} Familia #${fIndex + 1}`}
                                 onChange={(e) => {
+                                  const clave = `${fam.id}:${intg.id ?? iIdx}`;
                                   const raw = e.target.value;
-                                  const num = raw === '' ? 0 : Math.max(0, Math.min(120, Math.trunc(Number(raw) || 0)));
+                                  setBorradoresEdad((prev) => ({ ...prev, [clave]: raw }));
+                                  if (raw.trim() === '') return;
+                                  if (/^\d+$/.test(raw.trim())) {
+                                    const num = Math.max(0, Math.min(120, Math.trunc(Number(raw.trim()))));
+                                    actualizarIntegrante(fam, iIdx, { edad: num });
+                                  }
+                                }}
+                                onBlur={(e) => {
+                                  const clave = `${fam.id}:${intg.id ?? iIdx}`;
+                                  const raw = e.target.value.trim();
+                                  setBorradoresEdad((prev) => {
+                                    const next = { ...prev };
+                                    delete next[clave];
+                                    return next;
+                                  });
+                                  if (raw === '') return;
+                                  const num = Math.max(0, Math.min(120, Math.trunc(Number(raw) || 0)));
                                   actualizarIntegrante(fam, iIdx, { edad: num });
                                 }}
                                 className={styles.edadInput}
@@ -446,7 +482,10 @@ export function FamiliasTerrenoSection({
 
                             <button
                               type="button"
-                              disabled={disabled}
+                              disabled={
+                                disabled ||
+                                (fam.integrantes?.length ?? 0) <= obtenerMinimoIntegrantes(fam)
+                              }
                               onClick={() => eliminarIntegrante(fam, iIdx)}
                               aria-label={`Quitar integrante #${iIdx + 1} Familia #${fIndex + 1}`}
                               className={styles.btnQuitarIntegrante}

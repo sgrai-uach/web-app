@@ -6,6 +6,8 @@ import {
 import {
   asignarPrioridadSchema,
   calcularPrioridadSugerida,
+  hidratarFamiliaConIntegrantes,
+  normalizarFamiliasTerreno,
   VALORES_INICIALES_EVALUACION_PRIORIDAD,
   PRIORIDADES_CANONICAS,
   NIVELES_COMPROMISO_VIVIENDA,
@@ -17,7 +19,6 @@ import type {
   CalcularPrioridadPayload,
   EvaluacionTerrenoPrioridadForm,
   EvaluadorReporteTerreno,
-  IntegranteFamiliaItem,
   MisionLocal,
   NivelCompromisoVivienda,
   PrioridadIncidente,
@@ -177,53 +178,9 @@ export function obtenerReportesPrioridadMision(
 
     const familiasCargadas =
       fuenteFamilias && fuenteFamilias.length > 0
-        ? (fuenteFamilias as Record<string, unknown>[]).map((f, fIdx) => ({
-            id: typeof f.id === 'string' ? f.id : `fam-${fIdx + 1}`,
-            referencia: typeof f.referencia === 'string' ? f.referencia : '',
-            nucleoFamiliarTotal: Number(f.nucleoFamiliarTotal ?? f.personasAfectadas ?? 0),
-            cantidadNinos: Number(f.cantidadNinos ?? 0),
-            cantidadAdultosMayores: Number(f.cantidadAdultosMayores ?? 0),
-            personasDiscapacitadas: Number(f.personasDiscapacitadas ?? 0),
-            personasElectrodependientes: Number(f.personasElectrodependientes ?? 0),
-            mascotasAfectadas: Number(f.mascotasAfectadas ?? 0),
-            nivelCompromisoVivienda: esNivelCompromisoValido(f.nivelCompromisoVivienda)
-              ? (String(f.nivelCompromisoVivienda).toUpperCase() as NivelCompromisoVivienda)
-              : 'SIN_DANO',
-            contactoNombre:
-              typeof (f.contactoNombre ?? f.contacto_nombre) === 'string'
-                ? String(f.contactoNombre ?? f.contacto_nombre)
-                : '',
-            contactoTelefono:
-              typeof (f.contactoTelefono ?? f.contacto_telefono) === 'string'
-                ? String(f.contactoTelefono ?? f.contacto_telefono)
-                : '',
-            contactoRut:
-              typeof (f.contactoRut ?? f.contacto_rut) === 'string'
-                ? String(f.contactoRut ?? f.contacto_rut)
-                : '',
-            integrantes: Array.isArray(f.integrantes)
-              ? (f.integrantes as Record<string, unknown>[])
-                  .filter(
-                    (it) =>
-                      it &&
-                      (it.sexo === 'H' || it.sexo === 'M') &&
-                      typeof it.edad === 'number'
-                  )
-                  .map((it) => ({
-                    ...(typeof it.id === 'string' ? { id: it.id } : {}),
-                    sexo: it.sexo as 'H' | 'M',
-                    edad: Math.max(0, Math.min(120, Math.trunc(Number(it.edad)))),
-                    ...(typeof it.clasificacionSenapred === 'string'
-                      ? {
-                          clasificacionSenapred:
-                            it.clasificacionSenapred as IntegranteFamiliaItem['clasificacionSenapred'],
-                        }
-                      : {}),
-                  }))
-              : undefined,
-          }))
+        ? normalizarFamiliasTerreno(fuenteFamilias)
         : [
-            {
+            hidratarFamiliaConIntegrantes({
               id: 'fam-1',
               referencia: '',
               nucleoFamiliarTotal: nucleoTotal,
@@ -233,7 +190,7 @@ export function obtenerReportesPrioridadMision(
               personasElectrodependientes: cantElectro,
               mascotasAfectadas: cantMascotas,
               nivelCompromisoVivienda: compVivienda,
-            },
+            }),
           ];
 
     const evalBase: EvaluacionTerrenoPrioridadForm =

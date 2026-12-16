@@ -35,9 +35,9 @@
 
 ## 2. Resumen de Ejecución Automatizada
 
-- **Total de Suites de Prueba (Test Files):** 83
-- **Total de Pruebas Unitarias e Integración:** 570
-- **Tasa de Aprobación:** 100% (570 aprobadas, 0 fallidas)
+- **Total de Suites de Prueba (Test Files):** 84
+- **Total de Pruebas Unitarias e Integración:** 589
+- **Tasa de Aprobación:** 100% (589 aprobadas, 0 fallidas)
 - **Cobertura de Requerimientos y Reglas de Negocio:**
   - Prohibición de emojis en UI / uso exclusivo de `lucide-react`: Cumplido.
   - Esquinas rectas en botones, modales e inputs (`--radius-none: 0px`): Cumplido.

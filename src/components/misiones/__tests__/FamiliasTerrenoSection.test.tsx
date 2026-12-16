@@ -221,4 +221,43 @@ describe('FamiliasTerrenoSection', () => {
     expect(famRecortada.integrantes).toHaveLength(1);
     expect(famRecortada.cantidadNinos).toBe(1);
   });
+
+  it('permite vaciar Edad sin reclasificar a NNA y bloquea quitar integrante mínimo (BUG-H46-PWA-01, BUG-H46-PWA-03)', () => {
+    const onChange = vi.fn();
+    const famAdulto: FamiliaAfectadaItem = {
+      id: 'fam-1',
+      referencia: '',
+      nucleoFamiliarTotal: 1,
+      cantidadNinos: 0,
+      cantidadAdultosMayores: 0,
+      personasDiscapacitadas: 1,
+      personasElectrodependientes: 0,
+      mascotasAfectadas: 0,
+      nivelCompromisoVivienda: 'SIN_DANO',
+      integrantes: [{ id: 'int-1', sexo: 'H', edad: 30 }],
+    };
+
+    render(
+      <FamiliasTerrenoSection
+        familias={[famAdulto]}
+        contactoObligatorio={true}
+        onChange={onChange}
+      />
+    );
+
+    const btnQuitar = screen.getByRole('button', {
+      name: /Quitar integrante #1 Familia #1/i,
+    });
+    expect(btnQuitar).toBeDisabled();
+
+    const inputEdad = screen.getByLabelText(/Edad integrante #1 Familia #1/i) as HTMLInputElement;
+    fireEvent.change(inputEdad, { target: { value: '' } });
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.change(inputEdad, { target: { value: '45' } });
+    fireEvent.blur(inputEdad);
+    const ultimoCall = onChange.mock.calls.at(-1)?.[0]?.[0] as FamiliaAfectadaItem;
+    expect(ultimoCall.integrantes?.[0]?.edad).toBe(45);
+    expect(ultimoCall.cantidadNinos).toBe(0);
+  });
 });

@@ -317,6 +317,39 @@ describe('prioridadService (H38)', () => {
         evaluadorNombre: 'Personal 1',
       });
     });
+
+    it('hidrata integrantes en familia fallback fam-1 cuando nucleoFamiliarTotal > 0 (BUG-H46-PWA-01)', () => {
+      const misionSinFamilias: MisionLocal = {
+        ...misionMock,
+        datosAdicionales: {
+          prioridadEvaluada: true,
+          reportesTerreno: [
+            {
+              id: 'rep-prio-fallback',
+              tipoReporte: 'EVALUACION_PRIORIDAD',
+              versionReporte: 1,
+              prioridadSugerida: 'MEDIA',
+              prioridadAsignada: 'MEDIA',
+              personasAfectadas: 3,
+              detallesEvaluacion: {
+                nucleoFamiliarTotal: 3,
+                cantidadNinos: 1,
+                cantidadAdultosMayores: 0,
+              },
+              evaluador: { nombre: 'Personal 1' },
+              creadoEn: '2026-11-16T00:15:00Z',
+            },
+          ],
+        },
+      };
+
+      const ultimo = obtenerUltimoReportePrioridad(misionSinFamilias);
+      expect(ultimo?.evaluacion.familias).toHaveLength(1);
+      expect(ultimo?.evaluacion.familias[0]?.integrantes).toHaveLength(3);
+      expect(
+        ultimo?.evaluacion.familias[0]?.integrantes?.filter((i) => i.edad < 18)
+      ).toHaveLength(1);
+    });
   });
 });
 
