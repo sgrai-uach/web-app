@@ -4,6 +4,10 @@
  */
 
 export const ETIQUETAS_ESTADO: Record<string, string> = {
+  REPORTADO: 'Reportado',
+  VERIFICANDO: 'Verificando',
+  EN_ATENCION: 'En atención',
+  RESUELTO: 'Resuelto',
   PLANIFICADA: 'Planificada',
   DESPACHADA: 'Despachada',
   ASIGNADA: 'Asignada',
@@ -22,9 +26,7 @@ export const ETIQUETAS_ESTADO: Record<string, string> = {
   NO_DISPONIBLE: 'No disponible',
   EN_MANTENCION: 'En mantención',
   EN_MISION: 'En misión',
-  EN_ATENCION: 'En atención',
   EN_VERIFICACION: 'En verificación',
-  VERIFICANDO: 'Verificando',
   EN_PREVENCION: 'En prevención',
   EN_RECUPERACION: 'En recuperación',
   BAJO_STOCK: 'Bajo stock',

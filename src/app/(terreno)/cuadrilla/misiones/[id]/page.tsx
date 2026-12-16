@@ -28,6 +28,7 @@ import {
   MisionEstadoActivoCard,
   MisionNoEncontradaCard,
   MisionSoloLecturaNotice,
+  MisionIncidenteCerradoNotice,
   MisionRechazoBanner,
   MisionBitacoraTimeline,
 } from '@/components/misiones/MisionDetalleShared';
@@ -184,6 +185,13 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     estadoNormalizado === 'FINALIZADA' ||
     estadoNormalizado === 'COMPLETADA' ||
     estadoNormalizado === 'CERRADA';
+  const estadoIncidente =
+    typeof mision?.datosAdicionales?.estadoIncidente === 'string'
+      ? mision.datosAdicionales.estadoIncidente
+      : 'EN_ATENCION';
+  const esIncidenteCerrado = ['RESUELTO', 'NO_ABORDABLE'].includes(
+    String(estadoIncidente).toUpperCase()
+  );
   const misionActiva = Boolean(unidadActiva && esEnCurso && esCuadrilla);
 
   const { estado: estadoTelemetria, reintentar: reintentarTelemetria } = useTelemetry({
@@ -281,7 +289,11 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
 
   // Prioridad H40: En estado DESPACHADA se muestra "Aceptar Asignación" y "Rechazar Misión" (H41)
   const mostrarBotonAceptar = Boolean(
-    unidadActiva && esCuadrilla && tienePermisoEjecutar && esDespachada
+    unidadActiva &&
+      esCuadrilla &&
+      tienePermisoEjecutar &&
+      esDespachada &&
+      !esIncidenteCerrado
   );
   const esRechazable = mostrarBotonAceptar;
 
@@ -294,7 +306,8 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
       esCuadrilla &&
       tienePermisoEjecutar &&
       esEnCurso &&
-      !tieneLlegadaRegistrada
+      !tieneLlegadaRegistrada &&
+      !esIncidenteCerrado
   );
 
   const adjuntosMision = extraerAdjuntosDeMision(mision);
@@ -313,12 +326,17 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
       esCuadrilla &&
       tienePermisoEvidencia &&
       esMisionActiva &&
-      (incidenteIdMision || reporteTerrenoIdMision)
+      (incidenteIdMision || reporteTerrenoIdMision) &&
+      !esIncidenteCerrado
   );
 
   // H44: Solicitud de apoyo adicional en terreno (sin interrumpir la faena EN_CURSO)
   const puedeSolicitarApoyo = Boolean(
-    unidadActiva && esCuadrilla && tienePermisoEvidencia && esMisionActiva
+    unidadActiva &&
+      esCuadrilla &&
+      tienePermisoEvidencia &&
+      esMisionActiva &&
+      !esIncidenteCerrado
   );
   const solicitudesApoyo = obtenerSolicitudesApoyoMision(mision);
   const apoyoPendienteSync = solicitudesApoyo.some((s) => !s.sincronizado);
@@ -331,7 +349,8 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     unidadActiva &&
       esCuadrilla &&
       tienePermisoEjecutar &&
-      esMisionActiva
+      esMisionActiva &&
+      !esIncidenteCerrado
   );
 
   const reporteCierreExistente = obtenerReporteCierreCuadrillaMision(mision);
@@ -353,16 +372,15 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
       ? mision.datosAdicionales.justificacionRechazo
       : null;
   const esSoloLectura =
-    !unidadActiva || esFinalizada || estadoNormalizado === 'RECHAZADA';
+    !unidadActiva ||
+    esFinalizada ||
+    estadoNormalizado === 'RECHAZADA' ||
+    esIncidenteCerrado;
 
   const estadoCuadrilla =
     typeof mision.datosAdicionales?.estadoCuadrilla === 'string'
       ? mision.datosAdicionales.estadoCuadrilla
       : 'EN_MISION';
-  const estadoIncidente =
-    typeof mision.datosAdicionales?.estadoIncidente === 'string'
-      ? mision.datosAdicionales.estadoIncidente
-      : 'EN_ATENCION';
 
   const fechaLlegadaDisplay = mision.fechaLlegada || mision.fechaInicio;
   const fechaCierreTexto =
@@ -542,8 +560,13 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
         }
         fechaPrincipal={mision.fechaInicio || mision.fechaDespacho}
         fechaCierre={esFinalizada ? fechaCierreTexto : null}
+        estadoIncidente={estadoIncidente}
         onVerMapa={() => setMapaAbierto(true)}
       />
+
+      {esIncidenteCerrado && (
+        <MisionIncidenteCerradoNotice estadoIncidente={estadoIncidente} />
+      )}
 
       {!(unidadActiva && esMisionActiva) && mision.sincronizacionPendiente && (
         <div className={styles.offlineQueueBanner} role="status">

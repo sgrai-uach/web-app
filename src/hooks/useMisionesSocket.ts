@@ -7,6 +7,10 @@ import {
   unirseASalaCuadrilla,
 } from '@/lib/socket/socketClient';
 import { useAuth } from '@/context/AuthContext';
+import {
+  normalizarIncidenteActualizado,
+  type IncidenteActualizadoNormalizado,
+} from '@/lib/utils/incidenteSocket';
 
 export interface MisionAsignadaSocketPayload {
   misionId: string;
@@ -22,6 +26,7 @@ export interface MisionAsignadaSocketPayload {
 export interface UseMisionesSocketOptions {
   onNuevaMision?: (mision: MisionAsignadaSocketPayload) => void;
   onMisionActualizada?: (payload?: unknown) => void;
+  onIncidenteActualizado?: (payload: IncidenteActualizadoNormalizado) => void;
   habilitado?: boolean;
   intervaloPollingMs?: number;
   vibrarAlAsignar?: boolean;
@@ -30,6 +35,7 @@ export interface UseMisionesSocketOptions {
 export function useMisionesSocket({
   onNuevaMision,
   onMisionActualizada,
+  onIncidenteActualizado,
   habilitado = true,
   intervaloPollingMs = 30000,
   vibrarAlAsignar = true,
@@ -39,10 +45,18 @@ export function useMisionesSocket({
   const [ultimaMisionAsignada, setUltimaMisionAsignada] =
     useState<MisionAsignadaSocketPayload | null>(null);
 
-  const callbacksRef = useRef({ onNuevaMision, onMisionActualizada });
+  const callbacksRef = useRef({
+    onNuevaMision,
+    onMisionActualizada,
+    onIncidenteActualizado,
+  });
   useEffect(() => {
-    callbacksRef.current = { onNuevaMision, onMisionActualizada };
-  }, [onNuevaMision, onMisionActualizada]);
+    callbacksRef.current = {
+      onNuevaMision,
+      onMisionActualizada,
+      onIncidenteActualizado,
+    };
+  }, [onNuevaMision, onMisionActualizada, onIncidenteActualizado]);
 
   const unidadId = usuario?.unidadId;
   const unidadTipo = esPatrulla ? 'patrulla' : esCuadrilla ? 'cuadrilla' : null;
@@ -119,11 +133,30 @@ export function useMisionesSocket({
       );
     }
 
+    function handleIncidenteActualizado(payload?: unknown) {
+      const incidente = normalizarIncidenteActualizado(payload);
+      if (!incidente) return;
+      callbacksRef.current.onIncidenteActualizado?.(incidente);
+      callbacksRef.current.onMisionActualizada?.(incidente);
+      window.dispatchEvent(
+        new CustomEvent('sgrai:incidente-actualizado', { detail: incidente })
+      );
+      if (incidente.nuevoEstado === 'RESUELTO') {
+        window.dispatchEvent(
+          new CustomEvent('sgrai:incidente-resuelto', { detail: incidente })
+        );
+      }
+      window.dispatchEvent(
+        new CustomEvent('sgrai:mision-sincronizada', { detail: incidente })
+      );
+    }
+
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.on('mision:asignada', handleMisionAsignada);
     socket.on('mision:actualizada', handleMisionActualizada);
     socket.on('mision:rechazada', handleMisionActualizada);
+    socket.on('incidente:actualizado', handleIncidenteActualizado);
 
     if (socket.connected) {
       setConectado(true);
@@ -136,6 +169,7 @@ export function useMisionesSocket({
       socket.off('mision:asignada', handleMisionAsignada);
       socket.off('mision:actualizada', handleMisionActualizada);
       socket.off('mision:rechazada', handleMisionActualizada);
+      socket.off('incidente:actualizado', handleIncidenteActualizado);
     };
   }, [habilitado, roomName, token, unidadId, unidadTipo, vibrarAlAsignar]);
 
