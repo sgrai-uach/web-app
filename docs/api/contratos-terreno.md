@@ -427,8 +427,8 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
 
 ---
 
-### 2.5 Enviar Informe Técnico de Verificación y Cerrar Misión (H39 / H86)
-- **Historia:** H39 (fusión H39 / H86)
+### 2.5 Enviar Informe Técnico de Verificación y Cerrar Misión (H39)
+- **Historia:** H39 (el dictamen `NO_ABORDABLE` cierra el incidente en terreno; la resolución formal `RESUELTO` desde `EN_ATENCION` corresponde a HU-86 en el Centro de Mando)
 - **Método:** `POST`
 - **Ruta:** `/api/misiones/{id}/reporte`
 - **Permiso RBAC requerido:** `reportes:crear`
@@ -622,6 +622,27 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
      - `patrulla:actualizada` (con el estado vigente de la patrulla, por ejemplo `DISPONIBLE` si no tiene otras misiones activas).
      - `recuperacion:actualizada` con el resumen de cierre del operativo.
    - `useTerrenoSocket` propaga estos eventos mediante `CustomEvent('sgrai:mision-sincronizada')`, refrescando automáticamente la bandeja `/patrulla/misiones`, los componentes de inicio (`TerrenoResumenOperativo`, `TerrenoSiguienteMision`) y el detalle `/patrulla/misiones/[id]`.
+
+5. **Resolución Formal del Incidente (`incidente:actualizado`, HU-86):**
+   - **Evento recibido:** `incidente:actualizado`.
+   - **Salas de destino:** `patrulla:{patrullaId}` y/o `cuadrilla:{cuadrillaId}` de las unidades asociadas al incidente, además de las salas de mando (`sala:encargados`, `encargado`, `mapa`).
+   - **Formato del mensaje (envoltorio estándar de `sgrai-api`):**
+     ```json
+     {
+       "evento": "incidente:actualizado",
+       "datos": {
+         "id": "30000000-0000-4000-8000-000000000001",
+         "codigo": "INC-2026-0001",
+         "nuevoEstado": "RESUELTO",
+         "prioridad": "ALTA",
+         "fechaCierre": "2026-12-01T17:25:00.000Z",
+         "actualizadoEn": "2026-12-01T17:25:00.000Z"
+       },
+       "emitidoEn": "2026-12-01T17:25:00.050Z"
+     }
+     ```
+   - **Compatibilidad:** los hooks `useTerrenoSocket` y `useMisionesSocket` aceptan tanto el envoltorio `{ evento, datos }` como un payload plano `{ id, codigo, nuevoEstado }`.
+   - **Efecto en PWA:** al recibir `nuevoEstado === 'RESUELTO'`, la PWA despacha `sgrai:incidente-actualizado` y `sgrai:incidente-resuelto` (además de `sgrai:mision-sincronizada`), refresca el detalle/bandeja de misiones, muestra el chip de incidente **Resuelto** y bloquea acciones operativas de la misión en modo solo lectura. Si el evento se pierde por falta de conectividad, la reconexión y el refresco por foco/polling reconcilian el estado mediante `GET /api/misiones/{id}`.
 
 ---
 

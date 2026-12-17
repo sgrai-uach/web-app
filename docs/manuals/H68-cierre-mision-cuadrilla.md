@@ -37,7 +37,7 @@ Este manual describe cómo el **Delegado de Cuadrilla** (`DELEGADO_CUADRILLA`) c
 3. **Confirmar y finalizar la misión:**
    - Pulse **Finalizar Misión e Informe Técnico**.
    - Revise el resumen en el modal **Confirmar Cierre de Misión e Informe Técnico** y pulse **Confirmar y Finalizar Misión**.
-   - La misión pasará a **Finalizada**, la cuadrilla quedará **Disponible** para un nuevo despacho y el incidente permanecerá en evaluación del Encargado en el Centro de Mando para su cierre formal (HU-86).
+   - La misión pasará a **Finalizada**, la cuadrilla quedará **Disponible** para un nuevo despacho y el incidente permanecerá en evaluación del Encargado en el Centro de Mando. El Encargado podrá declararlo formalmente como **Resuelto** desde `/gestion/centro-incidentes` mediante la acción **Resolver incidente** (HU-86), una vez que todas las misiones tácticas estén cerradas.
 
 ---
 

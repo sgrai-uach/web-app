@@ -25,6 +25,7 @@ import {
   MisionEstadoActivoCard,
   MisionNoEncontradaCard,
   MisionSoloLecturaNotice,
+  MisionIncidenteCerradoNotice,
   MisionRechazoBanner,
   MisionBitacoraTimeline,
 } from '@/components/misiones/MisionDetalleShared';
@@ -34,7 +35,7 @@ import { EvaluacionReporteCierreCard } from '@/components/misiones/EvaluacionRep
 import { RecuperacionMisionEstadoCard } from '@/components/misiones/RecuperacionMisionEstadoCard';
 import { PrevencionMisionCard } from '@/components/misiones/PrevencionMisionCard';
 import { NotaInformativaReporte } from '@/components/misiones/ReporteTerrenoBase';
-import { esMisionDePrevencion } from '@/lib/utils/formatters';
+import { esMisionDePrevencion, formatearEstado } from '@/lib/utils/formatters';
 import { UnidadInactivaBanner } from '@/components/common/UnidadInactivaBanner';
 import { SinUnidadBanner } from '@/components/common/SinUnidadBanner';
 import { MapaModal } from '@/components/maps/MapaModal';
@@ -311,8 +312,16 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
       ? tienePermiso('reportes:crear')
       : false;
 
+  const estadoIncidente =
+    typeof mision.datosAdicionales?.estadoIncidente === 'string'
+      ? mision.datosAdicionales.estadoIncidente
+      : 'EN_ATENCION';
+  const esIncidenteCerrado = ['RESUELTO', 'NO_ABORDABLE'].includes(
+    String(estadoIncidente).toUpperCase()
+  );
+
   const mostrarBotonAceptar =
-    unidadActiva && esDespachada && tienePermisoVerificar;
+    unidadActiva && esDespachada && tienePermisoVerificar && !esIncidenteCerrado;
 
   const esRecuperacion = mision.tipoMision === 'RECUPERACION';
   const tieneReporteRecuperacion = Boolean(
@@ -331,8 +340,9 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     estadoNormalizado === 'CERRADA' ||
     estadoNormalizado === 'CANCELADA' ||
     estadoNormalizado === 'RECHAZADA';
-  const esSoloLectura = !unidadActiva || esFinalizada;
+  const esSoloLectura = !unidadActiva || esFinalizada || esIncidenteCerrado;
   const mostrarFormulariosTecnicos =
+    !esIncidenteCerrado &&
     !esRecuperacion &&
     !esPrevencion &&
     Boolean(mision.incidenteId) &&
@@ -346,6 +356,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     unidadActiva &&
     esPatrulla &&
     tienePermisoVerificar &&
+    !esIncidenteCerrado &&
     (estadoNormalizado === 'DESPACHADA' ||
       estadoNormalizado === 'ASIGNADA' ||
       estadoNormalizado === 'PENDIENTE');
@@ -472,8 +483,13 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
           esEnCurso && mision.fechaInicio ? 'Inicio de trayecto' : 'Despachada'
         }
         fechaPrincipal={mision.fechaInicio || mision.fechaDespacho}
+        estadoIncidente={estadoIncidente}
         onVerMapa={() => setMapaAbierto(true)}
       />
+
+      {esIncidenteCerrado && (
+        <MisionIncidenteCerradoNotice estadoIncidente={estadoIncidente} />
+      )}
 
       {/* Acciones Operativas de Despacho (H36 / H69) */}
       {(mostrarBotonAceptar || esRechazable) && (
@@ -574,7 +590,7 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
                 ? 'En ejecución'
                 : esPrevencion
                   ? 'Evento Preventivo'
-                  : 'Verificando',
+                  : formatearEstado(estadoIncidente),
             },
           ]}
         />

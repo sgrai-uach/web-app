@@ -95,6 +95,118 @@ describe('useTerrenoSocket hook (H85)', () => {
     expect(io).not.toHaveBeenCalled();
   });
 
+  it('HU-86: procesa incidente:actualizado envuelto y emite eventos de incidente resuelto', () => {
+    vi.mocked(AuthContextModule.useAuth).mockReturnValue({
+      usuario: {
+        id: 'u-pat-h86',
+        rut: '12.345.678-9',
+        nombre: 'Inspector Terreno',
+        email: 'inspector@valdivia.cl',
+        rolId: 'r-1',
+        rolNombre: 'Patrulla Verificadora',
+        rolCodigo: 'PATRULLA',
+        delegacionId: 'del-1',
+        delegacionNombre: 'Centro',
+        permisos: [],
+        unidadId: 'pat-h86',
+        unidadNombre: 'Alfa-H86',
+        unidadActiva: true,
+      },
+      token: 'jwt-patrulla',
+      cargando: false,
+      autenticado: true,
+      esPatrulla: true,
+      esCuadrilla: false,
+      unidadActiva: true,
+      tieneUnidadAsignada: true,
+      estadoAsignacion: 'ACTIVA',
+      tienePermiso: vi.fn().mockReturnValue(true),
+      tieneAlgunPermiso: vi.fn().mockReturnValue(true),
+      login: vi.fn(),
+      logout: vi.fn(),
+      recargarSesion: recargarSesionMock,
+    });
+
+    const onIncidente = vi.fn();
+    const onResuelto = vi.fn();
+    window.addEventListener('sgrai:incidente-actualizado', onIncidente as EventListener);
+    window.addEventListener('sgrai:incidente-resuelto', onResuelto as EventListener);
+
+    renderHook(() => useTerrenoSocket());
+    act(() => {
+      mockSocket.trigger('incidente:actualizado', {
+        evento: 'incidente:actualizado',
+        datos: {
+          id: 'inc-86',
+          codigo: 'INC-2026-0086',
+          nuevoEstado: 'RESUELTO',
+          fechaCierre: '2026-12-01T17:25:00.000Z',
+        },
+        emitidoEn: '2026-12-01T17:25:00.050Z',
+      });
+    });
+
+    expect(onIncidente).toHaveBeenCalledTimes(1);
+    expect(onResuelto).toHaveBeenCalledTimes(1);
+    const evento = onResuelto.mock.calls[0][0] as CustomEvent<{ nuevoEstado?: string }>;
+    expect(evento.detail.nuevoEstado).toBe('RESUELTO');
+
+    window.removeEventListener('sgrai:incidente-actualizado', onIncidente as EventListener);
+    window.removeEventListener('sgrai:incidente-resuelto', onResuelto as EventListener);
+  });
+
+  it('HU-86: acepta incidente:actualizado en formato plano y no emite si el payload es inválido', () => {
+    vi.mocked(AuthContextModule.useAuth).mockReturnValue({
+      usuario: {
+        id: 'u-pat-h86',
+        rut: '12.345.678-9',
+        nombre: 'Inspector Terreno',
+        email: 'inspector@valdivia.cl',
+        rolId: 'r-1',
+        rolNombre: 'Patrulla Verificadora',
+        rolCodigo: 'PATRULLA',
+        delegacionId: 'del-1',
+        delegacionNombre: 'Centro',
+        permisos: [],
+        unidadId: 'pat-h86',
+        unidadNombre: 'Alfa-H86',
+        unidadActiva: true,
+      },
+      token: 'jwt-patrulla',
+      cargando: false,
+      autenticado: true,
+      esPatrulla: true,
+      esCuadrilla: false,
+      unidadActiva: true,
+      tieneUnidadAsignada: true,
+      estadoAsignacion: 'ACTIVA',
+      tienePermiso: vi.fn().mockReturnValue(true),
+      tieneAlgunPermiso: vi.fn().mockReturnValue(true),
+      login: vi.fn(),
+      logout: vi.fn(),
+      recargarSesion: recargarSesionMock,
+    });
+
+    const onIncidente = vi.fn();
+    window.addEventListener('sgrai:incidente-actualizado', onIncidente as EventListener);
+
+    renderHook(() => useTerrenoSocket());
+    act(() => {
+      mockSocket.trigger('incidente:actualizado', {
+        id: 'inc-86',
+        codigo: 'INC-2026-0086',
+        nuevoEstado: 'resuelto',
+      });
+      mockSocket.trigger('incidente:actualizado', null);
+    });
+
+    expect(onIncidente).toHaveBeenCalledTimes(1);
+    const evento = onIncidente.mock.calls[0][0] as CustomEvent<{ nuevoEstado?: string }>;
+    expect(evento.detail.nuevoEstado).toBe('RESUELTO');
+
+    window.removeEventListener('sgrai:incidente-actualizado', onIncidente as EventListener);
+  });
+
   it('suscribe a la sala de patrulla y recarga sesión ante patrulla:desactivada coincidente', () => {
     vi.mocked(AuthContextModule.useAuth).mockReturnValue({
       usuario: {

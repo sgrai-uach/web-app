@@ -213,7 +213,50 @@ describe('useMisionesSocket (H35 — Tiempo Real y Refresco Automático de Misio
     expect(mockSocket.off).toHaveBeenCalledWith('mision:asignada', expect.any(Function));
     expect(mockSocket.off).toHaveBeenCalledWith('mision:actualizada', expect.any(Function));
     expect(mockSocket.off).toHaveBeenCalledWith('mision:rechazada', expect.any(Function));
+    expect(mockSocket.off).toHaveBeenCalledWith('incidente:actualizado', expect.any(Function));
     expect(mockSocket.emit).not.toHaveBeenCalledWith('leave', expect.any(String));
+  });
+
+  it('HU-86: procesa incidente:actualizado envuelto y plano, notifica callbacks y despacha eventos locales', () => {
+    const onIncidenteActualizado = vi.fn();
+    const onResuelto = vi.fn();
+    window.addEventListener('sgrai:incidente-resuelto', onResuelto as EventListener);
+
+    renderHook(() => useMisionesSocket({ onIncidenteActualizado }));
+
+    const handler = eventListeners['incidente:actualizado']?.[0];
+    expect(handler).toBeDefined();
+
+    act(() => {
+      handler?.({
+        evento: 'incidente:actualizado',
+        datos: {
+          id: 'inc-h86',
+          codigo: 'INC-2026-0086',
+          nuevoEstado: 'RESUELTO',
+          fechaCierre: '2026-12-01T17:25:00.000Z',
+        },
+        emitidoEn: '2026-12-01T17:25:00.050Z',
+      });
+      handler?.({
+        id: 'inc-h86',
+        codigo: 'INC-2026-0086',
+        nuevoEstado: 'en_atencion',
+      });
+    });
+
+    expect(onIncidenteActualizado).toHaveBeenCalledTimes(2);
+    expect(onIncidenteActualizado).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ id: 'inc-h86', nuevoEstado: 'RESUELTO' })
+    );
+    expect(onIncidenteActualizado).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ id: 'inc-h86', nuevoEstado: 'EN_ATENCION' })
+    );
+    expect(onResuelto).toHaveBeenCalledTimes(1);
+
+    window.removeEventListener('sgrai:incidente-resuelto', onResuelto as EventListener);
   });
 });
 

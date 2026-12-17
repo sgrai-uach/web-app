@@ -31,9 +31,13 @@ import {
   ConnectionStatusBadge,
   type ConnectionStatus,
 } from '@/components/common/ConnectionStatusBadge';
-import { obtenerVarianteChipPrioridad } from '@/lib/utils/chipVariants';
+import {
+  obtenerVarianteChipEstadoIncidente,
+  obtenerVarianteChipPrioridad,
+} from '@/lib/utils/chipVariants';
 import {
   esMisionDePrevencion,
+  formatearEstado,
   formatearPrioridad,
   formatearFechaHora24h,
   formatearTipologia,
@@ -81,6 +85,7 @@ export interface MisionDetalleHeaderCardProps {
   etiquetaFecha: string;
   fechaPrincipal?: string | null;
   fechaCierre?: string | null;
+  estadoIncidente?: string | null;
   onVerMapa: () => void;
 }
 
@@ -94,6 +99,7 @@ export function MisionDetalleHeaderCard({
   etiquetaFecha,
   fechaPrincipal,
   fechaCierre,
+  estadoIncidente,
   onVerMapa,
 }: MisionDetalleHeaderCardProps) {
   const esPrevencion = esMisionDePrevencion(mision);
@@ -119,6 +125,15 @@ export function MisionDetalleHeaderCard({
           <Chip variant={obtenerVarianteChipPrioridad(mision.prioridad)} size="md">
             {formatearPrioridad(mision.prioridad)}
           </Chip>
+          {estadoIncidente && (
+            <Chip
+              data-testid="chip-estado-incidente-mision"
+              variant={obtenerVarianteChipEstadoIncidente(estadoIncidente)}
+              size="md"
+            >
+              Incidente: {formatearEstado(estadoIncidente)}
+            </Chip>
+          )}
           {esPrevencion && (
             <Chip variant="teal" size="md">
               Prevención territorial
@@ -281,6 +296,32 @@ export function MisionEstadoActivoCard({
         </div>
       </div>
     </section>
+  );
+}
+
+export interface MisionIncidenteCerradoNoticeProps {
+  estadoIncidente: string;
+}
+
+/**
+ * Aviso de solo lectura cuando el incidente asociado ya fue cerrado formalmente
+ * (RESUELTO en Centro de Mando o NO_ABORDABLE en terreno).
+ */
+export function MisionIncidenteCerradoNotice({
+  estadoIncidente,
+}: MisionIncidenteCerradoNoticeProps) {
+  return (
+    <div
+      data-testid="aviso-incidente-cerrado"
+      role="status"
+      className={styles.offlineQueueBanner}
+    >
+      <CheckCircle2 size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+      <span>
+        El incidente asociado ya fue declarado {formatearEstado(estadoIncidente)}. Esta
+        misión se encuentra en modo solo lectura.
+      </span>
+    </div>
   );
 }
 

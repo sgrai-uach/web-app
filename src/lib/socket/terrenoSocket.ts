@@ -55,7 +55,7 @@ export function conectarSocketTerreno(token: string): Socket {
   }
 
   const socket: Socket = io(getSocketUrl(), {
-    path: '/socket.io',
+    path: '/socket.io/',
     transports: ['websocket', 'polling'],
     auth: { token },
     autoConnect: true,

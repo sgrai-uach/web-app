@@ -9,6 +9,7 @@ import {
   MisionEstadoActivoCard,
   MisionNoEncontradaCard,
   MisionSoloLecturaNotice,
+  MisionIncidenteCerradoNotice,
   MisionRechazoBanner,
   MisionBitacoraTimeline,
 } from '../MisionDetalleShared';
@@ -62,6 +63,30 @@ describe('MisionDetalleShared — Componentes compartidos de detalle', () => {
     expect(screen.getByText('Despeje de calzada')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /ver mapa/i }));
     expect(onVerMapa).toHaveBeenCalledTimes(1);
+  });
+
+  it('HU-86: muestra chip de estado del incidente RESUELTO y aviso de solo lectura', () => {
+    render(
+      <>
+        <MisionDetalleHeaderCard
+          mision={mockMision}
+          trabajoTexto="Despeje de calzada"
+          etiquetaFecha="Despachada"
+          fechaPrincipal={mockMision.fechaDespacho}
+          estadoIncidente="RESUELTO"
+          onVerMapa={vi.fn()}
+        />
+        <MisionIncidenteCerradoNotice estadoIncidente="RESUELTO" />
+      </>
+    );
+
+    expect(screen.getByTestId('chip-estado-incidente-mision')).toHaveTextContent(
+      'Incidente: Resuelto'
+    );
+    expect(screen.getByTestId('chip-estado-incidente-mision').className).toContain('success');
+    expect(screen.getByTestId('aviso-incidente-cerrado')).toHaveTextContent(
+      'El incidente asociado ya fue declarado Resuelto'
+    );
   });
 
   it('renderiza MisionDespachoActionsCard con aceptar, rechazar y alerta de error', () => {

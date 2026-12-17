@@ -1,6 +1,6 @@
 # Manual de Usuario: Enviar Informe Técnico de Verificación y Cerrar Misión (H39)
 
-**Historia de Usuario:** H39 (fusión H39 / H86) — Enviar el informe técnico de verificación en terreno y cerrar la misión inicial de patrullaje  
+**Historia de Usuario:** H39 — Enviar el informe técnico de verificación en terreno y cerrar la misión inicial de patrullaje (el dictamen `NO_ABORDABLE` pertenece a H39; la resolución formal `RESUELTO` en el Centro de Mando corresponde a HU-86)  
 **Rol:** Patrulla Verificadora  
 **Aplicación:** SGRAI — PWA Terreno (`/patrulla/misiones/[id]`)
 
