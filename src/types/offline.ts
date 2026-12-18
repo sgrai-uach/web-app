@@ -150,6 +150,13 @@ export type NivelCompromisoVivienda =
   | 'MODERADO'
   | 'GRAVE_INHABITABLE';
 
+export type SexoPersona = components['schemas']['SexoPersona'];
+
+export type ClasificacionAfectacionPersonaSenapred =
+  components['schemas']['ClasificacionAfectacionPersonaSenapred'];
+
+export type IntegranteFamiliaItem = components['schemas']['IntegranteFamilia'];
+
 export interface FamiliaAfectadaItem {
   id: string;
   referencia?: string; // Ej: "Familia Pérez", "Casa 2", "Depto 201"
@@ -163,6 +170,7 @@ export interface FamiliaAfectadaItem {
   contactoNombre?: string;
   contactoTelefono?: string;
   contactoRut?: string;
+  integrantes?: IntegranteFamiliaItem[];
 }
 
 export interface EvaluacionTerrenoPrioridadForm {

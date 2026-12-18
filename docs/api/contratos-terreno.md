@@ -421,6 +421,7 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
 ```
 
 #### Reglas de Validación y Versionado
+- Cada familia en `familias[]` admite opcionalmente `integrantes?: Array<{ id?: string; sexo: "H" | "M"; edad: number; clasificacionSenapred?: ClasificacionAfectacionPersonaSenapred }>` (máximo `500` por familia, `edad` entero `0..120`). Cuando `integrantes.length > 0`, `integrantes.length` debe coincidir con `nucleoFamiliarTotal` y los subtotales etarios con `cantidadNinos` (`< 18`) y `cantidadAdultosMayores` (`>= 65`).
 - Si `prioridad !== prioridadSugerida`, el campo `justificacionPrioridad` es obligatorio y debe tener al menos **5 caracteres**.
 - Cada envío o rectificación incrementa `versionReporte` (`1`, `2`, `...`), registrando un reporte distinguible en el Centro de Mando (con datos de `evaluador` visibles para toda la patrulla) y emitiendo los eventos WebSocket `incidente:actualizado` y `mision:actualizada`.
 
@@ -443,6 +444,18 @@ Esto notifica de inmediato al Encargado del Centro de Mando en `sgrai-web` para 
   "personas_afectadas": 4,
   "danos_estimados": "Anegamiento de primer nivel en 2 viviendas y daño en cerco perimetral.",
   "observaciones": "Acceso despejado para camión aljibe por calle paralela.",
+  "familias": [
+    {
+      "id": "fam-1",
+      "nucleoFamiliarTotal": 2,
+      "cantidadNinos": 1,
+      "cantidadAdultosMayores": 0,
+      "integrantes": [
+        { "id": "int-1", "sexo": "M", "edad": 34 },
+        { "id": "int-2", "sexo": "H", "edad": 10 }
+      ]
+    }
+  ],
   "requiere_asistencia_social": true,
   "adjuntoIds": [],
   "adjuntos": [],

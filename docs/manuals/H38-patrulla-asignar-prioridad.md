@@ -88,7 +88,8 @@ Los puntajes se suman para determinar la prioridad sugerida según los siguiente
 1. **Cálculo Reactivo Local Autónomo:**
    - El motor de sugerencia de prioridad y detección de factores gatillantes opera íntegramente en el dispositivo móvil, por lo que el patrullero obtiene la prioridad sugerida en tiempo real incluso sin señal celular.
 2. **Encolado en `Outbox` (`IndexedDB`):**
-   - Si el operador confirma el reporte sin conexión a internet, el payload se valida con Zod y se almacena en la cola local `outbox` bajo la acción `AJUSTAR_PRIORIDAD` (`PATCH /api/incidentes/{id}/prioridad`).
+   - Si el operador confirma el reporte sin conexión a internet, el payload (incluyendo el desglose por familia y sus `integrantes[]` con `sexo` `H`/`M` y `edad` `0..120` para el Informe ALFA SENAPRED) se valida con Zod y se almacena en la cola local `outbox` bajo la acción `AJUSTAR_PRIORIDAD` (`PATCH /api/incidentes/{id}/prioridad`).
+   - El sistema sincroniza automáticamente el tamaño del núcleo familiar y los contadores de niños (`< 18`) y adultos mayores (`>= 65`) a partir de los integrantes ingresados (tope `500` integrantes por familia).
 3. **Actualización Optimista en Pantalla:**
    - El chip de prioridad en la cabecera de la misión y el resumen del reporte (`Reporte #N`) se actualizan de inmediato en el dispositivo, marcando la misión con `sincronizacionPendiente: true`.
    - Se presenta una alerta preventiva indicando que la evaluación fue guardada localmente y el indicador superior `ConnectionStatusBadge` incrementa el contador de envíos pendientes.

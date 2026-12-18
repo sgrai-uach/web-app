@@ -42,6 +42,8 @@ import {
 } from '@/services/prioridadService';
 import {
   esFamiliaVaciaPlaceholder,
+  hidratarFamiliaConIntegrantes,
+  sincronizarIntegrantesPorTotal,
   validarCoherenciaFamiliaTerreno,
 } from '@/lib/validations/prioridad';
 import {
@@ -822,38 +824,46 @@ export function EvaluacionReporteCierreCard({
                   const familiasActuales = prev.familias || [];
                   let familiasActualizadas = familiasActuales;
                   if (siguienteEstado && familiasActuales.length === 0) {
+                    const objetivo = Math.max(1, prev.personas_afectadas);
+                    const famBase = {
+                      id: `fam-${Date.now()}`,
+                      referencia: '',
+                      nucleoFamiliarTotal: objetivo,
+                      cantidadNinos: 0,
+                      cantidadAdultosMayores: 0,
+                      personasDiscapacitadas: 0,
+                      personasElectrodependientes: 0,
+                      mascotasAfectadas: 0,
+                      nivelCompromisoVivienda: 'SIN_DANO' as const,
+                      contactoNombre: '',
+                      contactoTelefono: '',
+                      contactoRut: '',
+                    };
                     familiasActualizadas = [
                       {
-                        id: `fam-${Date.now()}`,
-                        referencia: '',
-                        nucleoFamiliarTotal: Math.max(1, prev.personas_afectadas),
-                        cantidadNinos: 0,
-                        cantidadAdultosMayores: 0,
-                        personasDiscapacitadas: 0,
-                        personasElectrodependientes: 0,
-                        mascotasAfectadas: 0,
-                        nivelCompromisoVivienda: 'SIN_DANO' as const,
-                        contactoNombre: '',
-                        contactoTelefono: '',
-                        contactoRut: '',
+                        ...famBase,
+                        ...sincronizarIntegrantesPorTotal(famBase, objetivo),
                       },
                     ];
-                  } else if (
-                    siguienteEstado &&
-                    familiasActuales.length === 1 &&
-                    familiasActuales[0].nucleoFamiliarTotal < 1
-                  ) {
+                  } else if (siguienteEstado && familiasActuales.length === 1) {
+                    const f0 = familiasActuales[0];
+                    const objetivo =
+                      f0.nucleoFamiliarTotal < 1
+                        ? Math.max(1, prev.personas_afectadas)
+                        : f0.nucleoFamiliarTotal;
                     familiasActualizadas = [
-                      {
-                        ...familiasActuales[0],
-                        nucleoFamiliarTotal: Math.max(1, prev.personas_afectadas),
-                      },
+                      hidratarFamiliaConIntegrantes({
+                        ...f0,
+                        nucleoFamiliarTotal: objetivo,
+                      }),
                     ];
                   } else if (siguienteEstado && familiasActuales.length > 1) {
                     familiasActualizadas = familiasActuales.map((fam) =>
-                      fam.nucleoFamiliarTotal < 1
-                        ? { ...fam, nucleoFamiliarTotal: 1 }
-                        : fam
+                      hidratarFamiliaConIntegrantes(
+                        fam.nucleoFamiliarTotal < 1
+                          ? { ...fam, nucleoFamiliarTotal: 1 }
+                          : fam
+                      )
                     );
                   }
                   const sumaFamilias = familiasActualizadas.reduce(

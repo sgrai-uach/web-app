@@ -538,4 +538,35 @@ describe('EvaluacionReporteCierreCard (H39)', () => {
     expect(personasInput.value).toBe('0');
     expect(personasInput.readOnly).toBe(true);
   });
+
+  it('materializa integrantes sexo/edad al activar FIBE con personasAfectadasPrevias=4 sin familias (BUG-H46-PWA-01)', () => {
+    const misionConPrevias: MisionLocal = {
+      ...misionConPrioridadMock,
+      datosAdicionales: {
+        prioridadEvaluada: true,
+        reportesTerreno: [
+          {
+            id: 'rep-prio-4',
+            tipoReporte: 'EVALUACION_PRIORIDAD',
+            versionReporte: 1,
+            personasAfectadas: 4,
+            detallesEvaluacion: {
+              nucleoFamiliarTotal: 4,
+            },
+            creadoEn: '2026-11-16T00:30:00Z',
+          },
+        ],
+      },
+    };
+
+    render(<EvaluacionReporteCierreCard misionActual={misionConPrevias} />);
+
+    const switchFibe = screen.getByRole('switch', {
+      name: /Requiere Asistencia Social/i,
+    });
+    fireEvent.click(switchFibe);
+
+    expect(screen.getByLabelText(/Edad integrante #1 Familia #1/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Edad integrante #4 Familia #1/i)).toBeInTheDocument();
+  });
 });

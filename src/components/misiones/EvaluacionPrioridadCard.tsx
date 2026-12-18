@@ -26,6 +26,7 @@ import {
   PRIORIDADES_CANONICAS,
   calcularPrioridadSugerida,
   consolidarEvaluacionFamilias,
+  hidratarFamiliaConIntegrantes,
   validarCoherenciaFamiliaTerreno,
 } from '@/lib/validations/prioridad';
 import {
@@ -136,7 +137,7 @@ export function EvaluacionPrioridadCard({
         const evalBase = { ...ultimoReporte.evaluacion };
         if (!evalBase.familias || evalBase.familias.length === 0) {
           evalBase.familias = [
-            {
+            hidratarFamiliaConIntegrantes({
               id: 'fam-1',
               referencia: '',
               nucleoFamiliarTotal: evalBase.nucleoFamiliarTotal,
@@ -146,7 +147,7 @@ export function EvaluacionPrioridadCard({
               personasElectrodependientes: evalBase.personasElectrodependientes,
               mascotasAfectadas: evalBase.mascotasAfectadas,
               nivelCompromisoVivienda: evalBase.nivelCompromisoVivienda,
-            },
+            }),
           ];
         }
         return evalBase;
@@ -207,7 +208,7 @@ export function EvaluacionPrioridadCard({
       const evalBase = { ...ultimoReporte.evaluacion };
       if (!evalBase.familias || evalBase.familias.length === 0) {
         evalBase.familias = [
-          {
+          hidratarFamiliaConIntegrantes({
             id: 'fam-1',
             referencia: '',
             nucleoFamiliarTotal: evalBase.nucleoFamiliarTotal,
@@ -217,7 +218,7 @@ export function EvaluacionPrioridadCard({
             personasElectrodependientes: evalBase.personasElectrodependientes,
             mascotasAfectadas: evalBase.mascotasAfectadas,
             nivelCompromisoVivienda: evalBase.nivelCompromisoVivienda,
-          },
+          }),
         ];
       }
       setEvaluacion(evalBase);
@@ -481,7 +482,7 @@ export function EvaluacionPrioridadCard({
             const evalBase = { ...ultimoReporte.evaluacion };
             if (!evalBase.familias || evalBase.familias.length === 0) {
               evalBase.familias = [
-                {
+                hidratarFamiliaConIntegrantes({
                   id: 'fam-1',
                   referencia: '',
                   nucleoFamiliarTotal: evalBase.nucleoFamiliarTotal,
@@ -491,7 +492,7 @@ export function EvaluacionPrioridadCard({
                   personasElectrodependientes: evalBase.personasElectrodependientes,
                   mascotasAfectadas: evalBase.mascotasAfectadas,
                   nivelCompromisoVivienda: evalBase.nivelCompromisoVivienda,
-                },
+                }),
               ];
             }
             setEvaluacion(evalBase);

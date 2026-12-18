@@ -374,5 +374,45 @@ describe('reporteVerificacionService (H39)', () => {
       expect(cierre?.familias).toHaveLength(1);
       expect(cierre?.familias?.[0]?.contactoNombre).toBe('Ana');
     });
+
+    it('sanitiza contactoNombre null e integrantes con edad null en obtenerReporteVerificacionMision (BUG-H46-PWA-03)', () => {
+      const misionConNulls: MisionLocal = {
+        ...misionMock,
+        estado: 'COMPLETADA',
+        datosAdicionales: {
+          reportesTerreno: [
+            {
+              id: 'rep-cierre-nulls',
+              tipoReporte: 'VERIFICACION_CIERRE',
+              dictamen: 'NO_ABORDABLE',
+              motivoNoAbordable: 'Acceso bloqueado',
+              resumenTecnico: 'Camino cortado por deslizamiento',
+              estadoTerreno: 'PELIGRO_ACTIVO',
+              personasAfectadas: 1,
+              creadoEn: '2026-11-16T00:45:00Z',
+              detallesEvaluacion: {
+                familias: [
+                  {
+                    id: 'fam-1',
+                    nucleoFamiliarTotal: 1,
+                    contactoNombre: null,
+                    integrantes: [
+                      { id: 'int-1', sexo: 'M', edad: null },
+                      { id: 'int-2', sexo: 'H', edad: 35 },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      };
+
+      const cierre = obtenerReporteVerificacionMision(misionConNulls);
+      expect(cierre?.familias?.[0]?.contactoNombre).toBe('');
+      expect(cierre?.familias?.[0]?.integrantes).toEqual([
+        { id: 'int-2', sexo: 'H', edad: 35 },
+      ]);
+    });
   });
 });

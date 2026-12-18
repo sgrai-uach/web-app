@@ -533,5 +533,46 @@ describe('EvaluacionPrioridadCard (H38)', () => {
     ).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('materializa integrantes visibles al modificar un reporte previo sin arreglo familias (BUG-H46-PWA-01)', () => {
+    const misionConPrioridadSinFamilias: MisionLocal = {
+      ...misionMock,
+      prioridad: 'MEDIA',
+      datosAdicionales: {
+        prioridadEvaluada: true,
+        versionReportePrioridad: 1,
+        reportesPrioridad: [
+          {
+            id: 'rep-1',
+            versionReporte: 1,
+            evaluacion: {
+              ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+              familias: [],
+              nucleoFamiliarTotal: 2,
+              cantidadNinos: 1,
+              cantidadAdultosMayores: 0,
+            },
+            prioridadSugerida: 'MEDIA',
+            prioridadAsignada: 'MEDIA',
+            factoresGatillantes: [],
+            justificacionPrioridad: '',
+            creadoEn: '2026-11-11T10:00:00Z',
+            sincronizado: true,
+          },
+        ],
+      },
+    };
+
+    render(
+      <EvaluacionPrioridadCard
+        incidenteId={misionConPrioridadSinFamilias.incidenteId}
+        misionActual={misionConPrioridadSinFamilias}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Modificar y reenviar reporte/i }));
+
+    expect(screen.getByLabelText(/Edad integrante #1 Familia #1/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Edad integrante #2 Familia #1/i)).toBeInTheDocument();
+  });
 });
 
