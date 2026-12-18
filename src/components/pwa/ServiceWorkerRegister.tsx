@@ -21,8 +21,10 @@ export function ServiceWorkerRegister() {
               console.log('[PWA] Service Worker registrado exitosamente. Alcance:', registration.scope);
             }
           })
-          .catch((error) => {
-            console.warn('[PWA] No se pudo registrar el Service Worker:', error);
+          .catch(() => {
+            if (process.env.NODE_ENV !== 'production') {
+              console.warn('[PWA] No se pudo registrar el Service Worker');
+            }
           });
       };
 

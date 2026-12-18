@@ -1,21 +1,23 @@
-# SERVIDOR — descarga la imagen de GHCR, NO construye.
-# NO publica puertos: accesible internamente en red_taller_software por container_name:
-#   grupo1_frontend:3001 (/terreno*) -> grupo1_pwa:3002
-# El .env vive SOLO en el servidor, junto a este archivo.
-
-# version explícita: el servidor tiene un Compose viejo que la exige.
-# (Compose v2 moderno la ignora con un warning inofensivo.)
-version: "3.8"
-
 services:
   grupo1_pwa:
-    image: ghcr.io/sgrai-uach/web-app:${IMAGE_TAG:-develop}
+    image: ghcr.io/sgrai-uach/web-app:${IMAGE_TAG:?IMAGE_TAG obligatorio}
     container_name: grupo1_pwa
     restart: unless-stopped
-    pull_policy: always
+    ports:
+      - "127.0.0.1:3002:3002"
     environment:
+      - NODE_ENV=production
       - PORT=3002
-    env_file: .env
+      - HOSTNAME=0.0.0.0
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET obligatorio}
+      - INTERNAL_API_URL=${INTERNAL_API_URL:-http://grupo1_backend:4001}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
     networks:
       - red_taller_software
 

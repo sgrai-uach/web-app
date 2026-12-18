@@ -80,15 +80,7 @@ export async function registrarPatrullaEnHistorial(
   try {
     await guardarCatalogoLocal(clave, historial);
   } catch {
-    // Fallback a localStorage
-  }
-
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.setItem(clave, JSON.stringify(historial));
-    } catch {
-      // Ignorar excepciones de cuota
-    }
+    // IndexedDB no disponible en este entorno
   }
 }
 

@@ -113,30 +113,10 @@ describe('offlineQueue (IndexedDB Offline Store)', () => {
     await guardarMisionLocal(misionConEvaluaciones);
     expect(obtenerEvaluacionMisionCache('mision-cambio-usuario')?.tipologiaEvaluada).toBe(true);
 
-    // Simula logout() del primer usuario
+    // Simula logout() del primer usuario: debe purgar todo sin fuga entre usuarios
     await limpiarAlmacenamientoOffline();
     expect(await obtenerMisionLocalPorId('mision-cambio-usuario')).toBeUndefined();
-    expect(obtenerEvaluacionMisionCache('mision-cambio-usuario')?.prioridadEvaluada).toBe(true);
-
-    // Simula login de patrulla2@valdivia.cl y sincronización resumida desde GET /api/misiones
-    await guardarMisionesLocales([
-      {
-        ...misionEjemplo,
-        id: 'mision-cambio-usuario',
-        tipologia: 'Caída de árbol',
-        estado: 'EN_CURSO',
-      },
-    ]);
-
-    const restaurada = await obtenerMisionLocalPorId('mision-cambio-usuario');
-    expect(restaurada?.tipologia).toBe('Inundación');
-    expect(restaurada?.datosAdicionales?.tipologiaEvaluada).toBe(true);
-    expect(restaurada?.datosAdicionales?.prioridadEvaluada).toBe(true);
-    expect(restaurada?.datosAdicionales?.evaluadorTipologia).toEqual({
-      id: 'usr-patrulla-1',
-      nombre: 'Patrulla Uno',
-      email: 'patrulla@valdivia.cl',
-    });
+    expect(obtenerEvaluacionMisionCache('mision-cambio-usuario')).toBeUndefined();
   });
 
   it('respeta el orden causal por misión en sincronizarColaOutbox si una acción previa falla', async () => {
@@ -455,7 +435,7 @@ describe('offlineQueue (IndexedDB Offline Store)', () => {
     await eliminarAccionOutbox(cerrar.id);
   });
 
-  it('BUG-H68-PWA-01: revertirCierreCuadrillaOptimista purga IndexedDB y localStorage (sgrai_evaluaciones_mision_v1)', async () => {
+  it('BUG-H68-PWA-01: revertirCierreCuadrillaOptimista purga IndexedDB y memoria sin escribir en localStorage', async () => {
     const misionId = 'mision-rollback-cierre-01';
     await guardarMisionLocal({
       id: misionId,

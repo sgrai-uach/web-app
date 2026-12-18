@@ -28,9 +28,7 @@ import { dataUrlToBlob } from '@/lib/utils/mediaUtils';
 import { obtenerDetalleMision } from '@/services/misionesService';
 import type { ConnectionStatus } from '@/components/common/ConnectionStatusBadge';
 import type { AdjuntoLocal, EvidenciaOutboxPayload } from '@/types/offline';
-import { getAuthCookie } from '@/lib/utils/cookieUtils';
 import {
-  extractUserIdFromJwt,
   handleUnauthorizedSession,
 } from '@/lib/api/client';
 
@@ -68,7 +66,6 @@ export function useConnectivity() {
     sincronizandoRef.current = true;
     setSincronizando(true);
     try {
-      const token = getAuthCookie();
       const apiUrl =
         typeof window !== 'undefined' && process.env.NODE_ENV !== 'test'
           ? ''
@@ -78,13 +75,6 @@ export function useConnectivity() {
 
       await sincronizarColaOutbox(async (accion) => {
         const authHeaders: Record<string, string> = {};
-        if (token) {
-          authHeaders['Authorization'] = `Bearer ${token}`;
-          const userId = extractUserIdFromJwt(token);
-          if (userId) {
-            authHeaders['x-user-id'] = userId;
-          }
-        }
 
         let res: Response;
         if (accion.tipo === 'SUBIR_EVIDENCIA') {
@@ -99,6 +89,7 @@ export function useConnectivity() {
           try {
             res = await fetch(`${apiUrl}${accion.url}`, {
               method: accion.metodo,
+              credentials: 'include',
               headers: authHeaders,
               body: formData,
             });
@@ -170,6 +161,7 @@ export function useConnectivity() {
 
           res = await fetch(`${apiUrl}${accion.url}`, {
             method: accion.metodo,
+            credentials: 'include',
             headers: {
               'Content-Type': 'application/json',
               ...authHeaders,
@@ -182,6 +174,7 @@ export function useConnectivity() {
 
           res = await fetch(`${apiUrl}${accion.url}`, {
             method: accion.metodo,
+            credentials: 'include',
             headers: {
               'Content-Type': 'application/json',
               ...authHeaders,
@@ -277,6 +270,7 @@ export function useConnectivity() {
 
           res = await fetch(`${apiUrl}${accion.url}`, {
             method: accion.metodo,
+            credentials: 'include',
             headers: {
               'Content-Type': 'application/json',
               ...authHeaders,
@@ -540,45 +534,7 @@ export function useConnectivity() {
               }
 
               if (esConflictoTerminal || esErrorIrrecuperable) {
-                if (targetMisionId && typeof window !== 'undefined' && window.localStorage) {
-                  try {
-                    const rawCache = window.localStorage.getItem(
-                      'sgrai_evaluaciones_mision_v1'
-                    );
-                    if (rawCache) {
-                      const parsedCache = JSON.parse(rawCache) as Record<
-                        string,
-                        Record<string, unknown>
-                      >;
-                      const entrada = parsedCache[targetMisionId];
-                      if (entrada) {
-                        delete entrada.prioridadEvaluada;
-                        delete entrada.prioridadSugerida;
-                        delete entrada.justificacionPrioridad;
-                        delete entrada.versionReportePrioridad;
-                        delete entrada.ultimoReportePrioridad;
-                        if (Array.isArray(entrada.reportesPrioridad)) {
-                          const restantes = (
-                            entrada.reportesPrioridad as Array<Record<string, unknown>>
-                          ).filter((rep) => rep.sincronizado === true);
-                          if (restantes.length > 0) {
-                            entrada.reportesPrioridad = restantes;
-                            entrada.ultimoReportePrioridad =
-                              restantes[restantes.length - 1];
-                          } else {
-                            delete entrada.reportesPrioridad;
-                          }
-                        }
-                        window.localStorage.setItem(
-                          'sgrai_evaluaciones_mision_v1',
-                          JSON.stringify(parsedCache)
-                        );
-                      }
-                    }
-                  } catch {
-                    // Ignorar errores de localStorage
-                  }
-                }
+                void targetMisionId;
                 if (typeof eliminarAccionOutbox === 'function') {
                   await eliminarAccionOutbox(accion.id);
                 }
@@ -853,28 +809,6 @@ export function useConnectivity() {
                     datosAdicionales: datosRestaurados,
                     actualizadoEn: new Date().toISOString(),
                   });
-                }
-                if (typeof window !== 'undefined' && window.localStorage) {
-                  try {
-                    const rawCache = window.localStorage.getItem('sgrai_evaluaciones_mision_v1');
-                    if (rawCache) {
-                      const parsedCache = JSON.parse(rawCache) as Record<
-                        string,
-                        Record<string, unknown>
-                      >;
-                      if (parsedCache[misionId]) {
-                        delete parsedCache[misionId].reporteVerificacionEnviado;
-                        delete parsedCache[misionId].reporteVerificacion;
-                        delete parsedCache[misionId].dictamenVerificacion;
-                        window.localStorage.setItem(
-                          'sgrai_evaluaciones_mision_v1',
-                          JSON.stringify(parsedCache)
-                        );
-                      }
-                    }
-                  } catch {
-                    // Ignorar errores de localStorage
-                  }
                 }
                 if (typeof eliminarAccionOutbox === 'function') {
                   await eliminarAccionOutbox(accion.id);
@@ -1479,8 +1413,10 @@ export function useConnectivity() {
         window.dispatchEvent(new CustomEvent('sgrai:outbox-synced'));
         window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
       }
-    } catch (err) {
-      console.warn('[OfflineQueue] Error durante la sincronización:', err);
+    } catch {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('[OfflineQueue] Error durante la sincronización');
+      }
     } finally {
       await actualizarPendientes();
       sincronizandoRef.current = false;

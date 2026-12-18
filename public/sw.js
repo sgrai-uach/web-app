@@ -1,96 +1,103 @@
-/* ==========================================================================
-   Service Worker — SGRAI PWA (Municipalidad de Valdivia)
-   Estrategia de caché para assets estáticos y soporte offline-first.
-   ========================================================================== */
-
-const CACHE_NAME = 'sgrai-pwa-v5';
+const CACHE_NAME = 'sgrai-pwa-v6';
 
 const STATIC_ASSETS = [
-  '/terreno/favicon.ico',
   '/terreno/site.webmanifest',
-  '/terreno/manifest.webmanifest',
+  '/terreno/favicon.ico',
+  '/terreno/favicon-16x16.png',
+  '/terreno/favicon-32x32.png',
+  '/terreno/apple-touch-icon.png',
   '/terreno/android-chrome-192x192.png',
   '/terreno/android-chrome-512x512.png',
+  '/terreno/icons/maskable-512x512.png',
 ];
 
-// Instalación: pre-caching de assets esenciales
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('Advertencia al pre-cachear assets estáticos:', err);
+        console.warn('[SW] Error al cachear recursos estáticos:', err);
       });
     })
   );
   self.skipWaiting();
 });
 
-// Activación: limpieza de cachés antiguas
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
+    caches.keys().then((keys) =>
+      Promise.all(
         keys
           .filter((key) => key !== CACHE_NAME)
           .map((key) => caches.delete(key))
-      );
-    })
+      )
+    )
   );
   self.clients.claim();
 });
 
-// Intercepción de peticiones (Network First con fallback a Cache para navegación)
-self.addEventListener('fetch', (event) => {
-  const request = event.request;
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'CLEAR_AUTH_CACHES') {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+    );
+  }
+});
 
-  // No interceptar peticiones a la API ni a Socket.io
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Nunca cachear endpoints de API, WebSockets, uploads protegidos ni navegación HTML/RSC autenticada
   if (
-    request.url.includes('/api/') ||
-    request.url.includes('/socket.io/') ||
-    request.method !== 'GET'
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/socket.io/') ||
+    url.pathname.startsWith('/uploads/') ||
+    request.mode === 'navigate' ||
+    request.headers.get('accept')?.includes('text/html') ||
+    url.searchParams.has('_rsc')
   ) {
     return;
   }
 
+  // Solo cachear activos estáticos públicos (iconos, CSS, JS de _next/static)
+  const esAssetEstatico =
+    url.pathname.startsWith('/terreno/_next/static/') ||
+    STATIC_ASSETS.includes(url.pathname) ||
+    /\.(?:png|jpg|jpeg|svg|ico|webp|woff2?|css|js)$/i.test(url.pathname);
+
+  if (!esAssetEstatico) {
+    return;
+  }
+
   event.respondWith(
-    fetch(request)
-      .then((response) => {
-        // Clonar y almacenar en caché solo respuestas válidas
-        if (response && response.status === 200 && response.type === 'basic') {
-          const responseToCache = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(request, responseToCache);
-          });
-        }
-        return response;
-      })
-      .catch(() => {
-        // En caso de fallo de red, intentar servir desde caché
-        return caches.match(request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse;
+    caches.match(request).then((cachedResponse) => {
+      const fetchPromise = fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.ok) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(request, responseClone);
+            });
           }
-          // Si era navegación a página, retornar fallback de la raíz de terreno
-          if (request.mode === 'navigate') {
-            return caches.match('/terreno');
-          }
-          return new Response('Sin conexión', {
-            status: 503,
-            statusText: 'Service Unavailable',
-            headers: new Headers({ 'Content-Type': 'text/plain' }),
-          });
-        });
-      })
+          return networkResponse;
+        })
+        .catch(() => cachedResponse || Response.error());
+
+      return cachedResponse || fetchPromise;
+    })
   );
 });
 
-// Manejador de sincronización en segundo plano (Background Sync API)
 self.addEventListener('sync', (event) => {
-  if (event.tag === 'sync-offline-queue') {
+  if (event.tag === 'sync-outbox') {
     event.waitUntil(
-      self.clients.matchAll().then((clients) => {
+      self.clients.matchAll({ includeUncontrolled: true }).then((clients) => {
         clients.forEach((client) => {
-          client.postMessage({ type: 'PROCESS_OFFLINE_QUEUE' });
+          client.postMessage({ type: 'TRIGGER_OUTBOX_SYNC' });
         });
       })
     );

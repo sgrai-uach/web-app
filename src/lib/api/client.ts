@@ -1,38 +1,78 @@
 import createClient from 'openapi-fetch';
 import type { paths } from '@/types/api-generated';
-import { getAuthCookie, removeAuthCookie } from '@/lib/utils/cookieUtils';
+import { removeAuthCookie } from '@/lib/utils/cookieUtils';
 
-export function extractUserIdFromJwt(token: string): string | null {
+let sesionExpiradaEnCurso = false;
+
+export async function purgarAlmacenamientoSensiblePwa(): Promise<void> {
+  if (typeof window === 'undefined') return;
+
   try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const json = typeof atob === 'function' ? atob(base64) : '';
-    if (!json) return null;
-    const payload = JSON.parse(json) as {
-      sub?: string;
-      id?: string;
-      userId?: string;
-      usuarioId?: string;
-    };
-    return payload.sub || payload.id || payload.userId || payload.usuarioId || null;
+    if (window.sessionStorage) {
+      window.sessionStorage.clear();
+    }
   } catch {
-    return null;
+    // Ignorar
+  }
+
+  try {
+    if (window.localStorage) {
+      const clavesABorrar: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (
+          k &&
+          (k.startsWith('sgrai_') ||
+            k.startsWith('historial_unidades_') ||
+            k === 'token')
+        ) {
+          clavesABorrar.push(k);
+        }
+      }
+      for (const k of clavesABorrar) {
+        window.localStorage.removeItem(k);
+      }
+    }
+  } catch {
+    // Ignorar
+  }
+
+  try {
+    if (
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      navigator.serviceWorker?.controller
+    ) {
+      navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_AUTH_CACHES' });
+      await Promise.race([
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+        navigator.serviceWorker.ready.then((reg) => {
+          reg.active?.postMessage({ type: 'CLEAR_AUTH_CACHES' });
+        }),
+      ]);
+    }
+  } catch {
+    // Ignorar
   }
 }
 
+export function extractUserIdFromJwt(_token: string): string | null {
+  void _token;
+  return null;
+}
+
 export function handleUnauthorizedSession() {
-  if (typeof window === 'undefined') return;
-  const currentToken = getAuthCookie();
-  const hadToken = Boolean(currentToken);
+  if (typeof window === 'undefined' || sesionExpiradaEnCurso) return;
+  sesionExpiradaEnCurso = true;
   removeAuthCookie();
+  void purgarAlmacenamientoSensiblePwa();
 
   const pathname = window.location.pathname;
   if (
     !pathname.startsWith('/login') &&
     !pathname.startsWith('/terreno/login')
   ) {
-    if (hadToken || (pathname !== '/' && pathname !== '/terreno')) {
+    if (pathname !== '/' && pathname !== '/terreno') {
       const returnUrl = encodeURIComponent(pathname + window.location.search);
       const loginPath = pathname.startsWith('/terreno')
         ? '/terreno/login'
@@ -59,19 +99,12 @@ function resolveApiBaseUrl(): string {
 
 const apiClient = createClient<paths>({
   baseUrl: resolveApiBaseUrl(),
+  credentials: 'include',
 });
 
 apiClient.use({
   async onRequest({ request }) {
-    const token = getAuthCookie();
-    if (token) {
-      request.headers.set('Authorization', `Bearer ${token}`);
-      const userId = extractUserIdFromJwt(token);
-      if (userId && !request.headers.get('x-user-id')) {
-        request.headers.set('x-user-id', userId);
-      }
-    }
-    if (request.headers.get('x-user-id') === '') {
+    if (request.headers.get('x-user-id') !== null) {
       request.headers.delete('x-user-id');
     }
     return request;

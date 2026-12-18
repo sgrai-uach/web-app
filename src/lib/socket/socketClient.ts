@@ -3,7 +3,6 @@ import type {
   MisionAsignadaPayload,
   PrevencionActualizadaPayload,
 } from '@/types/notificaciones';
-import { getAuthCookie } from '@/lib/utils/cookieUtils';
 import {
   obtenerSocketTerreno,
   establecerSocketTerreno,
@@ -33,7 +32,7 @@ function resolveSocketUrl(): string {
  */
 export function getSocket(tokenOverride?: string): Socket {
   if (!socketInstance) {
-    const token = tokenOverride || getAuthCookie() || undefined;
+    const token = tokenOverride || undefined;
     const existente = obtenerSocketTerreno();
     const tokenExistente = (existente?.auth as { token?: string } | undefined)?.token;
     if (existente && (!token || tokenExistente === token)) {
@@ -44,14 +43,13 @@ export function getSocket(tokenOverride?: string): Socket {
       socketInstance = io(socketUrl, {
         path: '/socket.io/',
         transports: ['websocket', 'polling'],
+        withCredentials: true,
         autoConnect: false,
         reconnection: true,
         reconnectionAttempts: Infinity,
         reconnectionDelay: 1000,
         reconnectionDelayMax: 5000,
-        auth: {
-          token,
-        },
+        ...(token ? { auth: { token } } : {}),
       });
       establecerSocketTerreno(socketInstance, token);
     }

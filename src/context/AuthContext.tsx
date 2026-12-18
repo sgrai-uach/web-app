@@ -7,8 +7,6 @@ import {
   SeguridadServiceError,
 } from '@/services/seguridadService';
 import {
-  setAuthCookie,
-  getAuthCookie,
   removeAuthCookie,
 } from '@/lib/utils/cookieUtils';
 import type {
@@ -18,6 +16,7 @@ import type {
   EstadoAsignacionUnidad,
 } from '@/types/seguridad';
 import { esRolTerrenoPermitido } from '@/types/seguridad';
+import { purgarAlmacenamientoSensiblePwa } from '@/lib/api/client';
 import { limpiarAlmacenamientoOffline } from '@/services/offlineQueue';
 import { registrarPatrullaEnHistorial } from '@/services/perfilTerrenoService';
 import { desconectarSocket } from '@/lib/socket/socketClient';
@@ -25,24 +24,41 @@ import { desconectarSocketTerreno } from '@/lib/socket/terrenoSocket';
 
 const SESSION_PROFILE_KEY = 'sgrai_usuario_sesion';
 
+interface PerfilSesionGuardado {
+  perfil: UsuarioPerfilSesion;
+  expiraEn?: number;
+}
+
 function leerPerfilGuardado(): UsuarioPerfilSesion | null {
   if (typeof window === 'undefined' || !window.sessionStorage) return null;
   try {
     const raw = window.sessionStorage.getItem(SESSION_PROFILE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as UsuarioPerfilSesion;
+    const parsed = JSON.parse(raw) as PerfilSesionGuardado | UsuarioPerfilSesion;
+    if (parsed && typeof parsed === 'object' && 'perfil' in parsed) {
+      if (typeof parsed.expiraEn === 'number' && parsed.expiraEn <= Date.now()) {
+        window.sessionStorage.removeItem(SESSION_PROFILE_KEY);
+        return null;
+      }
+      return parsed.perfil;
+    }
+    return parsed as UsuarioPerfilSesion;
   } catch {
     return null;
   }
 }
 
-function guardarPerfilSesion(perfil: UsuarioPerfilSesion | null): void {
+function guardarPerfilSesion(perfil: UsuarioPerfilSesion | null, expiraEnMs?: number): void {
   if (typeof window === 'undefined' || !window.sessionStorage) return;
   try {
     if (!perfil) {
       window.sessionStorage.removeItem(SESSION_PROFILE_KEY);
     } else {
-      window.sessionStorage.setItem(SESSION_PROFILE_KEY, JSON.stringify(perfil));
+      const payload: PerfilSesionGuardado = {
+        perfil,
+        expiraEn: expiraEnMs ?? Date.now() + 8 * 60 * 60 * 1000,
+      };
+      window.sessionStorage.setItem(SESSION_PROFILE_KEY, JSON.stringify(payload));
     }
   } catch {
     // Ignorar errores de almacenamiento
@@ -111,16 +127,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // Inicialización de sesión desde cookie al montar
+  // Inicialización de sesión desde cookie HttpOnly vía /api/seguridad/usuario-activo
   const recargarSesion = useCallback(async () => {
-    const cookieToken = getAuthCookie();
-    if (!cookieToken) {
-      setUsuario(null);
-      setToken(null);
-      setCargando(false);
-      return;
-    }
-
     let redirigiendo = false;
     try {
       const detalle = await obtenerUsuarioActivo();
@@ -162,7 +170,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       guardarPerfilSesion(perfil);
-      setToken(cookieToken);
+      setToken(null);
       setUsuario(perfil);
       if (perfil.unidadId) {
         void registrarPatrullaEnHistorial(perfil);
@@ -180,7 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         const perfilRespaldo = leerPerfilGuardado();
         if (perfilRespaldo && esRolTerrenoPermitido(perfilRespaldo.rolCodigo)) {
-          setToken(cookieToken);
+          setToken(null);
           setUsuario(perfilRespaldo);
         } else {
           removeAuthCookie();
@@ -215,9 +223,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           );
         }
 
-        setAuthCookie(respuesta.token, respuesta.expiraEn);
-        guardarPerfilSesion(respuesta.usuario);
-        setToken(respuesta.token);
+        const expiraEnMs = respuesta.expiraEn
+          ? Date.parse(respuesta.expiraEn) || Date.now() + 8 * 60 * 60 * 1000
+          : Date.now() + 8 * 60 * 60 * 1000;
+        guardarPerfilSesion(respuesta.usuario, expiraEnMs);
+        setToken(null);
         setUsuario(respuesta.usuario);
         if (respuesta.usuario.unidadId) {
           void registrarPatrullaEnHistorial(respuesta.usuario);
@@ -230,12 +240,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     desconectarSocket();
     desconectarSocketTerreno();
+    try {
+      if (typeof fetch === 'function') {
+        await fetch('/api/seguridad/logout', {
+          method: 'POST',
+          credentials: 'include',
+        });
+      }
+    } catch {
+      // Ignorar errores de red al cerrar sesión
+    }
     removeAuthCookie();
     guardarPerfilSesion(null);
-    void limpiarAlmacenamientoOffline();
+    await Promise.allSettled([
+      limpiarAlmacenamientoOffline(),
+      purgarAlmacenamientoSensiblePwa(),
+    ]);
     setUsuario(null);
     setToken(null);
     try {
@@ -261,7 +284,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     : usuario?.unidadActiva === true
     ? 'ACTIVA'
     : 'DESACTIVADA';
-  const autenticado = Boolean(token && usuario);
+  const autenticado = Boolean(usuario);
 
   const tienePermiso = useCallback(
     (permiso: string): boolean => {

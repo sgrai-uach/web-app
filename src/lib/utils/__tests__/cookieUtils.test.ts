@@ -6,23 +6,17 @@ import {
   AUTH_COOKIE_NAME,
 } from '../cookieUtils';
 
-describe('Utilidades de cookie de autenticación (cookieUtils)', () => {
+describe('Utilidades de cookie de autenticación (cookieUtils HttpOnly)', () => {
   beforeEach(() => {
-    // Limpiar cookies antes de cada test
     document.cookie = `${AUTH_COOKIE_NAME}=; max-age=0; path=/`;
   });
 
-  it('guarda y recupera el token de sesión', () => {
-    const dummyToken = 'jwt-token-prueba-123';
-    setAuthCookie(dummyToken);
-
-    expect(getAuthCookie()).toBe(dummyToken);
+  it('no almacena ni expone el token JWT en JS (HttpOnly)', () => {
+    setAuthCookie('jwt-token-prueba-123');
+    expect(getAuthCookie()).toBeNull();
   });
 
-  it('elimina la cookie correctamente al invocar removeAuthCookie', () => {
-    setAuthCookie('token-a-eliminar');
-    expect(getAuthCookie()).toBe('token-a-eliminar');
-
+  it('elimina la cookie sin errores al invocar removeAuthCookie', () => {
     removeAuthCookie();
     expect(getAuthCookie()).toBeNull();
   });
