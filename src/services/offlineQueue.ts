@@ -8,7 +8,8 @@ import type {
 
 const DB_NAME = 'sgrai_terreno_offline_db';
 const DB_VERSION = 2;
-const CLAVE_CACHE_EVALUACIONES_MISION = 'sgrai_evaluaciones_mision_v1';
+const OFFLINE_TTL_MS = 24 * 60 * 60 * 1000;
+const memoriaCacheEvaluaciones = new Map<string, Record<string, unknown>>();
 
 export interface NotificacionLocal {
   notificacionId: string;
@@ -58,32 +59,15 @@ const CLAVES_EVALUACION_CACHEABLES = [
 ] as const;
 
 function leerMapaCacheEvaluaciones(): Record<string, Record<string, unknown>> {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return {};
-  }
-  try {
-    const raw = window.localStorage.getItem(CLAVE_CACHE_EVALUACIONES_MISION);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, Record<string, unknown>>;
-    }
-  } catch {
-    // Ignorar fallo de lectura/parseo en localStorage
-  }
-  return {};
+  return Object.fromEntries(memoriaCacheEvaluaciones.entries());
 }
 
 function escribirMapaCacheEvaluaciones(
   mapa: Record<string, Record<string, unknown>>
 ): void {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return;
-  }
-  try {
-    window.localStorage.setItem(CLAVE_CACHE_EVALUACIONES_MISION, JSON.stringify(mapa));
-  } catch {
-    // Ignorar error de almacenamiento si localStorage no permite escritura
+  memoriaCacheEvaluaciones.clear();
+  for (const [k, v] of Object.entries(mapa)) {
+    memoriaCacheEvaluaciones.set(k, v);
   }
 }
 
@@ -364,7 +348,7 @@ export async function guardarMisionesLocales(misiones: MisionLocal[]): Promise<v
       local?.datosAdicionales
     );
 
-    const misionGuardar: MisionLocal =
+    const misionGuardar = (
       local && tienePendiente
         ? {
             ...baseFusionada,
@@ -375,7 +359,9 @@ export async function guardarMisionesLocales(misiones: MisionLocal[]): Promise<v
             sincronizacionPendiente: true,
             actualizadoEn: local.actualizadoEn || baseFusionada.actualizadoEn,
           }
-        : baseFusionada;
+        : baseFusionada
+    ) as MisionLocal & { cacheadoOfflineEn?: string };
+    misionGuardar.cacheadoOfflineEn = new Date().toISOString();
 
     if (tieneDatosEvaluacion(misionGuardar.datosAdicionales)) {
       guardarEvaluacionMisionCache(misionGuardar.id, {
@@ -397,24 +383,19 @@ export async function limpiarMisionesLocales(): Promise<void> {
 }
 
 export async function limpiarAlmacenamientoOffline(): Promise<void> {
-  const db = await getDB();
-  try {
-    const misionesActuales = await db.getAll('misiones');
-    for (const m of misionesActuales) {
-      if (m.datosAdicionales && tieneDatosEvaluacion(m.datosAdicionales)) {
-        guardarEvaluacionMisionCache(m.id, {
-          ...m.datosAdicionales,
-          ...(m.datosAdicionales.tipologiaEvaluada && m.tipologia
-            ? { tipologiaConstatada: m.tipologia }
-            : {}),
-        });
-      }
+  memoriaCacheEvaluaciones.clear();
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.removeItem('sgrai_evaluaciones_mision_v1');
+    } catch {
+      // Ignorar
     }
-  } catch {
-    // Ignorar fallo al respaldar evaluaciones locales antes de limpiar la sesión
   }
+  const db = await getDB();
   await db.clear('misiones');
   await db.clear('outbox');
+  await db.clear('catalogos');
+  await db.clear('notificaciones');
 }
 
 export async function guardarMisionLocal(mision: MisionLocal): Promise<void> {
@@ -427,12 +408,27 @@ export async function guardarMisionLocal(mision: MisionLocal): Promise<void> {
         : {}),
     });
   }
-  await db.put('misiones', mision);
+  await db.put('misiones', {
+    ...mision,
+    cacheadoOfflineEn: new Date().toISOString(),
+  } as MisionLocal);
 }
 
 export async function obtenerMisionesLocales(): Promise<MisionLocal[]> {
   const db = await getDB();
-  return db.getAll('misiones');
+  const todas = await db.getAll('misiones');
+  const ahora = Date.now();
+  const vigentes: MisionLocal[] = [];
+  for (const m of todas) {
+    const cacheadoEn = (m as MisionLocal & { cacheadoOfflineEn?: string }).cacheadoOfflineEn;
+    const ts = cacheadoEn ? Date.parse(cacheadoEn) : NaN;
+    if (!m.sincronizacionPendiente && Number.isFinite(ts) && ahora - ts > OFFLINE_TTL_MS) {
+      await db.delete('misiones', m.id);
+      continue;
+    }
+    vigentes.push(m);
+  }
+  return vigentes;
 }
 
 export async function obtenerMisionLocalPorId(id: string): Promise<MisionLocal | undefined> {

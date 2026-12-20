@@ -38,16 +38,40 @@ export interface CargaEvidenciaCardProps {
  * intactas las URLs `blob:`, `data:` o absolutas (`http://`, `https://`).
  */
 export function resolverUrlEvidencia(url: string): string {
-  if (!url) return '';
+  if (!url || typeof url !== 'string') return '';
+  const limpia = url.trim();
+  if (!limpia) return '';
+
+  const lower = limpia.toLowerCase();
   if (
-    url.startsWith('blob:') ||
-    url.startsWith('data:') ||
-    url.startsWith('http://') ||
-    url.startsWith('https://')
+    lower.startsWith('javascript:') ||
+    lower.startsWith('vbscript:') ||
+    lower.startsWith('file:') ||
+    lower.startsWith('data:text/html') ||
+    lower.startsWith('data:image/svg+xml')
   ) {
-    return url;
+    return '';
   }
-  const normalizada = url.startsWith('/') ? url : `/${url}`;
+
+  if (
+    lower.startsWith('blob:') ||
+    lower.startsWith('data:image/') ||
+    lower.startsWith('data:video/') ||
+    lower.startsWith('data:application/pdf') ||
+    lower.startsWith('http://') ||
+    lower.startsWith('https://')
+  ) {
+    return limpia;
+  }
+
+  if (/^[a-z][a-z0-9+.-]*:/i.test(limpia)) {
+    return '';
+  }
+
+  const normalizada = limpia.startsWith('/') ? limpia : `/${limpia}`;
+  if (normalizada.startsWith('/uploads/')) {
+    return normalizada;
+  }
   if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
     return normalizada;
   }

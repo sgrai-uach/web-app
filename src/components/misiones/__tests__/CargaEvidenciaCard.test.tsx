@@ -200,11 +200,11 @@ describe('CargaEvidenciaCard (H43)', () => {
 
       expect(screen.getByAltText('Miniatura de pudu.webp')).toHaveAttribute(
         'src',
-        'http://localhost:4001/uploads/evidencia/abc123.webp'
+        '/uploads/evidencia/abc123.webp'
       );
       expect(screen.getByLabelText('Previsualización de video clip.mp4')).toHaveAttribute(
         'src',
-        'http://localhost:4001/uploads/evidencia/vid123.mp4'
+        '/uploads/evidencia/vid123.mp4'
       );
       expect(screen.getByAltText('Miniatura de offline.jpg')).toHaveAttribute(
         'src',

@@ -64,8 +64,10 @@ export function usePWAInstall() {
         return true;
       }
       return false;
-    } catch (err) {
-      console.warn('[PWA] Error al disparar el instalador:', err);
+    } catch {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('[PWA] Error al disparar el instalador');
+      }
       return false;
     }
   }, [deferredPrompt]);

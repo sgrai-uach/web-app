@@ -66,7 +66,9 @@ export default function MapaLeafletView({ latitud, longitud, titulo }: MapaLeafl
 
     const marker = L.marker([lat, lng], { icon: customIcon }).addTo(map);
     if (titulo) {
-      marker.bindPopup(`<strong>${titulo}</strong>`).openPopup();
+      const popupEl = document.createElement('strong');
+      popupEl.textContent = titulo;
+      marker.bindPopup(popupEl).openPopup();
     }
 
     // Invalidar tamaño al cargar para evitar render parcial en modal

@@ -28,7 +28,7 @@ Este archivo da contexto arquitectónico a cualquier asistente de IA que trabaje
 
 - **Framework:** Next.js 16 (React 19) con TypeScript, configurado como **PWA (Progressive Web App)** con App Router y salida `output: "standalone"`.
 - **Iconografía:** **`lucide-react`** exclusivamente. **Queda estrictamente prohibido el uso de emojis** en componentes de interfaz, títulos o botones.
-- **Tipografía:** **Noto Sans** cargada institucionalmente vía `next/font/google` (`--font-noto-sans`).
+- **Tipografía:** **Noto Sans** cargada institucionalmente vía `next/font/local` (`--font-noto-sans`).
 - **Almacenamiento Offline:** IndexedDB gestionado tipadamente mediante `idb` para persistir misiones, catálogos y la cola local de mutaciones pendientes (`outbox`).
 - **Capacidades nativas vía navegador:** Geolocation API (GPS de alta precisión) y Media Capture API (cámara fotográfica del dispositivo).
 - **Tiempo real:** Cliente `socket.io-client` para suscripción a salas de unidad (`patrulla:{id}`, `cuadrilla:{id}`) y emisión de telemetría a la sala `mapa`.
@@ -154,7 +154,7 @@ Todos los chips y etiquetas semánticas (`src/components/ui/Chip.tsx`, `src/comp
 
 ## 7. Estructura y Manuales de Usuario
 
-- **Ubicación estándar:** `/docs/manuals/` en la raíz de este repositorio.
+- **Ubicación estándar:** `sgrai-docs` (`docs/manuales/`) en la raíz de este repositorio.
 - **Convención:** `H<numero>-<slug-corto>.md` (ej. `H36-aceptar-mision-patrulla.md`, `H41-rechazar-mision-cuadrilla.md`).
 - **Sección obligatoria en cada manual:**
   - **Comportamiento sin conexión:** Cómo responde la pantalla si el usuario ejecuta la acción sin cobertura celular, indicación visual de cola local pendiente y reintento automático.

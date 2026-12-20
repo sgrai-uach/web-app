@@ -27,11 +27,18 @@ describe('AuthContext (Control de Sesión y RBAC de Terreno)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(cookieUtils.getAuthCookie).mockReturnValue(null);
+    vi.mocked(seguridadService.obtenerUsuarioActivo).mockRejectedValue(
+      new seguridadService.SeguridadServiceError(401, 'No autenticado')
+    );
   });
 
-  it('inicia en estado no autenticado cuando no hay cookie', async () => {
+  it('inicia en estado no autenticado cuando no hay sesión activa', async () => {
     const { result } = renderHook(() => useAuth(), {
       wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider>,
+    });
+
+    await act(async () => {
+      await Promise.resolve();
     });
 
     expect(result.current.cargando).toBe(false);
@@ -73,10 +80,7 @@ describe('AuthContext (Control de Sesión y RBAC de Terreno)', () => {
     expect(result.current.esPatrulla).toBe(true);
     expect(result.current.esCuadrilla).toBe(false);
     expect(result.current.usuario?.nombre).toBe('Juan Patrullero');
-    expect(cookieUtils.setAuthCookie).toHaveBeenCalledWith(
-      'token-patrulla',
-      '2026-10-28T00:00:00Z'
-    );
+    expect(cookieUtils.setAuthCookie).not.toHaveBeenCalled();
   });
 
   it('rechaza login con 403 si el rol no es de terreno (ej: CALL_CENTER o ADMIN)', async () => {
@@ -398,8 +402,8 @@ describe('AuthContext (Control de Sesión y RBAC de Terreno)', () => {
       await result.current.recargarSesion();
     });
 
-    act(() => {
-      result.current.logout();
+    await act(async () => {
+      await result.current.logout();
     });
 
     expect(socketClient.desconectarSocket).toHaveBeenCalledTimes(1);

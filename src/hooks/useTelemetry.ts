@@ -96,11 +96,11 @@ export function useTelemetry({
     if (existente) {
       return existente;
     }
-    if (token) {
+    if (token || auth?.usuario) {
       return conectarSocketTerreno(token);
     }
     return null;
-  }, [customSocket, token]);
+  }, [customSocket, token, auth?.usuario]);
 
   const capturarYEmitir = useCallback(() => {
     if (!habilitada || !unidadIdLimpia || !tipoUnidad) {

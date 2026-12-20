@@ -486,21 +486,8 @@ describe('useConnectivity hook', () => {
     fetchSpy.mockRestore();
   });
 
-  it('HU-86: AJUSTAR_PRIORIDAD ante 409 revierte caché local/IndexedDB, limpia localStorage, reconcilia y emite sgrai:sync-error', async () => {
+  it('HU-86: AJUSTAR_PRIORIDAD ante 409 revierte caché local/IndexedDB, reconcilia y emite sgrai:sync-error', async () => {
     const misionId = '60000000-0000-4000-8000-000000000286';
-    localStorage.setItem(
-      'sgrai_evaluaciones_mision_v1',
-      JSON.stringify({
-        [misionId]: {
-          prioridadEvaluada: true,
-          prioridadSugerida: 'ALTA',
-          justificacionPrioridad: 'Justificación optimista',
-          versionReportePrioridad: 2,
-          ultimoReportePrioridad: { versionReporte: 2, sincronizado: false },
-          reportesPrioridad: [{ versionReporte: 2, sincronizado: false }],
-        },
-      })
-    );
 
     vi.mocked(offlineQueue.obtenerMisionLocalPorId).mockResolvedValue({
       id: misionId,
@@ -577,20 +564,14 @@ describe('useConnectivity hook', () => {
       expect.objectContaining({ versionReporte: 1, prioridadAsignada: 'MEDIA', sincronizado: true }),
     ]);
 
-    const cacheActualizada = JSON.parse(
-      localStorage.getItem('sgrai_evaluaciones_mision_v1') || '{}'
-    );
-    expect(cacheActualizada[misionId]?.prioridadEvaluada).toBeUndefined();
-    expect(cacheActualizada[misionId]?.reportesPrioridad).toBeUndefined();
+    expect(localStorage.getItem('sgrai_evaluaciones_mision_v1')).toBeNull();
     expect(syncErrorSpy).toHaveBeenCalledTimes(1);
 
     window.removeEventListener('sgrai:sync-error', syncErrorSpy as EventListener);
-    localStorage.removeItem('sgrai_evaluaciones_mision_v1');
     fetchSpy.mockRestore();
   });
 
-  it('no inyecta bypass x-user-id ante token no-JWT en outbox (BUG-INT-PWA-07)', async () => {
-    setAuthCookie('dev-patrulla-token');
+  it('no inyecta bypass x-user-id ni lee JWT de cookies JS en outbox (BUG-INT-PWA-07)', async () => {
     vi.mocked(offlineQueue.sincronizarColaOutbox).mockImplementation(async (ejecutor) => {
       const ok = await ejecutor({
         id: 'act-auth-1',
@@ -615,10 +596,9 @@ describe('useConnectivity hook', () => {
 
     const [, initArg] = fetchSpy.mock.calls[0];
     const headers = (initArg?.headers || {}) as Record<string, string>;
-    expect(headers['Authorization']).toBe('Bearer dev-patrulla-token');
+    expect(initArg?.credentials).toBe('include');
     expect(headers['x-user-id']).toBeUndefined();
 
-    removeAuthCookie();
     fetchSpy.mockRestore();
   });
 

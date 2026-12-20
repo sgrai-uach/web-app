@@ -440,7 +440,7 @@ export function NotificacionesTerrenoProvider({
       void handleMisionAsignada(payload);
     };
 
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
       window.addEventListener('sgrai:simular-mision', handleSimularMision);
       (
         window as unknown as {

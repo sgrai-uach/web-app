@@ -42,11 +42,12 @@ export function establecerSocketTerreno(
  * Conserva la instancia existente cuando coincide el token (incluso durante handshake o reconexión
  * automática en zonas de sombra) para evitar conexiones duplicadas y pérdida de suscripciones a salas.
  */
-export function conectarSocketTerreno(token: string): Socket {
+export function conectarSocketTerreno(token?: string | null): Socket {
+  const tokenNormalizado = token ?? null;
   if (socketInstance) {
     const authObj = socketInstance.auth as { token?: string } | undefined;
     const tokenActual = socketToken ?? authObj?.token ?? null;
-    if (tokenActual === token) {
+    if (tokenActual === tokenNormalizado) {
       return socketInstance;
     }
     socketInstance.disconnect();
@@ -57,12 +58,13 @@ export function conectarSocketTerreno(token: string): Socket {
   const socket: Socket = io(getSocketUrl(), {
     path: '/socket.io/',
     transports: ['websocket', 'polling'],
-    auth: { token },
+    withCredentials: true,
+    ...(tokenNormalizado ? { auth: { token: tokenNormalizado } } : {}),
     autoConnect: true,
   });
 
   socketInstance = socket;
-  socketToken = token;
+  socketToken = tokenNormalizado;
   return socket;
 }
 

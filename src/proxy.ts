@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { AUTH_COOKIE_NAME } from '@/lib/utils/cookieUtils';
+import { verificarTokenJwtEnProxy } from '@/lib/utils/jwtVerifyEdge';
 
 export const UNIFIED_LOGIN_PATH = process.env.NEXT_PUBLIC_LOGIN_URL || '/login';
 
@@ -31,13 +32,16 @@ export function decodificarPayloadJwt(
   }
 }
 
+/**
+ * Evalúa si un JWT está expirado o es estructuralmente inválido en modo fail-closed.
+ */
 export function esTokenExpirado(
   token?: string,
   nowSeconds = Math.floor(Date.now() / 1000)
 ): boolean {
   const payload = decodificarPayloadJwt(token);
-  if (!payload) return false;
-  return typeof payload.exp === 'number' && payload.exp <= nowSeconds;
+  if (!payload || typeof payload.exp !== 'number') return true;
+  return payload.exp <= nowSeconds;
 }
 
 export function obtenerRolDesdeToken(token?: string): string | null {
@@ -66,7 +70,7 @@ function esRutaPublica(pathname: string): boolean {
   return false;
 }
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname: rawPathname, search, basePath, searchParams } = request.nextUrl;
   const prefijoTerreno = basePath || '/terreno';
   const pathname = !basePath
@@ -77,8 +81,14 @@ export function proxy(request: NextRequest) {
         : rawPathname
     : rawPathname;
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
-  const tokenExpirado = Boolean(token && esTokenExpirado(token));
-  const rolCodigo = token && !tokenExpirado ? obtenerRolDesdeToken(token) : null;
+  const verificacion = token
+    ? await verificarTokenJwtEnProxy(token)
+    : { valido: false, expirado: false, payload: null };
+  const tokenExpirado = Boolean(token && (!verificacion.valido || verificacion.expirado));
+  const rolCodigo =
+    verificacion.valido && typeof verificacion.payload?.rolCodigo === 'string'
+      ? verificacion.payload.rolCodigo.trim().toUpperCase() || null
+      : null;
 
   // Permitir renderizar /terreno/login cuando no hay token, está expirado, viene por sesión expirada
   // o pertenece a un rol de oficina; solo llevar a /terreno si tiene sesión vigente de terreno.
@@ -91,7 +101,7 @@ export function proxy(request: NextRequest) {
       return res;
     }
 
-    if (token && esRolDeTerreno(rolCodigo)) {
+    if (token && verificacion.valido && esRolDeTerreno(rolCodigo)) {
       return NextResponse.redirect(new URL(prefijoTerreno, request.nextUrl.origin));
     }
 
@@ -103,8 +113,8 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Si no cuenta con token de sesión o está expirado, redirigir a /terreno/login en el mismo origen
-  if (!token || tokenExpirado) {
+  // Si no cuenta con token de sesión o está expirado/inválido, redirigir a /terreno/login en el mismo origen
+  if (!token || !verificacion.valido || tokenExpirado) {
     const fullPath = `${prefijoTerreno}${pathname === '/' ? '' : pathname}${search}`;
     const returnUrl = encodeURIComponent(fullPath);
     const motivoParam = tokenExpirado ? 'motivo=sesion_expirada&' : '';

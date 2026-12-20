@@ -1,5 +1,4 @@
-import { getAuthCookie } from '@/lib/utils/cookieUtils';
-import { extractUserIdFromJwt, handleUnauthorizedSession } from '@/lib/api/client';
+import { handleUnauthorizedSession } from '@/lib/api/client';
 import { prepararEvidenciaParaSubida } from '@/lib/utils/mediaUtils';
 import { evidenciaOutboxPayloadSchema } from '@/lib/validations/evidencia';
 import {
@@ -212,7 +211,6 @@ export async function subirEvidenciaMultimedia({
 
   try {
     onProgress?.(60);
-    const token = getAuthCookie();
     const formData = construirFormDataEvidencia(
       preparada.blob,
       preparada.nombreArchivo,
@@ -220,18 +218,9 @@ export async function subirEvidenciaMultimedia({
       reporteTerrenoIdLimpio
     );
 
-    const headers: Record<string, string> = {};
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-      const userId = extractUserIdFromJwt(token);
-      if (userId) {
-        headers['x-user-id'] = userId;
-      }
-    }
-
     const res = await fetch(`${resolveApiBaseUrl()}${ENDPOINT_ADJUNTOS}`, {
       method: 'POST',
-      headers,
+      credentials: 'include',
       body: formData,
     });
 

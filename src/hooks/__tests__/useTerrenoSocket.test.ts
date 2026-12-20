@@ -49,12 +49,12 @@ vi.mock('@/context/AuthContext');
 
 describe('useTerrenoSocket hook (H85)', () => {
   let mockSocket: MockSocketInstance;
-  let recargarSesionMock: ReturnType<typeof vi.fn>;
+  let recargarSesionMock: ReturnType<typeof vi.fn<() => Promise<void>>>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     mockSocket = createMockSocket();
-    recargarSesionMock = vi.fn().mockResolvedValue(undefined);
+    recargarSesionMock = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
     vi.mocked(io).mockReturnValue(mockSocket as unknown as ReturnType<typeof io>);
   });
 

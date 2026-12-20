@@ -26,7 +26,6 @@ import {
   esMisionDePrevencion,
   humanizarTextoConEnums,
 } from '@/lib/utils/formatters';
-import { getAuthCookie } from '@/lib/utils/cookieUtils';
 import { obtenerCatalogoTiposIncidente } from '@/services/tipologiaService';
 import {
   extraerCoordenadasGeoJson,
@@ -269,13 +268,9 @@ export async function reportarLlegadaCuadrilla(
 
   if (!estaOffline) {
     try {
-      const token = typeof window !== 'undefined' ? getAuthCookie() : null;
       const { data, error, response } = await apiClient.POST('/api/misiones/{id}/llegada', {
         params: {
           path: { id: misionId },
-          header: {
-            authorization: token ? (token.startsWith('Bearer ') ? token : `Bearer ${token}`) : '',
-          },
         },
         body: payload,
       });
@@ -656,7 +651,6 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
 
   const promesa = (async (): Promise<MisionLocal[]> => {
     try {
-      const token = typeof window !== 'undefined' ? getAuthCookie() : null;
       const { data, error } = await apiClient.GET('/api/misiones', {
         params: {
           query: {
@@ -668,11 +662,6 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
             limit: 50,
           },
         },
-        headers: token
-          ? {
-            authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}`,
-          }
-        : undefined,
     });
 
     if (!error && data && Array.isArray(data.data)) {

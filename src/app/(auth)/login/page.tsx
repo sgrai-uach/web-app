@@ -9,6 +9,7 @@ import { Heading } from '@/components/ui/Heading';
 import { Input } from '@/components/ui/Input';
 import { validarRutChileno, formatearRut } from '@/lib/validations/rut';
 import { UNIFIED_LOGIN_PATH } from '@/proxy';
+import { esReturnUrlSeguro } from '@/lib/utils/jwtVerifyEdge';
 import styles from './LoginPage.module.css';
 
 export default function LoginRedirectPage() {
@@ -93,7 +94,7 @@ export default function LoginRedirectPage() {
       const perfil = await login({ identificador: identificadorFinal, password });
       if (
         returnUrl &&
-        returnUrl.startsWith('/terreno/') &&
+        esReturnUrlSeguro(returnUrl, '/terreno/') &&
         !returnUrl.startsWith('/terreno/login')
       ) {
         const rutaInterna = returnUrl.replace(/^\/terreno/, '') || '/';

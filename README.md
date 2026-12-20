@@ -154,7 +154,7 @@ docker compose -f docker-compose.server.yml up -d --remove-orphans
 
 - **Directrices para Agentes de IA:** [`AGENTS.md`](./AGENTS.md)
 - **Guía Arquitectónica Maestra:** [`GEMINI.md`](./GEMINI.md)
-- **Manuales de Usuario de Terreno:** [`docs/manuals/`](./docs/manuals/)
+- **Manuales de Usuario de Terreno:** [`sgrai-docs` (`docs/manuales/`)](./docs/manuals/)
 
 ---
 

@@ -158,13 +158,8 @@ describe('evidenciaService (H43)', () => {
     expect(outbox).toHaveLength(2);
   });
 
-  it('inyecta x-user-id desde JWT, normaliza incidenteId vacío y mapea errores 409 (BUG-H43-PWA-03/06)', async () => {
+  it('usa credentials: include sin inyectar x-user-id, normaliza incidenteId vacío y mapea errores 409 (BUG-H43-PWA-03/06)', async () => {
     vi.stubGlobal('navigator', { onLine: true });
-    const headerObj = { sub: 'u-patrulla-jwt' };
-    const encodeB64Url = (obj: unknown) =>
-      btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    const jwtFalso = `${encodeB64Url({ alg: 'HS256' })}.${encodeB64Url(headerObj)}.sig`;
-    vi.spyOn(cookieUtils, 'getAuthCookie').mockReturnValue(jwtFalso);
 
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -192,12 +187,11 @@ describe('evidenciaService (H43)', () => {
       '/api/evidencia/adjuntos',
       expect.objectContaining({
         method: 'POST',
-        headers: expect.objectContaining({
-          Authorization: `Bearer ${jwtFalso}`,
-          'x-user-id': 'u-patrulla-jwt',
-        }),
+        credentials: 'include',
       })
     );
+    const callInit = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect((callInit.headers as Record<string, string> | undefined)?.['x-user-id']).toBeUndefined();
 
     const fdSent = fetchMock.mock.calls[0]?.[1]?.body as FormData;
     expect(fdSent.get('incidente_id')).toBeNull();
