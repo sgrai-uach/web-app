@@ -32,9 +32,10 @@ jobs:
       - name: Auditoría de dependencias de producción (PCG-08)
         run: npm audit --omit=dev --audit-level=high
 
-      - name: Lint y pruebas unitarias
+      - name: Lint, typecheck y pruebas unitarias
         run: |
           npm run lint
+          npm run typecheck
           npm test
 
   build:

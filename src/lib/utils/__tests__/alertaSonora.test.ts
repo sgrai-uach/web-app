@@ -55,15 +55,17 @@ describe('alertaSonora — Señalética Auditiva y Háptica (HU-35 CP-H35-PWA-03
       connect: mockConnect,
     };
 
-    const MockAudioContext = vi.fn().mockImplementation(() => ({
-      currentTime: 0,
-      state: 'running',
-      destination: {},
-      createOscillator: vi.fn().mockReturnValue(mockOscillator),
-      createGain: vi.fn().mockReturnValue(mockGain),
-      resume: mockResume,
-      close: mockClose,
-    }));
+    const MockAudioContext = vi.fn(function () {
+      return {
+        currentTime: 0,
+        state: 'running',
+        destination: {},
+        createOscillator: vi.fn().mockReturnValue(mockOscillator),
+        createGain: vi.fn().mockReturnValue(mockGain),
+        resume: mockResume,
+        close: mockClose,
+      };
+    });
 
     window.AudioContext = MockAudioContext as unknown as typeof AudioContext;
 
