@@ -41,6 +41,28 @@ const apiBackendUrl =
     ? "http://localhost:3001"
     : "http://localhost:4001");
 
+const isProd = process.env.NODE_ENV === "production";
+const apiOriginCsp = (() => {
+  const raw = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (!raw) return "";
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return "";
+  }
+})();
+const socketOriginCsp = (() => {
+  const raw = process.env.NEXT_PUBLIC_SOCKET_URL?.trim();
+  if (!raw) return "";
+  try {
+    const u = new URL(raw);
+    const wsProto = u.protocol === "https:" ? "wss:" : "ws:";
+    return `${u.origin} ${wsProto}//${u.host}`;
+  } catch {
+    return "";
+  }
+})();
+
 const SECURITY_HEADERS = [
   {
     key: "X-Frame-Options",
@@ -64,8 +86,23 @@ const SECURITY_HEADERS = [
   },
   {
     key: "Content-Security-Policy",
-    value:
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https: http: ws: wss:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+    value: [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      isProd
+        ? "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com"
+        : "img-src 'self' data: blob: https: http:",
+      "font-src 'self' data:",
+      isProd
+        ? `connect-src 'self' ws: wss: https://*.tile.openstreetmap.org ${apiOriginCsp} ${socketOriginCsp}`.trim()
+        : "connect-src 'self' https: http: ws: wss:",
+      "media-src 'self' blob:",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "object-src 'none'",
+    ].join("; "),
   },
 ];
 

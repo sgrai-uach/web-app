@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch';
 import type { paths } from '@/types/api-generated';
 import { removeAuthCookie } from '@/lib/utils/cookieUtils';
+import { limpiarAlmacenamientoOffline } from '@/services/offlineQueue';
 
 let sesionExpiradaEnCurso = false;
 
@@ -66,6 +67,7 @@ export function handleUnauthorizedSession() {
   sesionExpiradaEnCurso = true;
   removeAuthCookie();
   void purgarAlmacenamientoSensiblePwa();
+  void limpiarAlmacenamientoOffline();
 
   const pathname = window.location.pathname;
   if (

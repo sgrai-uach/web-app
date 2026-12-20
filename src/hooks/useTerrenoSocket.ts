@@ -19,7 +19,7 @@ export function useTerrenoSocket(): void {
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
-    if (!token || !usuario?.unidadId) {
+    if (!usuario?.id || !usuario?.unidadId) {
       if (socketRef.current) {
         desconectarSocketTerreno(socketRef.current);
         socketRef.current = null;
@@ -31,7 +31,7 @@ export function useTerrenoSocket(): void {
       ? `cuadrilla:${usuario.unidadId}`
       : `patrulla:${usuario.unidadId}`;
 
-    const socket: Socket = conectarSocketTerreno(token);
+    const socket: Socket = conectarSocketTerreno(token ?? null);
     socketRef.current = socket;
 
     const suscribirSalas = () => {
