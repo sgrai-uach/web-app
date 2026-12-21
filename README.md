@@ -64,7 +64,7 @@ web-app/
 
 - Node.js >= 24
 - npm >= 12
-- Instancia activa de `sgrai-api` (por defecto en puerto 3001)
+- Instancia activa de `sgrai-api` (por defecto en puerto `4001`)
 
 ### Instalación
 
@@ -74,17 +74,18 @@ npm install
 
 ### Variables de Entorno
 
-Copiar el archivo de ejemplo y configurar las URLs correspondientes:
+Copiar el archivo de ejemplo y configurar `JWT_SECRET` (obligatorio, debe ser **exactamente el mismo** valor que en `api/.env` y `web/.env`):
 
 ```bash
-cp .env.example .env.local
+cp .env.example .env
 ```
 
 | Variable | Descripción | Valor por Defecto Local |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | URL base de la API REST (`sgrai-api`) | `http://localhost:3001` |
-| `NEXT_PUBLIC_SOCKET_URL` | URL del servidor Socket.io | `http://localhost:3001` |
-| `INTERNAL_API_URL` | Destino de los rewrites de Next.js en el servidor | `http://localhost:3001` |
+| `NEXT_PUBLIC_API_URL` | URL base de la API REST (`sgrai-api`) | `http://localhost:4001` |
+| `NEXT_PUBLIC_SOCKET_URL` | URL del servidor Socket.io | `http://localhost:4001` |
+| `INTERNAL_API_URL` | Destino de los rewrites en host (`docker-compose.yml` usa `http://grupo1_backend:4001`) | `http://localhost:4001` |
+| `JWT_SECRET` | Secreto HMAC-SHA256 compartido en servidor (`proxy.ts`) | *(Obligatorio, vacío por defecto)* |
 
 > [!IMPORTANT]
 > **Requisito de HTTPS para Geolocation y Cámara:**
@@ -121,8 +122,9 @@ npm start
 
 ### Desarrollo Local (`docker-compose.yml`)
 
+Asegúrate de haber levantado previamente `sgrai-api` (`cd ../api && docker compose up -d --build`) para que exista la red compartida `red_taller_software`, y de tener `.env` configurado con el mismo `JWT_SECRET` que `api/.env` y `web/.env`:
+
 ```bash
-cp .env.example .env
 docker compose up -d --build
 ```
 
@@ -130,7 +132,7 @@ La aplicación queda expuesta en `http://localhost:3002/terreno`.
 
 ### Servidor de Producción (`docker-compose.server.yml`)
 
-En el servidor (`https://sgrai.inf.uach.cl/terreno`), la imagen se descarga desde GHCR (`ghcr.io/sgrai-uach/web-app:${IMAGE_TAG:-develop}`) sin construir localmente y se conecta a la red externa `red_taller_software` sin publicar puertos al host. `sgrai-web` (`grupo1_frontend:3001`) reenvía el tráfico `/terreno*` hacia `grupo1_pwa:3002`.
+En el servidor (`https://sgrai.inf.uach.cl/terreno`), la imagen se descarga desde GHCR (`ghcr.io/sgrai-uach/web-app:${IMAGE_TAG:-develop}`) sin construir localmente y se conecta a la red externa `red_taller_software` sin publicar puertos al host. `sgrai-web` (`grupo1_frontend:3000`) reenvía el tráfico `/terreno*` hacia `grupo1_pwa:3002`.
 
 Archivo `.env` junto a `docker-compose.server.yml`:
 

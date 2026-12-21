@@ -96,7 +96,11 @@ function resolveApiBaseUrl(): string {
   if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
     return '';
   }
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
+  return (
+    process.env.INTERNAL_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    'http://localhost:4001'
+  );
 }
 
 const apiClient = createClient<paths>({
