@@ -90,7 +90,7 @@ export function PrevencionMisionCard({
           )}
 
           {delegacionTexto && (
-            <CampoResumenReporte label="Delegación municipal" valor={delegacionTexto} />
+            <CampoResumenReporte label="Polígono municipal" valor={delegacionTexto} />
           )}
 
           {sectorDireccion && (

@@ -178,7 +178,7 @@ export default function TerrenoPerfilPage() {
           </div>
 
           <div className={styles.infoItem}>
-            <span className={styles.infoLabel}>Jurisdicción / Delegación</span>
+            <span className={styles.infoLabel}>Jurisdicción / Polígono</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <MapPin size={16} color="var(--color-primary-teal)" aria-hidden="true" />
               <span className={styles.infoValue}>{delegacionTexto}</span>

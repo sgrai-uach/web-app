@@ -9,6 +9,7 @@ export function obtenerVarianteChipEstadoIncidente(estado?: string | null): Chip
   switch (norm) {
     case 'REPORTADO':
       return 'neutral';
+    case 'DERIVADO_CUADRANTE':
     case 'VERIFICANDO':
       return 'info';
     case 'EN_ATENCION':

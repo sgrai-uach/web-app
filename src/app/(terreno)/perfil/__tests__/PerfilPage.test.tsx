@@ -33,7 +33,7 @@ describe('TerrenoPerfilPage — Perfil del Operador de Terreno', () => {
         rolNombre: 'PATRULLA_VERIFICADORA',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         delegacionId: 'del-1',
-        delegacionNombre: 'Delegación Costera',
+        delegacionNombre: 'Polígono Costera',
         permisos: [],
         unidadNombre: 'Patrulla Móvil Alfa 01',
         unidadActiva: true,
@@ -60,7 +60,7 @@ describe('TerrenoPerfilPage — Perfil del Operador de Terreno', () => {
     expect(screen.getByText('Patrulla Móvil Alfa 01')).toBeInTheDocument();
     expect(screen.getByText('12.345.678-9')).toBeInTheDocument();
     expect(screen.getByText('jperez@valdivia.cl')).toBeInTheDocument();
-    expect(screen.getByText('Delegación Costera')).toBeInTheDocument();
+    expect(screen.getByText('Polígono Costera')).toBeInTheDocument();
     expect(screen.getByText('En servicio activo')).toBeInTheDocument();
 
     // Métricas
