@@ -1,129 +1,101 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# AGENTS.md — `sgrai-pwa` (`web-app/`)
 
-# This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
-
-# Reglas Operativas para Agentes de IA — `sgrai-pwa`
-
-Este archivo contiene las directrices obligatorias que cualquier asistente o agente de IA debe cumplir estrictamente al generar o modificar código en este repositorio (`sgrai-pwa` / `web-app`).
+Este archivo define el contexto arquitectónico, las reglas de ergonomía de terreno y las directrices operativas para cualquier asistente de IA que trabaje sobre `sgrai-pwa` (`sgrai-pwa@0.1.0`), la **aplicación móvil de terreno (PWA)** del Sistema de Gestión de Recursos para Atención de Incidentes (SGRAI) de la Dirección de Gestión de Riesgos de Desastres (DGRD) de la Ilustre Municipalidad de Valdivia.
 
 ---
 
-## 1. Alcance y Roles del Repositorio
+## 1. Rol, Alcance y Rutas del Repositorio
 
-- Este repositorio corresponde exclusivamente al **cliente de terreno (PWA)** del SGRAI para la Municipalidad de Valdivia.
-- Los únicos dos roles que operan esta aplicación son:
-  1. **Patrulla Verificadora:** Triage primario, evaluación de tipología, ajuste fundado de prioridad, dictamen de no abordabilidad e informes de situación.
-  2. **Delegado de Cuadrilla:** Aceptación/rechazo de misiones, reporte de llegada con GPS, carga de evidencia multimedia, solicitud de apoyos e informes de faena con insumos consumidos.
-- **Prohibido incluir vistas de otros roles:** El Informante ciudadano, Call Center, Centro de Mando (Encargado), Supervisor y Administrador pertenecen a `sgrai-web`.
-- **Sin lógica de negocio local:** Toda regla y validación canónica reside en `sgrai-api`. El cliente solo implementa validaciones de UX y cola offline.
+`sgrai-pwa` (`web-app/`) opera bajo `basePath: "/terreno"` en el puerto `:3002` y cubre **exclusivamente** estos dos roles operativos en terreno:
 
----
+1. **Patrulla Verificadora:** Notificación de misión (H35), aceptación/rechazo motivado (H36, H69), reclasificación tipológica en terreno (H37), evaluación/ajuste fundado de prioridad (H38), reporte de situación o dictamen `NO_ABORDABLE` (H39) y telemetría GPS (H70).
+2. **Delegado de Cuadrilla:** Aceptación/rechazo motivado de misiones pesadas (H40, H41), reporte de llegada con GPS (H42), carga de evidencia multimedia (H43), solicitud de apoyos (H44), cierre técnico final con insumos consumidos (H68) y telemetría GPS (H70).
 
-## 2. Directrices de Diseño e Interfaz (UI/UX)
+> **Exclusiones:** Informante ciudadano, Call Center, Centro de Mando (Encargado), Supervisor, Administrador y Asistente Social pertenecen a `sgrai-web` (`../web/`). Toda regla de negocio canónica reside en `sgrai-api` (`../api/`).
 
-- **Prohibición absoluta de emojis:** Queda estrictamente prohibido utilizar emojis (📞, 🚨, 📍, 📷, etc.) en componentes visuales, botones, alertas o títulos. Toda la iconografía técnica debe implementarse con **`lucide-react`**.
-- **Diseño plano estricto (Flat UI) y esquinas rectas:**
-  - Todos los botones, tarjetas, inputs, selects y modales deben tener esquinas rectas (`borderRadius: 0` / `--radius-none: 0px`).
-  - Sin degradados ni sombras pronunciadas; el contraste se genera mediante bloques de color sólido.
-- **Tipografía Institucional:** Uso obligatorio de **Noto Sans**, auto-alojada con `next/font/local` desde `src/fonts/noto-sans/` (`--font-noto-sans`).
-- **Prohibido `next/font/google`:** ver sección 7 (Build y Fuentes).
-- **Ergonomía de Terreno:**
-  - Objetivos táctiles mínimos de **48px** de altura para facilitar el uso a una mano o con guantes.
-  - Alto contraste para asegurar legibilidad bajo luz solar directa.
-  - Barra de conectividad (`ConnectionStatusBadge`) siempre visible en la cabecera.
+### Rutas Actuales (`src/app/`, servidas bajo `/terreno`)
+
+- `(auth)/login` — Autenticación de personal de terreno (H59).
+- `(terreno)/` — Bandeja / inicio operativo según rol.
+- `(terreno)/perfil` — Datos de sesión y unidad operativa asignada.
+- `(terreno)/patrulla/misiones` y `(terreno)/patrulla/misiones/[id]` — Flujo completo de Patrulla Verificadora.
+- `(terreno)/cuadrilla/misiones` y `(terreno)/cuadrilla/misiones/[id]` — Flujo completo de Delegado de Cuadrilla.
 
 ---
 
-## 3. Tipado Estricto y Comunicación con Backend
+## 2. Stack Tecnológico y Estructura Interna
 
-- **Prohibido el uso de `any`:** Todo tipo de datos debe inferirse de TypeScript o derivarse de interfaces tipadas.
-- **Contratos OpenAPI:**
-  - Nunca escribir a mano tipos de request/response. Consumir siempre `src/types/api-generated.d.ts` generado automáticamente desde `sgrai-api`.
-  - Todas las llamadas HTTP deben efectuarse mediante `openapi-fetch` configurado en `src/lib/api/client.ts`.
-- **Validación previa en cola offline:** Todo payload guardado en IndexedDB para envío diferido debe validarse contra los esquemas Zod y tipos generados antes de persistirse localmente.
-
----
-
-## 4. Pruebas y Aseguramiento de Calidad
-
-- Todo nuevo componente, hook reactivo o servicio debe acompañarse de su correspondiente archivo de pruebas (`__tests__/*.test.tsx` o `*.test.ts`).
-- Las pruebas se ejecutan con **Vitest** y **React Testing Library** (`npm test`).
-- Todo commit debe mantener la suite de pruebas en verde y sin errores de ESLint (`npm run lint`).
+- **Framework:** Next.js `16.5.3` (React 19, App Router, `basePath: "/terreno"`, `output: "standalone"`, `agentRules: false`, build `--webpack`) y TypeScript estricto (**prohibido `any`**).
+- **Proxy y Rewrites:** `src/proxy.ts` y `next.config.ts` (rewrites `/api/:path*` y `/uploads/:path*` hacia `apiBackendUrl`, cabeceras CSP y `Service-Worker-Allowed: /terreno`).
+- **Offline-First:** IndexedDB tipado con `idb` (`outbox` para encolar y sincronizar mutaciones sin conexión).
+- **Hardware / Mapas / Tiempo Real:** Geolocation API, Media Capture API (con compresión en cliente), Leaflet y `socket.io-client` (`patrulla:{id}`, `cuadrilla:{id}`, telemetría `telemetria:posicion`).
+- **Primitivas UI (`src/components/ui/`):** `Button`, `Chip`, `Heading`, `Input`, `SeccionDesplegable`, `Select`, `Textarea`, `Toast`.
+- **Testing:** Vitest + React Testing Library (`src/test/`).
 
 ---
 
-## 5. Manuales de Usuario y Documentación
+## 3. Ergonomía en Terreno y Diseño Plano Institucional
 
-- Cada funcionalidad implementada debe entregarse con su manual de usuario en `/docs/manuals/` bajo el nombre `H<numero>-<slug>.md`.
-- El manual debe incluir de forma obligatoria la sección **Comportamiento sin conexión** y los permisos de hardware requeridos (GPS / Cámara).
-- La documentación técnica y arquitectura debe mantenerse actualizada en `/docs/architecture/` y `/docs/design/`.
+Ver especificaciones completas en [../docs/diseno/design-system-pwa.md](../docs/diseno/design-system-pwa.md) y [../docs/diseno/components-pwa.md](../docs/diseno/components-pwa.md):
 
----
-
-## 6. Convenciones de Versionado y Git
-
-- Flujo de trabajo: **Gitflow** (`main`, `develop`, ramas `feature/H<numero>-<slug>`).
-- Commits atómicos siguiendo **Conventional Commits** (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
+- **Objetivos táctiles mínimos:** `min-height: 48px` para operación a una mano o con guantes.
+- **Esquinas rectas obligatorias (`Flat UI`):** `--radius-none: 0px`, `--shadow-none: none`, sin degradados.
+- **Iconografía:** Exclusivamente **`lucide-react`**. **Prohibido el uso de emojis** en la interfaz.
+- **Barra de conectividad persistente (`<ConnectionStatusBadge />`):** `Sincronizado` (`#A9CBA4`), `Sin conexión / Trabajando offline` (`#3B3F45`), `Sincronizando (N pendientes)...` (`#4FAE9B`).
+- **Paleta institucional:** `--color-primary-teal: #1B6F7D`, `--color-primary-teal-dark: #14505A`, `--color-accent-mint: #4FAE9B`, `--color-sage: #A9CBA4`, `--color-charcoal: #3B3F45`, `--color-bg-light: #ECEFF3`, `--color-danger: #D32F2F`, `--color-success: #2E7D32`, `--color-warning: #E65100`.
+- **Chips (`<Chip />`):** Sincronizado 1:1 con `sgrai-web` (`src/components/ui/Chip.tsx`, `src/lib/utils/chipVariants.ts`), Sentence Case, tamaños `md` (`24px`) y `sm` (`20px`).
 
 ---
 
-## 7. Build y Fuentes (incidente documentado)
+## 4. Comunicación con `sgrai-api` y Comandos Esenciales
+
+- **Autenticación:** `Authorization: Bearer <token>` inyectado por `src/lib/api/client.ts` (`openapi-fetch`).
+- **Contratos OpenAPI:** Tipos generados en `src/types/api-generated.d.ts` mediante `npm run api:generate` (apunta a `http://localhost:4001/openapi.json`). Prohibido escribir tipos de API a mano.
+- **Validación en cola offline:** Todo payload persistido en IndexedDB debe validarse con Zod antes de encolarse.
+- **Comandos clave (ejecutar dentro de `web-app/`):**
+  ```bash
+  npm run dev           # Servidor dev en :3002 (/terreno)
+  npm run dev:https     # Servidor dev HTTPS (necesario para GPS/cámara en móvil)
+  npm run api:generate  # Regenerar src/types/api-generated.d.ts
+  npm test              # Suite Vitest
+  npm run typecheck     # tsc --noEmit
+  npm run lint          # ESLint
+  npm run build         # next build --webpack
+  ```
+
+---
+
+## 5. Reglas de Negocio Críticas para Terreno
+
+1. **Liberación automática de Patrulla:** Al despachar cuadrilla pesada tras evaluación, la patrulla pasa a `DISPONIBLE`.
+2. **Rechazo motivado estricto:** Justificación obligatoria ($\ge 5$ caracteres) para rechazar misiones.
+3. **Dictamen `NO_ABORDABLE` (H39):** Justificación $\ge 15$ caracteres; cierra misión y libera patrulla.
+4. **Prioridad fundada (H38):** Ajustar prioridad preliminar requiere justificación $\ge 5$ caracteres.
+5. **Exclusión de DIDECO:** Asistencia social exclusivamente vía Ficha FIBE por la DGRD.
+
+---
+
+## 6. Referencias a Documentación (`sgrai-docs`)
+
+- **Arquitectura PWA:** [../docs/arquitectura/architecture-pwa.md](../docs/arquitectura/architecture-pwa.md)
+- **Contratos API de terreno:** [../docs/api/contratos-terreno.md](../docs/api/contratos-terreno.md) · [../docs/ciberseguridad/AUTENTICACION_Y_CLIENTES.md](../docs/ciberseguridad/AUTENTICACION_Y_CLIENTES.md)
+- **Diseño y Componentes:** [../docs/diseno/design-system-pwa.md](../docs/diseno/design-system-pwa.md) · [../docs/diseno/components-pwa.md](../docs/diseno/components-pwa.md)
+- **Manuales y QA Terreno:** [../docs/manuales/README.md](../docs/manuales/README.md) · [../docs/qa/matriz-pruebas-terreno.md](../docs/qa/matriz-pruebas-terreno.md) · [../docs/qa/registro-defectos-pwa.md](../docs/qa/registro-defectos-pwa.md)
+
+> Cada manual en `../docs/manuales/pwa/` (`H<numero>-<slug-corto>.md`) debe incluir obligatoriamente las secciones **Comportamiento sin conexión** y **Permisos del dispositivo** (GPS/Cámara).
+
+---
+
+## 7. Build y Fuentes (Incidente Documentado)
 
 ### Prohibido `next/font/google`
 
-**Nunca** importar `next/font/google` en este repositorio. El build de Docker/CI (`Dockerfile` → `RUN npm run build`) no tiene salida garantizada a Internet, y el loader de Google Fonts falla al descargar la tipografía:
+**Nunca** importar `next/font/google` en este repositorio: los builds Docker/CI sin acceso a Internet fallan en el loader de Google Fonts. Usa obligatoriamente `next/font/local` desde `src/fonts/noto-sans/` con la variable `--font-noto-sans` (`eslint.config.mjs` bloquea `next/font/google` mediante `no-restricted-imports`).
 
-```text
-src/app/layout.tsx
-An error occurred in `next/font`.
+<!-- BEGIN:nextjs-agent-upgrade -->
 
-TypeError: Cannot read properties of null (reading '1')
-    at node_modules/next/dist/compiled/@next/font/dist/google/loader.js:...
-```
+## Next.js upgrade reminders
 
-El job de CI termina con `Build failed because of webpack errors` y `exit code: 1`, aunque el código y el Dockerfile estén correctos. **No es un fallo transitorio del runner**: puede repetirse en cualquier build sin red.
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
-### Solución obligatoria: Noto Sans auto-alojada
-
-- Usar `next/font/local` en `src/app/layout.tsx`.
-- Los archivos viven en `src/fonts/noto-sans/`:
-  - `NotoSans-Latin-400.woff2`
-  - `NotoSans-Latin-500.woff2`
-  - `NotoSans-Latin-600.woff2`
-  - `NotoSans-Latin-700.woff2`
-  - `NotoSans-Latin-800.woff2`
-- Mantener la variable CSS `--font-noto-sans` (la usan `src/styles/tokens.css` y los CSS Modules).
-- Mantener `display: 'swap'` y un `fallback` del sistema.
-
-```ts
-import localFont from 'next/font/local';
-
-const notoSans = localFont({
-  src: [
-    { path: '../fonts/noto-sans/NotoSans-Latin-400.woff2', weight: '400', style: 'normal' },
-    { path: '../fonts/noto-sans/NotoSans-Latin-500.woff2', weight: '500', style: 'normal' },
-    { path: '../fonts/noto-sans/NotoSans-Latin-600.woff2', weight: '600', style: 'normal' },
-    { path: '../fonts/noto-sans/NotoSans-Latin-700.woff2', weight: '700', style: 'normal' },
-    { path: '../fonts/noto-sans/NotoSans-Latin-800.woff2', weight: '800', style: 'normal' },
-  ],
-  variable: '--font-noto-sans',
-  display: 'swap',
-  fallback: ['system-ui', 'arial', 'sans-serif'],
-});
-```
-
-### Regla de verificación
-
-Antes de cerrar cualquier cambio que toque tipografía o `layout.tsx`:
-
-```bash
-grep -rn "next/font/google" src || echo "OK: sin Google Fonts"
-```
-
-La regla ESLint `no-restricted-imports` de `eslint.config.mjs` bloquea automáticamente ese import.
+<!-- END:nextjs-agent-upgrade -->

@@ -110,6 +110,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   basePath: "/terreno",
   poweredByHeader: false,
+  agentRules: false,
   devIndicators: false,
   allowedDevOrigins: getLocalDevOrigins(),
   async redirects() {
