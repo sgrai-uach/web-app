@@ -5,6 +5,7 @@
 
 export const ETIQUETAS_ESTADO: Record<string, string> = {
   REPORTADO: 'Reportado',
+  DERIVADO_CUADRANTE: 'Derivado a Polígono',
   VERIFICANDO: 'Verificando',
   EN_ATENCION: 'En atención',
   RESUELTO: 'Resuelto',
@@ -65,12 +66,13 @@ export const ETIQUETAS_TIPOLOGIA: Record<string, string> = {
 
 export const ETIQUETAS_ROL: Record<string, string> = {
   PATRULLA_VERIFICADORA: 'Patrulla Verificadora',
-  DELEGADO_CUADRILLA: 'Delegado de Cuadrilla',
-  ENCARGADO: 'Encargado',
+  DELEGADO_CUADRILLA: 'Supervisor / Capataz de Cuadrilla',
+  LIDER_CUADRANTE: 'Líder de Cuadrante / Polígono',
+  ENCARGADO: 'Encargado de Operaciones',
   ADMIN: 'Administrador',
   ADMINISTRADOR: 'Administrador',
   CALL_CENTER: 'Call Center',
-  SUPERVISOR: 'Supervisor',
+  SUPERVISOR: 'Encargado Comunal',
 };
 
 export const ETIQUETAS_TIPO_MISION: Record<string, string> = {

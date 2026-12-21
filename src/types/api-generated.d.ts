@@ -78,13 +78,12 @@ export interface paths {
                     esIndividual?: boolean | null;
                     /** @description Búsqueda textual por nombre o descripción del recurso */
                     busqueda?: string;
+                    /** @description Filtrar por clase del recurso (ej. 'Camión Aljibe') */
+                    clase?: string;
                     /** @description Parámetro indicador de modo solo lectura para perfiles como Supervisor (HU-50) */
                     soloLectura?: boolean | null;
                 };
-                header?: {
-                    /** @description UUID del usuario autenticado (opcional si se envía Authorization: Bearer <token>) */
-                    "x-user-id"?: string;
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
@@ -107,6 +106,16 @@ export interface paths {
                                  * @example Vehículo o Maquinaria
                                  */
                                 tipo: string;
+                                /**
+                                 * @description Clase del recurso (ej. 'Camión Aljibe', 'Motobomba')
+                                 * @example Camión Aljibe
+                                 */
+                                clase?: string | null;
+                                /**
+                                 * @description Variante o tipo específico dentro de la clase (ej. '10.000 L', '4x4')
+                                 * @example 10.000 L
+                                 */
+                                tipoRecurso?: string | null;
                                 esIndividual: boolean;
                                 /** @enum {string} */
                                 estado: "DISPONIBLE" | "ASIGNADO" | "EN_MANTENCION" | "BAJO_STOCK" | "NO_DISPONIBLE";
@@ -214,6 +223,8 @@ export interface paths {
                         latitud: number;
                         longitud: number;
                         descripcion?: string;
+                        clase?: string | null;
+                        tipoRecurso?: string | null;
                         /** @default {} */
                         detalles?: {
                             patente?: string;
@@ -264,6 +275,8 @@ export interface paths {
                                 latitud: number;
                                 longitud: number;
                                 descripcion: string | null;
+                                clase?: string | null;
+                                tipoRecurso?: string | null;
                                 detalles: {
                                     [key: string]: unknown;
                                 };
@@ -909,6 +922,7 @@ export interface paths {
                         /** @enum {string} */
                         tipoAfectacion: "Anegamiento" | "Inundación" | "Caída de árbol" | "Corte de energía" | "Deslizamiento" | "Deslizamiento de tierra" | "Daño estructural" | "Corte de agua potable" | "Anegamiento de calzada" | "Incendio estructural / forestal" | "Otro";
                         direccion: string;
+                        referenciaUbicacion?: string;
                         descripcion?: string;
                         informanteNombre: string;
                         informanteRut: string;
@@ -1257,6 +1271,8 @@ export interface paths {
                         tipoAfectacion: "Anegamiento" | "Inundación" | "Caída de árbol" | "Corte de energía" | "Deslizamiento" | "Deslizamiento de tierra" | "Daño estructural" | "Corte de agua potable" | "Anegamiento de calzada" | "Incendio estructural / forestal" | "Otro";
                         descripcion: string;
                         direccion: string;
+                        /** @description Descripción adicional del entorno o referencias (especialmente sectores rurales) */
+                        referenciaUbicacion?: string;
                         latitud?: number;
                         longitud?: number;
                         informanteNombre: string;
@@ -1272,6 +1288,21 @@ export interface paths {
                          * @enum {string}
                          */
                         prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                        /** @description Campos cerrados del grupo familiar para cálculo automático de prioridad base */
+                        datosGrupoFamiliar?: {
+                            /** @default 1 */
+                            tamanoGrupoFamiliar?: number;
+                            /** @default 0 */
+                            adultosMayores?: number;
+                            /** @default 0 */
+                            ninos?: number;
+                            /** @default 0 */
+                            personasConDiscapacidad?: number;
+                            /** @default false */
+                            personasPostradas?: boolean;
+                            /** @default false */
+                            viviendaAfectada?: boolean;
+                        };
                         /**
                          * @description Indica si requiere derivación a Asistencia Social para levantamiento de FIBE
                          * @default false
@@ -1302,12 +1333,30 @@ export interface paths {
                                 tipoAfectacion: string;
                                 descripcion: string;
                                 direccion: string;
+                                referenciaUbicacion?: string | null;
                                 latitud: number;
                                 longitud: number;
                                 /** @enum {string} */
-                                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
+                                estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
                                 /** @enum {string} */
                                 prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                                /** @enum {string|null} */
+                                prioridadBase?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA" | null;
+                                puntajePrioridadBase?: number | null;
+                                datosGrupoFamiliar?: {
+                                    /** @default 1 */
+                                    tamanoGrupoFamiliar: number;
+                                    /** @default 0 */
+                                    adultosMayores: number;
+                                    /** @default 0 */
+                                    ninos: number;
+                                    /** @default 0 */
+                                    personasConDiscapacidad: number;
+                                    /** @default false */
+                                    personasPostradas: boolean;
+                                    /** @default false */
+                                    viviendaAfectada: boolean;
+                                } | null;
                                 requiereAsistenciaSocial: boolean;
                                 /** Format: uuid */
                                 avisoOrigenId?: string | null;
@@ -1406,6 +1455,8 @@ export interface paths {
                          */
                         tipoAfectacion: "Anegamiento" | "Inundación" | "Caída de árbol" | "Corte de energía" | "Deslizamiento" | "Deslizamiento de tierra" | "Daño estructural" | "Corte de agua potable" | "Anegamiento de calzada" | "Incendio estructural / forestal" | "Otro";
                         direccion: string;
+                        /** @description RUT del informante para detección adicional de duplicados por RUT */
+                        informanteRut?: string;
                         latitud?: number;
                         longitud?: number;
                         /**
@@ -1438,6 +1489,8 @@ export interface paths {
                                 direccion: string;
                                 estado: string;
                                 distanciaMetros: number;
+                                /** @enum {string} */
+                                criterioCoincidencia?: "ESPACIAL" | "RUT" | "DIRECCION";
                                 creadoEn: string;
                                 /** @enum {string} */
                                 origen: "aviso" | "incidente";
@@ -1519,7 +1572,7 @@ export interface paths {
                                  * @description Estado del incidente en el ciclo de vida ICS
                                  * @enum {string}
                                  */
-                                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
+                                estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
                                 /** @description Nombre comprensible para el ciudadano: ej. 'En Atención' */
                                 estadoEtiqueta: string;
                                 /** @description Explicación amigable y clara del estado actual sin jerga técnica */
@@ -2656,8 +2709,8 @@ export interface paths {
                          */
                         telefono: string;
                         /**
-                         * @description Contraseña inicial asignada al funcionario (mínimo 8 caracteres alfanuméricos)
-                         * @example Valdivia2026!
+                         * @description Contraseña inicial asignada al funcionario (10-72 bytes, mayúscula, minúscula, dígito y carácter especial)
+                         * @example <ContrasenaSegura1!>
                          */
                         password: string;
                         /**
@@ -2939,10 +2992,7 @@ export interface paths {
         delete: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description UUID del administrador autenticado que ejecuta la baja lógica */
-                    "x-user-id"?: string;
-                };
+                header?: never;
                 path: {
                     /** @description UUID del usuario o de la ficha de personal */
                     id: string;
@@ -3022,10 +3072,7 @@ export interface paths {
         patch: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description UUID del administrador que realiza la modificación */
-                    "x-user-id"?: string;
-                };
+                header?: never;
                 path: {
                     /** @description UUID del usuario o de la ficha de personal */
                     id: string;
@@ -3254,6 +3301,16 @@ export interface paths {
                              * @example Vehículo o Maquinaria
                              */
                             tipo: string;
+                            /**
+                             * @description Clase del recurso (ej. 'Camión Aljibe', 'Motobomba')
+                             * @example Camión Aljibe
+                             */
+                            clase?: string | null;
+                            /**
+                             * @description Variante o tipo específico dentro de la clase (ej. '10.000 L', '4x4')
+                             * @example 10.000 L
+                             */
+                            tipoRecurso?: string | null;
                             esIndividual: boolean;
                             /** @enum {string} */
                             estado: "DISPONIBLE" | "ASIGNADO" | "EN_MANTENCION" | "BAJO_STOCK" | "NO_DISPONIBLE";
@@ -3360,6 +3417,8 @@ export interface paths {
                         longitud: number;
                         /** @example Unidad operativa de rescate en mantención preventiva */
                         descripcion?: string | null;
+                        clase?: string | null;
+                        tipoRecurso?: string | null;
                         /**
                          * @description Especificaciones técnicas detalladas según el tipo de maquinaria
                          * @default {}
@@ -3412,6 +3471,16 @@ export interface paths {
                                  * @example Vehículo o Maquinaria
                                  */
                                 tipo: string;
+                                /**
+                                 * @description Clase del recurso (ej. 'Camión Aljibe', 'Motobomba')
+                                 * @example Camión Aljibe
+                                 */
+                                clase?: string | null;
+                                /**
+                                 * @description Variante o tipo específico dentro de la clase (ej. '10.000 L', '4x4')
+                                 * @example 10.000 L
+                                 */
+                                tipoRecurso?: string | null;
                                 esIndividual: boolean;
                                 /** @enum {string} */
                                 estado: "DISPONIBLE" | "ASIGNADO" | "EN_MANTENCION" | "BAJO_STOCK" | "NO_DISPONIBLE";
@@ -3581,8 +3650,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar misiones operativas con filtros y paginación (H34 / H48 / H51 / H60)
-         * @description Retorna una lista paginada de misiones operativas del SGRAI para Encargado (H34) y Supervisor en modo solo lectura (H48). Admite filtros combinados homogéneos H51 por estado, tipo táctico, prioridad, delegación territorial (vía incidente, evento de prevención, punto crítico, recuperación o patrulla/cuadrilla), rango de fechas (fechaDesde / fechaHasta en zona America/Santiago), Evento ATP (H60) y búsqueda textual libre. Requiere permiso RBAC 'misiones:leer' (habilitado para SUPERVISOR, ENCARGADO y ADMIN), o permisos de terreno ('misiones:terreno:verificar', 'misiones:terreno:ejecutar', 'reportes:crear') para sincronización móvil.
+         * Listar misiones operativas con filtros y paginación (H24 / H34 / H48 / H51 / H60)
+         * @description Retorna una lista paginada de misiones operativas del SGRAI para Encargado (H34), Supervisor en modo solo lectura (H48) y el historial de misiones finalizadas H24. Admite filtros homogéneos H51 por estado, tipo táctico, prioridad, delegación territorial efectiva, rango de fechas en zona America/Santiago, Evento ATP (H60) y búsqueda textual sanitizada sobre misión, incidente, evento/prevención, recuperación, Evento ATP y unidad ejecutora. Para el historial H24 (estado=COMPLETADA u ordenarPor=fechaCierre), fechaDesde/fechaHasta filtran sobre mision.fecha_cierre; en listados activos o generales filtran sobre mision.creado_en. Cada ítem incluye el funcionario evaluador del último informe técnico de terreno (mayor version_reporte). Requiere permiso `misiones:leer`. La compatibilidad PWA con permisos de terreno solo permite consultar misiones activas de la propia unidad mediante patrullaId o cuadrillaId, excluyendo COMPLETADA.
          */
         get: {
             parameters: {
@@ -3609,12 +3678,12 @@ export interface paths {
                     eventoAtpId?: string;
                     /** @description Búsqueda textual sobre código, título o descripción de la misión, incidente, evento de prevención, punto crítico, recuperación, Evento ATP o unidad asignada */
                     busqueda?: string;
-                    /** @description Inicio inclusivo del rango de fechas en zona America/Santiago (YYYY-MM-DD) */
+                    /** @description Inicio inclusivo del rango de fechas en zona America/Santiago (YYYY-MM-DD). Para el historial H24 (estado COMPLETADA u ordenarPor fechaCierre) filtra sobre mision.fecha_cierre; en listados activos o generales filtra sobre mision.creado_en. */
                     fechaDesde?: string;
-                    /** @description Fin inclusivo del rango de fechas en zona America/Santiago (YYYY-MM-DD). Máximo 366 días respecto a fechaDesde. */
+                    /** @description Fin inclusivo del rango de fechas en zona America/Santiago (YYYY-MM-DD). Máximo 366 días respecto a fechaDesde. Para el historial H24 filtra sobre mision.fecha_cierre; en listados activos o generales sobre mision.creado_en. */
                     fechaHasta?: string;
-                    /** @description Campo de ordenamiento */
-                    ordenarPor?: "creadoEn" | "codigo" | "prioridad";
+                    /** @description Campo de ordenamiento. `fechaCierre` se utiliza para el historial de misiones finalizadas (NULLS LAST). */
+                    ordenarPor?: "creadoEn" | "codigo" | "prioridad" | "fechaCierre";
                     /** @description Dirección de ordenamiento */
                     orden?: "asc" | "desc";
                 };
@@ -3723,6 +3792,16 @@ export interface paths {
                                 delegacionNombre?: string | null;
                                 fechaInicio?: string | null;
                                 fechaCierre?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description UUID del funcionario evaluador del último informe técnico de terreno asociado a la misión (H24)
+                                 */
+                                evaluadorId?: string | null;
+                                /**
+                                 * @description Nombre completo del funcionario evaluador del último informe técnico de terreno asociado a la misión (H24)
+                                 * @example Carlos Gómez
+                                 */
+                                evaluadorNombre?: string | null;
                                 /** @description Fecha de registro ISO 8601 */
                                 creadoEn: string;
                                 /** @description Fecha de última modificación ISO 8601 */
@@ -3745,7 +3824,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Parámetros de consulta inválidos */
+                /** @description Parámetros de consulta inválidos (incluye rango fechaDesde/fechaHasta inválido) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -3759,7 +3838,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. No cuenta con el permiso requerido: misiones:leer */
+                /** @description Permisos insuficientes. El listado general e historial requieren `misiones:leer`; las consultas PWA por unidad propia aceptan `misiones:terreno:verificar`, `misiones:terreno:ejecutar` o `reportes:crear`, pero nunca habilitan el historial COMPLETADA ni unidades ajenas. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3786,8 +3865,6 @@ export interface paths {
                 header?: {
                     /** @description Token Bearer JWT de sesión */
                     authorization?: string;
-                    /** @description UUID del usuario autenticado con permiso misiones:asignar (entorno pruebas) */
-                    "x-user-id"?: string;
                 };
                 path?: never;
                 cookie?: never;
@@ -4753,8 +4830,6 @@ export interface paths {
                 header?: {
                     /** @description Token Bearer JWT de sesión */
                     authorization?: string;
-                    /** @description ID del usuario delegado en sesión (opcional para desarrollo) */
-                    "x-user-id"?: string;
                 };
                 path: {
                     /** @description Identificador único UUID de la misión */
@@ -5703,8 +5778,6 @@ export interface paths {
                 header?: {
                     /** @description Token Bearer JWT de sesión */
                     authorization?: string;
-                    /** @description UUID del usuario Administrador autenticado */
-                    "x-user-id"?: string;
                 };
                 path: {
                     /** @description UUID del punto crítico */
@@ -8604,6 +8677,8 @@ export interface paths {
                     busqueda?: string;
                     /** @description Filtrar eventos de prevención vinculados a un Evento ATP */
                     eventoAtpId?: string;
+                    /** @description Filtrar eventos marcados como compromiso COGRID */
+                    esCompromisoCogrid?: boolean | null;
                 };
                 header?: never;
                 path?: never;
@@ -8747,6 +8822,15 @@ export interface paths {
                                     cantidadAsignada: number;
                                 }[];
                                 fechaEstimadaFin?: string | null;
+                                /** @description Fecha de cierre formal del evento preventivo (H78) */
+                                fechaCierre?: string | null;
+                                /** @description Resumen formal de obras concluidas al cierre (H78) */
+                                observacionesCierre?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description Usuario que declaró el cierre del evento (H78)
+                                 */
+                                cerradoPorId?: string | null;
                                 /**
                                  * Format: uuid
                                  * @description Evento ATP vinculado
@@ -8905,6 +8989,19 @@ export interface paths {
                          * @example 50000000-0000-4000-8000-000000000001
                          */
                         eventoAtpId?: string | null;
+                        /**
+                         * @description Etiqueta que marca el evento preventivo como compromiso de revisión/mantención COGRID
+                         * @example true
+                         */
+                        esCompromisoCogrid?: boolean;
+                        /**
+                         * @description Estado de cumplimiento del compromiso COGRID
+                         * @example PENDIENTE
+                         * @enum {string|null}
+                         */
+                        estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO" | null;
+                        /** @description Observación de verificación del compromiso COGRID */
+                        observacionCogrid?: string | null;
                     };
                 };
             };
@@ -9012,6 +9109,15 @@ export interface paths {
                                  * @description Evento ATP vinculado (H60)
                                  */
                                 eventoAtpId: string | null;
+                                /** @description Marca de compromiso COGRID */
+                                esCompromisoCogrid?: boolean;
+                                /**
+                                 * @description Estado del compromiso COGRID
+                                 * @enum {string|null}
+                                 */
+                                estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO" | null;
+                                /** @description Observación del compromiso COGRID */
+                                observacionCogrid?: string | null;
                                 /**
                                  * Format: uuid
                                  * @description Identificador del Encargado que creó el evento
@@ -9235,6 +9341,15 @@ export interface paths {
                                     creadoEn: string;
                                 }[];
                                 fechaEstimadaFin?: string | null;
+                                /** @description Fecha de cierre formal del evento preventivo (H78) */
+                                fechaCierre?: string | null;
+                                /** @description Resumen formal de obras concluidas al cierre (H78) */
+                                observacionesCierre?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description Usuario que declaró el cierre del evento (H78)
+                                 */
+                                cerradoPorId?: string | null;
                                 /** Format: uuid */
                                 creadoPorId: string;
                                 /** Format: uuid */
@@ -9340,6 +9455,10 @@ export interface paths {
                              */
                             cantidad: number;
                         }[];
+                        esCompromisoCogrid?: boolean;
+                        /** @enum {string|null} */
+                        estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO" | null;
+                        observacionCogrid?: string | null;
                     };
                 };
             };
@@ -9447,6 +9566,15 @@ export interface paths {
                                  * @description Evento ATP vinculado (H60)
                                  */
                                 eventoAtpId: string | null;
+                                /** @description Marca de compromiso COGRID */
+                                esCompromisoCogrid?: boolean;
+                                /**
+                                 * @description Estado del compromiso COGRID
+                                 * @enum {string|null}
+                                 */
+                                estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO" | null;
+                                /** @description Observación del compromiso COGRID */
+                                observacionCogrid?: string | null;
                                 /**
                                  * Format: uuid
                                  * @description Identificador del Encargado que creó el evento
@@ -9676,6 +9804,294 @@ export interface paths {
                     content?: never;
                 };
                 /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/eventos-atp/prevencion/{id}/cerrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finalizar la mitigación y declarar concluido un evento de prevención (H78)
+         * @description Declara concluido un evento de prevención en estado EN_EJECUCION. Transiciona atómicamente el evento a COMPLETADA registrando el resumen de obras concluidas, restituye las herramientas e insumos al inventario (activos individuales íntegros; recursos a granel descuentan solo lo consumido), cierra las misiones tácticas preventivas con el hito MITIGACION_CONCLUIDA, libera cuadrillas y patrullas a DISPONIBLE si no tienen otras misiones activas y emite 'prevencion:actualizada' (accion CERRADA), 'punto_critico:actualizado', 'recurso:actualizado', 'patrulla:actualizada', 'cuadrilla:actualizada' y 'mision:actualizada'.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del evento de prevención */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Resumen formal de obras concluidas y detalle opcional de unidades consumidas por recurso */
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Resumen formal de las obras y tareas de mitigación concluidas
+                         * @example Se completó la limpieza de sumideros y el dragado del canal; cuadrilla y herramientas liberadas.
+                         */
+                        resumenCierre: string;
+                        /**
+                         * @description Detalle opcional de unidades consumidas por recurso. Los recursos no incluidos se asumen consumidos por completo (remanente 0).
+                         * @default []
+                         */
+                        consumos?: {
+                            /**
+                             * Format: uuid
+                             * @description UUID del recurso asignado al evento de prevención
+                             * @example 00000000-0000-4000-8000-000000000001
+                             */
+                            recursoId: string;
+                            /**
+                             * @description Unidades consumidas o entregadas en terreno. El remanente se restituye al inventario disponible.
+                             * @example 7
+                             */
+                            cantidadConsumida: number;
+                        }[];
+                        /** @enum {string} */
+                        estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO";
+                        observacionCogrid?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Evento de prevención finalizado exitosamente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Evento de prevención finalizado exitosamente. */
+                            message: string;
+                            data: {
+                                evento: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador único UUID del evento de prevención
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código institucional único (ej. PREV-2026-0001)
+                                     * @example PREV-2026-0001
+                                     */
+                                    codigo: string;
+                                    /** @example Inspección preventiva y limpieza de colectores en Angachilla */
+                                    nombre: string;
+                                    /** @example Monitoreo preventivo del caudal y despeje de rejillas */
+                                    descripcion: string;
+                                    /** @example Humedal Angachilla */
+                                    sector: string | null;
+                                    /** @example Pasaje Los Robles s/n */
+                                    direccionTexto: string | null;
+                                    /**
+                                     * @example ALTA
+                                     * @enum {string}
+                                     */
+                                    prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                                    /**
+                                     * @example PLANIFICADA
+                                     * @enum {string}
+                                     */
+                                    estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
+                                    /** @example -39.8456 */
+                                    latitud: number;
+                                    /** @example -73.2389 */
+                                    longitud: number;
+                                    /** @description Punto crítico territorial asociado (si fue designado) */
+                                    puntoCritico: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string;
+                                    } | null;
+                                    /** @description Delegación territorial asignada */
+                                    delegacion: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        codigo: string;
+                                        nombre: string;
+                                    } | null;
+                                    /** @description Misión táctica despachada a la patrulla (null si solo se planifica el evento) */
+                                    mision: {
+                                        /**
+                                         * Format: uuid
+                                         * @example 60000000-0000-4000-8000-000000000001
+                                         */
+                                        id: string;
+                                        /** @example MIS-2026-0045 */
+                                        codigo: string;
+                                        /** @example Inspección preventiva y limpieza de colectores en Angachilla */
+                                        titulo: string;
+                                        /** @example DESPACHADA */
+                                        estado: string;
+                                        /** @example PREVENCION */
+                                        tipoMision: string;
+                                    } | null;
+                                    /** @description Patrulla asignada en estado EN_PREVENCION (null si aún no hay despacho) */
+                                    patrulla: {
+                                        /**
+                                         * Format: uuid
+                                         * @example 50000000-0000-4000-8000-000000000001
+                                         */
+                                        id: string;
+                                        /** @example Patrulla Verificadora Alfa */
+                                        nombre: string;
+                                        /** @example EN_PREVENCION */
+                                        estado: string;
+                                    } | null;
+                                    /** @description Recursos asignados al evento */
+                                    recursos: {
+                                        /**
+                                         * Format: uuid
+                                         * @example 00000000-0000-4000-8000-000000000001
+                                         */
+                                        recursoId: string;
+                                        /** @example Sacos de Arena 25kg */
+                                        nombre: string;
+                                        /** @example 5 */
+                                        cantidadAsignada: number;
+                                    }[];
+                                    /** @description Fecha estimada de finalización ISO 8601 */
+                                    fechaEstimadaFin?: string | null;
+                                    /**
+                                     * Format: uuid
+                                     * @description Evento ATP vinculado (H60)
+                                     */
+                                    eventoAtpId: string | null;
+                                    /** @description Marca de compromiso COGRID */
+                                    esCompromisoCogrid?: boolean;
+                                    /**
+                                     * @description Estado del compromiso COGRID
+                                     * @enum {string|null}
+                                     */
+                                    estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO" | null;
+                                    /** @description Observación del compromiso COGRID */
+                                    observacionCogrid?: string | null;
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador del Encargado que creó el evento
+                                     */
+                                    creadoPorId: string;
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador del usuario que realizó la última edición
+                                     */
+                                    actualizadoPorId?: string | null;
+                                    /** @description Fecha de registro ISO 8601 */
+                                    creadoEn: string;
+                                    /** @description Fecha de actualización ISO 8601 */
+                                    actualizadoEn: string;
+                                    /** @description Fecha y hora de cierre formal (ISO 8601) */
+                                    fechaCierre: string | null;
+                                    /** @description Resumen formal de obras concluidas registrado al cierre */
+                                    observacionesCierre: string | null;
+                                    /**
+                                     * Format: uuid
+                                     * @description Usuario que declaró el cierre del evento
+                                     */
+                                    cerradoPorId: string | null;
+                                };
+                                /** @description Balance de asignación, consumo y restitución por recurso */
+                                recursosRestituidos: {
+                                    /** Format: uuid */
+                                    recursoId: string;
+                                    nombre: string;
+                                    esIndividual: boolean;
+                                    cantidadAsignada: number;
+                                    cantidadConsumida: number;
+                                    cantidadDevuelta: number;
+                                    cantidadInventario: number;
+                                    cantidadEnUso: number;
+                                    estadoRecurso: string;
+                                }[];
+                                /** @description Misiones tácticas preventivas cerradas en la transacción */
+                                misionesCerradas: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    codigo: string;
+                                    estado: string;
+                                }[];
+                                /** @description Patrulla verificadora liberada a DISPONIBLE (si aplica). Campo legado equivalente a la primera entrada de patrullasLiberadas. */
+                                patrullaLiberada: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    nombre: string;
+                                    estado: string;
+                                } | null;
+                                /** @description Patrullas verificadoras liberadas a DISPONIBLE (si aplica) */
+                                patrullasLiberadas: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    nombre: string;
+                                    estado: string;
+                                }[];
+                                /** @description Cuadrillas operativas liberadas a DISPONIBLE (si aplica) */
+                                cuadrillasLiberadas: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    nombre: string;
+                                    estado: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+                /** @description Datos de entrada inválidos, UUID inválido o consumo reportado inválido (negativo, duplicado o superior a lo asignado) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado / sesión ausente o expirada */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Se requiere permiso 'prevencion:eventos:cerrar' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Evento de prevención no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflicto: el evento no se encuentra en estado EN_EJECUCION o está desactivado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor al cerrar el evento de prevención */
                 500: {
                     headers: {
                         [name: string]: unknown;
@@ -10623,10 +11039,7 @@ export interface paths {
         delete: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description UUID del usuario autenticado (opcional si se envía Bearer token) */
-                    "x-user-id"?: string;
-                };
+                header?: never;
                 path: {
                     /** @description Identificador único UUID de la patrulla verificadora */
                     id: string;
@@ -11709,8 +12122,6 @@ export interface paths {
                 header?: {
                     /** @description Token Bearer JWT de sesión */
                     authorization?: string;
-                    /** @description UUID del usuario autenticado (entorno pruebas) */
-                    "x-user-id"?: string;
                 };
                 path: {
                     id: string;
@@ -12199,8 +12610,6 @@ export interface paths {
                 header?: {
                     /** @description Token Bearer JWT de sesión */
                     authorization?: string;
-                    /** @description UUID del usuario autenticado (entorno pruebas) */
-                    "x-user-id"?: string;
                 };
                 path: {
                     id: string;
@@ -12869,7 +13278,7 @@ export interface paths {
         };
         /**
          * Listar Eventos ATP
-         * @description Lista los Eventos ATP con paginación, filtros por estado, tipo de amenaza, rango de vigencia, delegación y búsqueda textual. El filtro de fechas se aplica por superposición de vigencia. Devuelve 200 con data vacío y total 0 cuando no hay coincidencias. Requiere el permiso eventos_atp:leer o el rol Administrador.
+         * @description Lista los Eventos ATP con paginación, filtros por estado, tipo de amenaza, rango de vigencia, delegación y búsqueda textual. El filtro de fechas se aplica por superposición de vigencia. Devuelve 200 con data vacío y total 0 cuando no hay coincidencias. Requiere el permiso eventos_atp:leer, el permiso eventos_atp:vincular o el rol Administrador.
          */
         get: {
             parameters: {
@@ -12945,7 +13354,7 @@ export interface paths {
                                 fechaInicio: string;
                                 /**
                                  * Format: date-time
-                                 * @description Fecha y hora de término estimada en formato ISO-8601
+                                 * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
                                  * @example 2026-05-03T18:00:00.000Z
                                  */
                                 fechaTermino: string;
@@ -13039,7 +13448,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Requiere permiso eventos_atp:leer o rol Administrador */
+                /** @description Acceso denegado. Requiere permiso eventos_atp:leer, eventos_atp:vincular o rol Administrador */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -13170,7 +13579,7 @@ export interface paths {
                                 fechaInicio: string;
                                 /**
                                  * Format: date-time
-                                 * @description Fecha y hora de término estimada en formato ISO-8601
+                                 * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
                                  * @example 2026-05-03T18:00:00.000Z
                                  */
                                 fechaTermino: string;
@@ -13273,7 +13682,7 @@ export interface paths {
         };
         /**
          * Detalle de Evento ATP
-         * @description Obtiene el detalle de un Evento ATP junto con las entidades vinculadas agrupadas por tipo (incidentes, prevención, recuperación y asistencia social). Requiere el permiso eventos_atp:leer o el rol Administrador.
+         * @description Obtiene el detalle de un Evento ATP junto con las entidades vinculadas agrupadas por tipo (incidentes, prevención, recuperación y asistencia social). Requiere el permiso eventos_atp:leer, el permiso eventos_atp:vincular o el rol Administrador.
          */
         get: {
             parameters: {
@@ -13335,7 +13744,7 @@ export interface paths {
                                 fechaInicio: string;
                                 /**
                                  * Format: date-time
-                                 * @description Fecha y hora de término estimada en formato ISO-8601
+                                 * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
                                  * @example 2026-05-03T18:00:00.000Z
                                  */
                                 fechaTermino: string;
@@ -13439,7 +13848,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Requiere permiso eventos_atp:leer o rol Administrador */
+                /** @description Acceso denegado. Requiere permiso eventos_atp:leer, eventos_atp:vincular o rol Administrador */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -13464,10 +13873,437 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Dar de baja lógicamente un Evento ATP
+         * @description Aplica la baja lógica de un Evento ATP registrado por error o ya no requerido. Requiere rol Administrador o el permiso eventos_atp:eliminar. Antes de modificar el registro valida, dentro de una transacción con bloqueo FOR UPDATE, que no existan operaciones activas vinculadas: incidentes distintos de RESUELTO y NO_ABORDABLE, eventos de prevención en PLANIFICADA o EN_EJECUCION, recuperaciones en PLANIFICADA o EN_EJECUCION, asistencias sociales en PENDIENTE, ASIGNADO o EN_EVALUACION_FIBE y misiones PLANIFICADA, DESPACHADA o EN_CURSO. Si existen operaciones activas responde 409 Conflict con el detalle estructurado de las entidades que impiden la baja. Los incidentes y operaciones ya cerrados no impiden la baja y conservan su evento_atp_id para auditoría y reportería SENAPRED. En caso exitoso aplica activo=false, eliminado_en=CURRENT_TIMESTAMP y eliminado_por_id y emite evento_atp:eliminado a las salas admin, administrador, encargado, sala:encargados y mapa.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del Evento ATP */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Evento ATP dado de baja lógicamente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Evento ATP dado de baja lógicamente exitosamente. */
+                            message: string;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                codigo: string;
+                                nombre: string;
+                                /** @enum {boolean} */
+                                activo: false;
+                                /** Format: uuid */
+                                eliminadoPorId: string;
+                                /** Format: date-time */
+                                eliminadoEn: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Identificador inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso eventos_atp:eliminar o rol Administrador */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Evento ATP no encontrado o ya eliminado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description El Evento ATP mantiene incidentes, prevenciones, recuperaciones o misiones activas vinculadas */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {number} */
+                            statusCode: 409;
+                            /** @enum {string} */
+                            error: "Conflict";
+                            /** @enum {string} */
+                            codigo: "EVENTO_ATP_CON_OPERACIONES_ACTIVAS";
+                            /** @example No es posible dar de baja el Evento ATP 'ATP-2026-0001' porque mantiene operaciones activas vinculadas. */
+                            message: string;
+                            detalles: {
+                                incidentes: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador de la entidad vinculada
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código institucional de la entidad
+                                     * @example INC-2026-0001
+                                     */
+                                    codigo: string;
+                                    /**
+                                     * @description Nombre o clasificación descriptiva de la entidad
+                                     * @example Inundación
+                                     */
+                                    nombre: string | null;
+                                    /**
+                                     * @description Estado operativo actual de la entidad
+                                     * @example EN_ATENCION
+                                     */
+                                    estado: string;
+                                }[];
+                                eventosPrevencion: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador de la entidad vinculada
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código institucional de la entidad
+                                     * @example INC-2026-0001
+                                     */
+                                    codigo: string;
+                                    /**
+                                     * @description Nombre o clasificación descriptiva de la entidad
+                                     * @example Inundación
+                                     */
+                                    nombre: string | null;
+                                    /**
+                                     * @description Estado operativo actual de la entidad
+                                     * @example EN_ATENCION
+                                     */
+                                    estado: string;
+                                }[];
+                                recuperaciones: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador de la entidad vinculada
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código institucional de la entidad
+                                     * @example INC-2026-0001
+                                     */
+                                    codigo: string;
+                                    /**
+                                     * @description Nombre o clasificación descriptiva de la entidad
+                                     * @example Inundación
+                                     */
+                                    nombre: string | null;
+                                    /**
+                                     * @description Estado operativo actual de la entidad
+                                     * @example EN_ATENCION
+                                     */
+                                    estado: string;
+                                }[];
+                                eventosAsistenciaSocial: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador de la entidad vinculada
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código institucional de la entidad
+                                     * @example INC-2026-0001
+                                     */
+                                    codigo: string;
+                                    /**
+                                     * @description Nombre o clasificación descriptiva de la entidad
+                                     * @example Inundación
+                                     */
+                                    nombre: string | null;
+                                    /**
+                                     * @description Estado operativo actual de la entidad
+                                     * @example EN_ATENCION
+                                     */
+                                    estado: string;
+                                }[];
+                                misiones: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador de la entidad vinculada
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código institucional de la entidad
+                                     * @example INC-2026-0001
+                                     */
+                                    codigo: string;
+                                    /**
+                                     * @description Nombre o clasificación descriptiva de la entidad
+                                     * @example Inundación
+                                     */
+                                    nombre: string | null;
+                                    /**
+                                     * @description Estado operativo actual de la entidad
+                                     * @example EN_ATENCION
+                                     */
+                                    estado: string;
+                                    /**
+                                     * @description Tipo de misión táctica
+                                     * @example ATENCION_CUADRILLA
+                                     */
+                                    tipoMision: string;
+                                }[];
+                                totales: {
+                                    incidentes: number;
+                                    eventosPrevencion: number;
+                                    recuperaciones: number;
+                                    eventosAsistenciaSocial: number;
+                                    misiones: number;
+                                    total: number;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Editar Evento ATP y decretar su cierre oficial
+         * @description Actualiza parcial o totalmente los datos descriptivos, tipo de amenaza, nivel de alerta, fechas estimadas y delegaciones de un Evento ATP ACTIVO. Permite la transición explícita ACTIVO -> FINALIZADO; al finalizar exige la fecha real de término y valida que sea igual o posterior a la fecha de inicio. Los eventos FINALIZADO o CANCELADO quedan en solo lectura. Registra auditoría (actualizado_en, actualizado_por_id), sincroniza evento_atp_delegacion y emite evento_atp:actualizado a las salas admin, encargado, supervisor y mapa. Requiere el permiso eventos_atp:editar o rol Administrador.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del Evento ATP */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Campos editables y/o transición a FINALIZADO con fecha real de término */
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Nuevo nombre descriptivo del fenómeno
+                         * @example Sistema Frontal Mayo 2026 - Actualizado
+                         */
+                        nombre?: string;
+                        /** @description Nueva descripción detallada del fenómeno */
+                        descripcion?: string;
+                        /**
+                         * @description Nuevo tipo de amenaza homologado
+                         * @example METEOROLOGICA
+                         * @enum {string}
+                         */
+                        tipoAmenaza?: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+                        /**
+                         * @description Nuevo nivel oficial de alerta comunal
+                         * @example ROJA
+                         * @enum {string}
+                         */
+                        nivelAlerta?: "VERDE" | "AMARILLA" | "ROJA";
+                        /**
+                         * Format: date-time
+                         * @description Nueva fecha y hora de inicio del evento
+                         * @example 2026-05-01T10:00
+                         */
+                        fechaInicio?: string;
+                        /**
+                         * Format: date-time
+                         * @description Nueva fecha y hora de término. Mientras el evento está ACTIVO es estimada; al pasar a FINALIZADO debe enviarse obligatoriamente como fecha real de cierre.
+                         * @example 2026-05-04T18:00
+                         */
+                        fechaTermino?: string;
+                        /**
+                         * @description Conjunto completo de delegaciones afectadas. Un arreglo vacío representa alcance comunal centralizado.
+                         * @example [
+                         *       "30000000-0000-4000-8000-000000000001"
+                         *     ]
+                         */
+                        delegacionIds?: string[];
+                        /**
+                         * @description Estado objetivo. Solo se permite ACTIVO o la transición explícita a FINALIZADO.
+                         * @example FINALIZADO
+                         * @enum {string}
+                         */
+                        estado?: "ACTIVO" | "FINALIZADO";
+                    };
+                };
+            };
+            responses: {
+                /** @description Evento ATP actualizado exitosamente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Evento ATP actualizado exitosamente. */
+                            message: string;
+                            data: {
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador único del Evento ATP
+                                 * @example 50000000-0000-4000-8000-000000000001
+                                 */
+                                id: string;
+                                /**
+                                 * @description Código único del Evento ATP
+                                 * @example ATP-2026-0001
+                                 */
+                                codigo: string;
+                                /**
+                                 * @description Nombre del evento
+                                 * @example Sistema Frontal Mayo 2026
+                                 */
+                                nombre: string;
+                                /** @description Descripción detallada del evento */
+                                descripcion: string;
+                                /**
+                                 * @description Tipo de amenaza del evento
+                                 * @example METEOROLOGICA
+                                 * @enum {string}
+                                 */
+                                tipoAmenaza: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+                                /**
+                                 * @description Nivel de alerta comunal
+                                 * @example AMARILLA
+                                 * @enum {string}
+                                 */
+                                nivelAlerta: "VERDE" | "AMARILLA" | "ROJA";
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de inicio en formato ISO-8601
+                                 * @example 2026-05-01T10:00:00.000Z
+                                 */
+                                fechaInicio: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
+                                 * @example 2026-05-03T18:00:00.000Z
+                                 */
+                                fechaTermino: string;
+                                /**
+                                 * @description Estado actual del Evento ATP
+                                 * @example ACTIVO
+                                 * @enum {string}
+                                 */
+                                estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
+                                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                                delegaciones: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Identificador único de la delegación municipal
+                                     * @example 30000000-0000-4000-8000-000000000001
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Código institucional de la delegación
+                                     * @example DEL_NORTE
+                                     */
+                                    codigo: string;
+                                    /**
+                                     * @description Nombre legible de la delegación
+                                     * @example Delegación Municipal Norte
+                                     */
+                                    nombre: string;
+                                }[];
+                                /**
+                                 * Format: uuid
+                                 * @description Identificador del usuario que registró el evento
+                                 * @example 00000000-0000-4000-8000-000000000001
+                                 */
+                                creadoPorId: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de creación en formato ISO-8601
+                                 * @example 2026-05-01T09:55:00.000Z
+                                 */
+                                creadoEn: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Fecha y hora de última actualización en formato ISO-8601
+                                 * @example 2026-05-01T09:55:00.000Z
+                                 */
+                                actualizadoEn: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Identificador o cuerpo inválido, fechas inconsistentes, delegaciones inexistentes o cierre sin fecha real */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Requiere permiso eventos_atp:editar o rol Administrador */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Evento ATP no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description El Evento ATP no está ACTIVO y no admite edición; solo se permite la transición ACTIVO -> FINALIZADO */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/api/eventos-atp/{id}/resumen": {
@@ -13479,7 +14315,7 @@ export interface paths {
         };
         /**
          * Resumen de Evento ATP
-         * @description Obtiene los datos del Evento ATP y los contadores agregados de incidentes, eventos de prevención, operativos de recuperación y eventos de asistencia social. Diseñado para el drawer lateral del listado administrativo. Requiere el permiso eventos_atp:leer o el rol Administrador.
+         * @description Obtiene los datos del Evento ATP y los contadores agregados de incidentes, eventos de prevención, operativos de recuperación y eventos de asistencia social. Diseñado para el drawer lateral del listado administrativo. Requiere el permiso eventos_atp:leer, el permiso eventos_atp:vincular o el rol Administrador.
          */
         get: {
             parameters: {
@@ -13541,7 +14377,7 @@ export interface paths {
                                 fechaInicio: string;
                                 /**
                                  * Format: date-time
-                                 * @description Fecha y hora de término estimada en formato ISO-8601
+                                 * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
                                  * @example 2026-05-03T18:00:00.000Z
                                  */
                                 fechaTermino: string;
@@ -13633,7 +14469,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Acceso denegado. Requiere permiso eventos_atp:leer o rol Administrador */
+                /** @description Acceso denegado. Requiere permiso eventos_atp:leer, eventos_atp:vincular o rol Administrador */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -15804,6 +16640,8 @@ export interface components {
             latitud: number;
             longitud: number;
             descripcion?: string;
+            clase?: string | null;
+            tipoRecurso?: string | null;
             /** @default {} */
             detalles: {
                 patente?: string;
@@ -15852,6 +16690,8 @@ export interface components {
             longitud: number;
             /** @example Unidad operativa de rescate en mantención preventiva */
             descripcion?: string | null;
+            clase?: string | null;
+            tipoRecurso?: string | null;
             /**
              * @description Especificaciones técnicas detalladas según el tipo de maquinaria
              * @default {}
@@ -15897,6 +16737,8 @@ export interface components {
             latitud: number;
             longitud: number;
             descripcion: string | null;
+            clase?: string | null;
+            tipoRecurso?: string | null;
             detalles: {
                 [key: string]: unknown;
             };
@@ -15918,6 +16760,16 @@ export interface components {
              * @example Vehículo o Maquinaria
              */
             tipo: string;
+            /**
+             * @description Clase del recurso (ej. 'Camión Aljibe', 'Motobomba')
+             * @example Camión Aljibe
+             */
+            clase?: string | null;
+            /**
+             * @description Variante o tipo específico dentro de la clase (ej. '10.000 L', '4x4')
+             * @example 10.000 L
+             */
+            tipoRecurso?: string | null;
             esIndividual: boolean;
             /** @enum {string} */
             estado: "DISPONIBLE" | "ASIGNADO" | "EN_MANTENCION" | "BAJO_STOCK" | "NO_DISPONIBLE";
@@ -15976,6 +16828,16 @@ export interface components {
                  * @example Vehículo o Maquinaria
                  */
                 tipo: string;
+                /**
+                 * @description Clase del recurso (ej. 'Camión Aljibe', 'Motobomba')
+                 * @example Camión Aljibe
+                 */
+                clase?: string | null;
+                /**
+                 * @description Variante o tipo específico dentro de la clase (ej. '10.000 L', '4x4')
+                 * @example 10.000 L
+                 */
+                tipoRecurso?: string | null;
                 esIndividual: boolean;
                 /** @enum {string} */
                 estado: "DISPONIBLE" | "ASIGNADO" | "EN_MANTENCION" | "BAJO_STOCK" | "NO_DISPONIBLE";
@@ -16083,8 +16945,8 @@ export interface components {
              */
             telefono: string;
             /**
-             * @description Contraseña inicial asignada al funcionario (mínimo 8 caracteres alfanuméricos)
-             * @example Valdivia2026!
+             * @description Contraseña inicial asignada al funcionario (10-72 bytes, mayúscula, minúscula, dígito y carácter especial)
+             * @example <ContrasenaSegura1!>
              */
             password: string;
             /**
@@ -16512,6 +17374,16 @@ export interface components {
                 delegacionNombre?: string | null;
                 fechaInicio?: string | null;
                 fechaCierre?: string | null;
+                /**
+                 * Format: uuid
+                 * @description UUID del funcionario evaluador del último informe técnico de terreno asociado a la misión (H24)
+                 */
+                evaluadorId?: string | null;
+                /**
+                 * @description Nombre completo del funcionario evaluador del último informe técnico de terreno asociado a la misión (H24)
+                 * @example Carlos Gómez
+                 */
+                evaluadorNombre?: string | null;
                 /** @description Fecha de registro ISO 8601 */
                 creadoEn: string;
                 /** @description Fecha de última modificación ISO 8601 */
@@ -16622,6 +17494,16 @@ export interface components {
             delegacionNombre?: string | null;
             fechaInicio?: string | null;
             fechaCierre?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID del funcionario evaluador del último informe técnico de terreno asociado a la misión (H24)
+             */
+            evaluadorId?: string | null;
+            /**
+             * @description Nombre completo del funcionario evaluador del último informe técnico de terreno asociado a la misión (H24)
+             * @example Carlos Gómez
+             */
+            evaluadorNombre?: string | null;
             /** @description Fecha de registro ISO 8601 */
             creadoEn: string;
             /** @description Fecha de última modificación ISO 8601 */
@@ -17800,7 +18682,7 @@ export interface components {
             identificador: string;
             /**
              * @description Contraseña en texto plano para autenticación
-             * @example Valdivia2026!
+             * @example <ContrasenaSegura1!>
              */
             password: string;
         };
@@ -18080,16 +18962,34 @@ export interface components {
              */
             descripcion?: string;
             /**
-             * @description Indica si el incidente requiere activación de Asistencia Social (FIBE)
+             * @description Deprecado en Call Center (el levantamiento de Ficha FIBE se solicita en etapa de preevaluación)
              * @default false
              * @example false
              */
             requiereAsistenciaSocial: boolean;
+            /** @description Descripción adicional del entorno o referencias rurales */
+            referenciaUbicacion?: string;
+            /** @description Campos cerrados del grupo familiar para cálculo automático de prioridad base */
+            datosGrupoFamiliar?: {
+                /** @default 1 */
+                tamanoGrupoFamiliar: number;
+                /** @default 0 */
+                adultosMayores: number;
+                /** @default 0 */
+                ninos: number;
+                /** @default 0 */
+                personasConDiscapacidad: number;
+                /** @default false */
+                personasPostradas: boolean;
+                /** @default false */
+                viviendaAfectada: boolean;
+            };
         };
         CrearAvisoIncidenteInput: {
             /** @enum {string} */
             tipoAfectacion: "Anegamiento" | "Inundación" | "Caída de árbol" | "Corte de energía" | "Deslizamiento" | "Deslizamiento de tierra" | "Daño estructural" | "Corte de agua potable" | "Anegamiento de calzada" | "Incendio estructural / forestal" | "Otro";
             direccion: string;
+            referenciaUbicacion?: string;
             descripcion?: string;
             informanteNombre: string;
             informanteRut: string;
@@ -18120,7 +19020,7 @@ export interface components {
              * @description Estado del incidente en el ciclo de vida ICS
              * @enum {string}
              */
-            estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
+            estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
             /** @description Nombre comprensible para el ciudadano: ej. 'En Atención' */
             estadoEtiqueta: string;
             /** @description Explicación amigable y clara del estado actual sin jerga técnica */
@@ -18672,6 +19572,8 @@ export interface components {
             tipoAfectacion: "Anegamiento" | "Inundación" | "Caída de árbol" | "Corte de energía" | "Deslizamiento" | "Deslizamiento de tierra" | "Daño estructural" | "Corte de agua potable" | "Anegamiento de calzada" | "Incendio estructural / forestal" | "Otro";
             descripcion: string;
             direccion: string;
+            /** @description Descripción adicional del entorno o referencias (especialmente sectores rurales) */
+            referenciaUbicacion?: string;
             latitud?: number;
             longitud?: number;
             informanteNombre: string;
@@ -18687,6 +19589,21 @@ export interface components {
              * @enum {string}
              */
             prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+            /** @description Campos cerrados del grupo familiar para cálculo automático de prioridad base */
+            datosGrupoFamiliar?: {
+                /** @default 1 */
+                tamanoGrupoFamiliar: number;
+                /** @default 0 */
+                adultosMayores: number;
+                /** @default 0 */
+                ninos: number;
+                /** @default 0 */
+                personasConDiscapacidad: number;
+                /** @default false */
+                personasPostradas: boolean;
+                /** @default false */
+                viviendaAfectada: boolean;
+            };
             /**
              * @description Indica si requiere derivación a Asistencia Social para levantamiento de FIBE
              * @default false
@@ -18708,12 +19625,30 @@ export interface components {
                 tipoAfectacion: string;
                 descripcion: string;
                 direccion: string;
+                referenciaUbicacion?: string | null;
                 latitud: number;
                 longitud: number;
                 /** @enum {string} */
-                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
+                estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
                 /** @enum {string} */
                 prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                /** @enum {string|null} */
+                prioridadBase?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA" | null;
+                puntajePrioridadBase?: number | null;
+                datosGrupoFamiliar?: {
+                    /** @default 1 */
+                    tamanoGrupoFamiliar: number;
+                    /** @default 0 */
+                    adultosMayores: number;
+                    /** @default 0 */
+                    ninos: number;
+                    /** @default 0 */
+                    personasConDiscapacidad: number;
+                    /** @default false */
+                    personasPostradas: boolean;
+                    /** @default false */
+                    viviendaAfectada: boolean;
+                } | null;
                 requiereAsistenciaSocial: boolean;
                 /** Format: uuid */
                 avisoOrigenId?: string | null;
@@ -18744,6 +19679,8 @@ export interface components {
              */
             tipoAfectacion: "Anegamiento" | "Inundación" | "Caída de árbol" | "Corte de energía" | "Deslizamiento" | "Deslizamiento de tierra" | "Daño estructural" | "Corte de agua potable" | "Anegamiento de calzada" | "Incendio estructural / forestal" | "Otro";
             direccion: string;
+            /** @description RUT del informante para detección adicional de duplicados por RUT */
+            informanteRut?: string;
             latitud?: number;
             longitud?: number;
             /**
@@ -18767,6 +19704,8 @@ export interface components {
                 direccion: string;
                 estado: string;
                 distanciaMetros: number;
+                /** @enum {string} */
+                criterioCoincidencia?: "ESPACIAL" | "RUT" | "DIRECCION";
                 creadoEn: string;
                 /** @enum {string} */
                 origen: "aviso" | "incidente";
@@ -18780,12 +19719,30 @@ export interface components {
             tipoAfectacion: string;
             descripcion: string;
             direccion: string;
+            referenciaUbicacion?: string | null;
             latitud: number;
             longitud: number;
             /** @enum {string} */
-            estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
+            estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
             /** @enum {string} */
             prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+            /** @enum {string|null} */
+            prioridadBase?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA" | null;
+            puntajePrioridadBase?: number | null;
+            datosGrupoFamiliar?: {
+                /** @default 1 */
+                tamanoGrupoFamiliar: number;
+                /** @default 0 */
+                adultosMayores: number;
+                /** @default 0 */
+                ninos: number;
+                /** @default 0 */
+                personasConDiscapacidad: number;
+                /** @default false */
+                personasPostradas: boolean;
+                /** @default false */
+                viviendaAfectada: boolean;
+            } | null;
             requiereAsistenciaSocial: boolean;
             /** Format: uuid */
             avisoOrigenId?: string | null;
@@ -21436,7 +22393,7 @@ export interface components {
             fechaInicio: string;
             /**
              * Format: date-time
-             * @description Fecha y hora de término estimada en formato ISO-8601
+             * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
              * @example 2026-05-03T18:00:00.000Z
              */
             fechaTermino: string;
@@ -21526,7 +22483,7 @@ export interface components {
                 fechaInicio: string;
                 /**
                  * Format: date-time
-                 * @description Fecha y hora de término estimada en formato ISO-8601
+                 * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
                  * @example 2026-05-03T18:00:00.000Z
                  */
                 fechaTermino: string;
@@ -25756,6 +26713,19 @@ export interface components {
              * @example 50000000-0000-4000-8000-000000000001
              */
             eventoAtpId?: string | null;
+            /**
+             * @description Etiqueta que marca el evento preventivo como compromiso de revisión/mantención COGRID
+             * @example true
+             */
+            esCompromisoCogrid?: boolean;
+            /**
+             * @description Estado de cumplimiento del compromiso COGRID
+             * @example PENDIENTE
+             * @enum {string|null}
+             */
+            estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO" | null;
+            /** @description Observación de verificación del compromiso COGRID */
+            observacionCogrid?: string | null;
         };
         CrearEventoPrevencionResponse: {
             /** @example Evento de prevención creado y patrulla despachada exitosamente. */
@@ -25854,6 +26824,15 @@ export interface components {
                  * @description Evento ATP vinculado (H60)
                  */
                 eventoAtpId: string | null;
+                /** @description Marca de compromiso COGRID */
+                esCompromisoCogrid?: boolean;
+                /**
+                 * @description Estado del compromiso COGRID
+                 * @enum {string|null}
+                 */
+                estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO" | null;
+                /** @description Observación del compromiso COGRID */
+                observacionCogrid?: string | null;
                 /**
                  * Format: uuid
                  * @description Identificador del Encargado que creó el evento
@@ -25906,6 +26885,8 @@ export interface components {
              * @example 50000000-0000-4000-8000-000000000001
              */
             eventoAtpId?: string;
+            /** @description Filtrar eventos marcados como compromiso COGRID */
+            esCompromisoCogrid?: boolean | null;
         };
         ListarEventosPrevencionResponse: {
             /** @example Eventos de prevención obtenidos exitosamente. */
@@ -26037,6 +27018,15 @@ export interface components {
                     cantidadAsignada: number;
                 }[];
                 fechaEstimadaFin?: string | null;
+                /** @description Fecha de cierre formal del evento preventivo (H78) */
+                fechaCierre?: string | null;
+                /** @description Resumen formal de obras concluidas al cierre (H78) */
+                observacionesCierre?: string | null;
+                /**
+                 * Format: uuid
+                 * @description Usuario que declaró el cierre del evento (H78)
+                 */
+                cerradoPorId?: string | null;
                 /**
                  * Format: uuid
                  * @description Evento ATP vinculado
@@ -26101,6 +27091,10 @@ export interface components {
                  */
                 cantidad: number;
             }[];
+            esCompromisoCogrid?: boolean;
+            /** @enum {string|null} */
+            estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO" | null;
+            observacionCogrid?: string | null;
         };
         EditarEventoPrevencionResponse: {
             /** @example Evento de prevención actualizado exitosamente. */
@@ -26199,6 +27193,15 @@ export interface components {
                  * @description Evento ATP vinculado (H60)
                  */
                 eventoAtpId: string | null;
+                /** @description Marca de compromiso COGRID */
+                esCompromisoCogrid?: boolean;
+                /**
+                 * @description Estado del compromiso COGRID
+                 * @enum {string|null}
+                 */
+                estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO" | null;
+                /** @description Observación del compromiso COGRID */
+                observacionCogrid?: string | null;
                 /**
                  * Format: uuid
                  * @description Identificador del Encargado que creó el evento
@@ -26341,6 +27344,15 @@ export interface components {
                     creadoEn: string;
                 }[];
                 fechaEstimadaFin?: string | null;
+                /** @description Fecha de cierre formal del evento preventivo (H78) */
+                fechaCierre?: string | null;
+                /** @description Resumen formal de obras concluidas al cierre (H78) */
+                observacionesCierre?: string | null;
+                /**
+                 * Format: uuid
+                 * @description Usuario que declaró el cierre del evento (H78)
+                 */
+                cerradoPorId?: string | null;
                 /** Format: uuid */
                 creadoPorId: string;
                 /** Format: uuid */
@@ -26439,6 +27451,207 @@ export interface components {
                 }[];
                 /** @description Fecha de asignación ISO 8601 */
                 asignadoEn: string;
+            };
+        };
+        CerrarEventoPrevencionInput: {
+            /**
+             * @description Resumen formal de las obras y tareas de mitigación concluidas
+             * @example Se completó la limpieza de sumideros y el dragado del canal; cuadrilla y herramientas liberadas.
+             */
+            resumenCierre: string;
+            /**
+             * @description Detalle opcional de unidades consumidas por recurso. Los recursos no incluidos se asumen consumidos por completo (remanente 0).
+             * @default []
+             */
+            consumos: {
+                /**
+                 * Format: uuid
+                 * @description UUID del recurso asignado al evento de prevención
+                 * @example 00000000-0000-4000-8000-000000000001
+                 */
+                recursoId: string;
+                /**
+                 * @description Unidades consumidas o entregadas en terreno. El remanente se restituye al inventario disponible.
+                 * @example 7
+                 */
+                cantidadConsumida: number;
+            }[];
+            /** @enum {string} */
+            estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO";
+            observacionCogrid?: string;
+        };
+        CerrarEventoPrevencionResponse: {
+            /** @example Evento de prevención finalizado exitosamente. */
+            message: string;
+            data: {
+                evento: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador único UUID del evento de prevención
+                     */
+                    id: string;
+                    /**
+                     * @description Código institucional único (ej. PREV-2026-0001)
+                     * @example PREV-2026-0001
+                     */
+                    codigo: string;
+                    /** @example Inspección preventiva y limpieza de colectores en Angachilla */
+                    nombre: string;
+                    /** @example Monitoreo preventivo del caudal y despeje de rejillas */
+                    descripcion: string;
+                    /** @example Humedal Angachilla */
+                    sector: string | null;
+                    /** @example Pasaje Los Robles s/n */
+                    direccionTexto: string | null;
+                    /**
+                     * @example ALTA
+                     * @enum {string}
+                     */
+                    prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+                    /**
+                     * @example PLANIFICADA
+                     * @enum {string}
+                     */
+                    estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
+                    /** @example -39.8456 */
+                    latitud: number;
+                    /** @example -73.2389 */
+                    longitud: number;
+                    /** @description Punto crítico territorial asociado (si fue designado) */
+                    puntoCritico: {
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string;
+                    } | null;
+                    /** @description Delegación territorial asignada */
+                    delegacion: {
+                        /** Format: uuid */
+                        id: string;
+                        codigo: string;
+                        nombre: string;
+                    } | null;
+                    /** @description Misión táctica despachada a la patrulla (null si solo se planifica el evento) */
+                    mision: {
+                        /**
+                         * Format: uuid
+                         * @example 60000000-0000-4000-8000-000000000001
+                         */
+                        id: string;
+                        /** @example MIS-2026-0045 */
+                        codigo: string;
+                        /** @example Inspección preventiva y limpieza de colectores en Angachilla */
+                        titulo: string;
+                        /** @example DESPACHADA */
+                        estado: string;
+                        /** @example PREVENCION */
+                        tipoMision: string;
+                    } | null;
+                    /** @description Patrulla asignada en estado EN_PREVENCION (null si aún no hay despacho) */
+                    patrulla: {
+                        /**
+                         * Format: uuid
+                         * @example 50000000-0000-4000-8000-000000000001
+                         */
+                        id: string;
+                        /** @example Patrulla Verificadora Alfa */
+                        nombre: string;
+                        /** @example EN_PREVENCION */
+                        estado: string;
+                    } | null;
+                    /** @description Recursos asignados al evento */
+                    recursos: {
+                        /**
+                         * Format: uuid
+                         * @example 00000000-0000-4000-8000-000000000001
+                         */
+                        recursoId: string;
+                        /** @example Sacos de Arena 25kg */
+                        nombre: string;
+                        /** @example 5 */
+                        cantidadAsignada: number;
+                    }[];
+                    /** @description Fecha estimada de finalización ISO 8601 */
+                    fechaEstimadaFin?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Evento ATP vinculado (H60)
+                     */
+                    eventoAtpId: string | null;
+                    /** @description Marca de compromiso COGRID */
+                    esCompromisoCogrid?: boolean;
+                    /**
+                     * @description Estado del compromiso COGRID
+                     * @enum {string|null}
+                     */
+                    estadoCompromisoCogrid?: "PENDIENTE" | "CUMPLIDO" | "NO_CUMPLIDO" | null;
+                    /** @description Observación del compromiso COGRID */
+                    observacionCogrid?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Identificador del Encargado que creó el evento
+                     */
+                    creadoPorId: string;
+                    /**
+                     * Format: uuid
+                     * @description Identificador del usuario que realizó la última edición
+                     */
+                    actualizadoPorId?: string | null;
+                    /** @description Fecha de registro ISO 8601 */
+                    creadoEn: string;
+                    /** @description Fecha de actualización ISO 8601 */
+                    actualizadoEn: string;
+                    /** @description Fecha y hora de cierre formal (ISO 8601) */
+                    fechaCierre: string | null;
+                    /** @description Resumen formal de obras concluidas registrado al cierre */
+                    observacionesCierre: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Usuario que declaró el cierre del evento
+                     */
+                    cerradoPorId: string | null;
+                };
+                /** @description Balance de asignación, consumo y restitución por recurso */
+                recursosRestituidos: {
+                    /** Format: uuid */
+                    recursoId: string;
+                    nombre: string;
+                    esIndividual: boolean;
+                    cantidadAsignada: number;
+                    cantidadConsumida: number;
+                    cantidadDevuelta: number;
+                    cantidadInventario: number;
+                    cantidadEnUso: number;
+                    estadoRecurso: string;
+                }[];
+                /** @description Misiones tácticas preventivas cerradas en la transacción */
+                misionesCerradas: {
+                    /** Format: uuid */
+                    id: string;
+                    codigo: string;
+                    estado: string;
+                }[];
+                /** @description Patrulla verificadora liberada a DISPONIBLE (si aplica). Campo legado equivalente a la primera entrada de patrullasLiberadas. */
+                patrullaLiberada: {
+                    /** Format: uuid */
+                    id: string;
+                    nombre: string;
+                    estado: string;
+                } | null;
+                /** @description Patrullas verificadoras liberadas a DISPONIBLE (si aplica) */
+                patrullasLiberadas: {
+                    /** Format: uuid */
+                    id: string;
+                    nombre: string;
+                    estado: string;
+                }[];
+                /** @description Cuadrillas operativas liberadas a DISPONIBLE (si aplica) */
+                cuadrillasLiberadas: {
+                    /** Format: uuid */
+                    id: string;
+                    nombre: string;
+                    estado: string;
+                }[];
             };
         };
         PatrullaItemResponse: {
@@ -27451,7 +28664,7 @@ export interface components {
                 fechaInicio: string;
                 /**
                  * Format: date-time
-                 * @description Fecha y hora de término estimada en formato ISO-8601
+                 * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
                  * @example 2026-05-03T18:00:00.000Z
                  */
                 fechaTermino: string;
@@ -27571,7 +28784,7 @@ export interface components {
                 fechaInicio: string;
                 /**
                  * Format: date-time
-                 * @description Fecha y hora de término estimada en formato ISO-8601
+                 * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
                  * @example 2026-05-03T18:00:00.000Z
                  */
                 fechaTermino: string;
@@ -27659,6 +28872,294 @@ export interface components {
                 totalVinculados: number;
             };
         };
+        ActualizarEventoAtpInput: {
+            /**
+             * @description Nuevo nombre descriptivo del fenómeno
+             * @example Sistema Frontal Mayo 2026 - Actualizado
+             */
+            nombre?: string;
+            /** @description Nueva descripción detallada del fenómeno */
+            descripcion?: string;
+            /**
+             * @description Nuevo tipo de amenaza homologado
+             * @example METEOROLOGICA
+             * @enum {string}
+             */
+            tipoAmenaza?: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+            /**
+             * @description Nuevo nivel oficial de alerta comunal
+             * @example ROJA
+             * @enum {string}
+             */
+            nivelAlerta?: "VERDE" | "AMARILLA" | "ROJA";
+            /**
+             * Format: date-time
+             * @description Nueva fecha y hora de inicio del evento
+             * @example 2026-05-01T10:00
+             */
+            fechaInicio?: string;
+            /**
+             * Format: date-time
+             * @description Nueva fecha y hora de término. Mientras el evento está ACTIVO es estimada; al pasar a FINALIZADO debe enviarse obligatoriamente como fecha real de cierre.
+             * @example 2026-05-04T18:00
+             */
+            fechaTermino?: string;
+            /**
+             * @description Conjunto completo de delegaciones afectadas. Un arreglo vacío representa alcance comunal centralizado.
+             * @example [
+             *       "30000000-0000-4000-8000-000000000001"
+             *     ]
+             */
+            delegacionIds?: string[];
+            /**
+             * @description Estado objetivo. Solo se permite ACTIVO o la transición explícita a FINALIZADO.
+             * @example FINALIZADO
+             * @enum {string}
+             */
+            estado?: "ACTIVO" | "FINALIZADO";
+        };
+        ActualizarEventoAtpResponse: {
+            /** @example Evento ATP actualizado exitosamente. */
+            message: string;
+            data: {
+                /**
+                 * Format: uuid
+                 * @description Identificador único del Evento ATP
+                 * @example 50000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /**
+                 * @description Código único del Evento ATP
+                 * @example ATP-2026-0001
+                 */
+                codigo: string;
+                /**
+                 * @description Nombre del evento
+                 * @example Sistema Frontal Mayo 2026
+                 */
+                nombre: string;
+                /** @description Descripción detallada del evento */
+                descripcion: string;
+                /**
+                 * @description Tipo de amenaza del evento
+                 * @example METEOROLOGICA
+                 * @enum {string}
+                 */
+                tipoAmenaza: "METEOROLOGICA" | "MAREJADAS" | "REMOCION_EN_MASA" | "INUNDACION" | "INCENDIO_FORESTAL" | "SISMICA" | "OTRO";
+                /**
+                 * @description Nivel de alerta comunal
+                 * @example AMARILLA
+                 * @enum {string}
+                 */
+                nivelAlerta: "VERDE" | "AMARILLA" | "ROJA";
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de inicio en formato ISO-8601
+                 * @example 2026-05-01T10:00:00.000Z
+                 */
+                fechaInicio: string;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
+                 * @example 2026-05-03T18:00:00.000Z
+                 */
+                fechaTermino: string;
+                /**
+                 * @description Estado actual del Evento ATP
+                 * @example ACTIVO
+                 * @enum {string}
+                 */
+                estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
+                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                delegaciones: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador único de la delegación municipal
+                     * @example 30000000-0000-4000-8000-000000000001
+                     */
+                    id: string;
+                    /**
+                     * @description Código institucional de la delegación
+                     * @example DEL_NORTE
+                     */
+                    codigo: string;
+                    /**
+                     * @description Nombre legible de la delegación
+                     * @example Delegación Municipal Norte
+                     */
+                    nombre: string;
+                }[];
+                /**
+                 * Format: uuid
+                 * @description Identificador del usuario que registró el evento
+                 * @example 00000000-0000-4000-8000-000000000001
+                 */
+                creadoPorId: string | null;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de creación en formato ISO-8601
+                 * @example 2026-05-01T09:55:00.000Z
+                 */
+                creadoEn: string;
+                /**
+                 * Format: date-time
+                 * @description Fecha y hora de última actualización en formato ISO-8601
+                 * @example 2026-05-01T09:55:00.000Z
+                 */
+                actualizadoEn: string;
+            };
+        };
+        EliminarEventoAtpResponse: {
+            /** @example Evento ATP dado de baja lógicamente exitosamente. */
+            message: string;
+            data: {
+                /** Format: uuid */
+                id: string;
+                codigo: string;
+                nombre: string;
+                /** @enum {boolean} */
+                activo: false;
+                /** Format: uuid */
+                eliminadoPorId: string;
+                /** Format: date-time */
+                eliminadoEn: string;
+            };
+        };
+        EventoAtpConflictoEliminacion: {
+            /** @enum {number} */
+            statusCode: 409;
+            /** @enum {string} */
+            error: "Conflict";
+            /** @enum {string} */
+            codigo: "EVENTO_ATP_CON_OPERACIONES_ACTIVAS";
+            /** @example No es posible dar de baja el Evento ATP 'ATP-2026-0001' porque mantiene operaciones activas vinculadas. */
+            message: string;
+            detalles: {
+                incidentes: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la entidad vinculada
+                     */
+                    id: string;
+                    /**
+                     * @description Código institucional de la entidad
+                     * @example INC-2026-0001
+                     */
+                    codigo: string;
+                    /**
+                     * @description Nombre o clasificación descriptiva de la entidad
+                     * @example Inundación
+                     */
+                    nombre: string | null;
+                    /**
+                     * @description Estado operativo actual de la entidad
+                     * @example EN_ATENCION
+                     */
+                    estado: string;
+                }[];
+                eventosPrevencion: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la entidad vinculada
+                     */
+                    id: string;
+                    /**
+                     * @description Código institucional de la entidad
+                     * @example INC-2026-0001
+                     */
+                    codigo: string;
+                    /**
+                     * @description Nombre o clasificación descriptiva de la entidad
+                     * @example Inundación
+                     */
+                    nombre: string | null;
+                    /**
+                     * @description Estado operativo actual de la entidad
+                     * @example EN_ATENCION
+                     */
+                    estado: string;
+                }[];
+                recuperaciones: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la entidad vinculada
+                     */
+                    id: string;
+                    /**
+                     * @description Código institucional de la entidad
+                     * @example INC-2026-0001
+                     */
+                    codigo: string;
+                    /**
+                     * @description Nombre o clasificación descriptiva de la entidad
+                     * @example Inundación
+                     */
+                    nombre: string | null;
+                    /**
+                     * @description Estado operativo actual de la entidad
+                     * @example EN_ATENCION
+                     */
+                    estado: string;
+                }[];
+                eventosAsistenciaSocial: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la entidad vinculada
+                     */
+                    id: string;
+                    /**
+                     * @description Código institucional de la entidad
+                     * @example INC-2026-0001
+                     */
+                    codigo: string;
+                    /**
+                     * @description Nombre o clasificación descriptiva de la entidad
+                     * @example Inundación
+                     */
+                    nombre: string | null;
+                    /**
+                     * @description Estado operativo actual de la entidad
+                     * @example EN_ATENCION
+                     */
+                    estado: string;
+                }[];
+                misiones: {
+                    /**
+                     * Format: uuid
+                     * @description Identificador de la entidad vinculada
+                     */
+                    id: string;
+                    /**
+                     * @description Código institucional de la entidad
+                     * @example INC-2026-0001
+                     */
+                    codigo: string;
+                    /**
+                     * @description Nombre o clasificación descriptiva de la entidad
+                     * @example Inundación
+                     */
+                    nombre: string | null;
+                    /**
+                     * @description Estado operativo actual de la entidad
+                     * @example EN_ATENCION
+                     */
+                    estado: string;
+                    /**
+                     * @description Tipo de misión táctica
+                     * @example ATENCION_CUADRILLA
+                     */
+                    tipoMision: string;
+                }[];
+                totales: {
+                    incidentes: number;
+                    eventosPrevencion: number;
+                    recuperaciones: number;
+                    eventosAsistenciaSocial: number;
+                    misiones: number;
+                    total: number;
+                };
+            };
+        };
         ObtenerResumenEventoAtpResponse: {
             /** @example Resumen de Evento ATP obtenido exitosamente. */
             message: string;
@@ -27701,7 +29202,7 @@ export interface components {
                 fechaInicio: string;
                 /**
                  * Format: date-time
-                 * @description Fecha y hora de término estimada en formato ISO-8601
+                 * @description Fecha y hora de término en formato ISO-8601. Es estimada mientras el evento está ACTIVO y representa la fecha real de cierre cuando está FINALIZADO.
                  * @example 2026-05-03T18:00:00.000Z
                  */
                 fechaTermino: string;
@@ -28312,13 +29813,13 @@ export interface components {
              */
             token: string;
             /**
-             * @description Contraseña segura: 8-72 caracteres, con mayúsculas, minúsculas y dígitos
-             * @example Valdivia2026!
+             * @description Contraseña segura: 10-72 bytes, con mayúsculas, minúsculas, dígitos y caracteres especiales
+             * @example <ContrasenaSegura1!>
              */
             nuevaPassword: string;
             /**
              * @description Confirmación idéntica de la nueva contraseña
-             * @example Valdivia2026!
+             * @example <ContrasenaSegura1!>
              */
             confirmacionPassword: string;
         };
