@@ -134,7 +134,7 @@ describe('prevencionService (HU-33)', () => {
         longitud: -73.225,
         ubicacionGeoJson: null,
       },
-      delegacion: null,
+      cuadrante: null,
       misiones: [],
       recursosAsignados: [],
       creadoPorId: 'usr-enc-1',

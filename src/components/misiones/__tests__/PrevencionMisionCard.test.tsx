@@ -25,7 +25,7 @@ describe('PrevencionMisionCard (HU-33)', () => {
         nombre: 'Operativo Preventivo Invierno Sector Barrios Bajos',
         estado: 'EN_EJECUCION',
         prioridad: 'ALTA',
-        delegacionNombre: 'Polígono Centro-Sur',
+        cuadranteNombre: 'Cuadrante Centro-Sur',
         sector: 'Barrios Bajos',
         direccionTexto: 'Esquina Pérez Rosales con Arturo Prat',
       },
@@ -84,7 +84,7 @@ describe('PrevencionMisionCard (HU-33)', () => {
     expect(
       screen.getByText(/EVP-2026-10 — Operativo Preventivo Invierno Sector Barrios Bajos/i)
     ).toBeInTheDocument();
-    expect(screen.getByText('Polígono Centro-Sur')).toBeInTheDocument();
+    expect(screen.getByText('Cuadrante Centro-Sur')).toBeInTheDocument();
     expect(screen.getByText(/Barrios Bajos — Esquina Pérez Rosales/i)).toBeInTheDocument();
     expect(screen.getByText(/PC-012 — Paso bajo nivel Barrios Bajos/i)).toBeInTheDocument();
     expect(screen.getByText('Anegamiento recurrente')).toBeInTheDocument();

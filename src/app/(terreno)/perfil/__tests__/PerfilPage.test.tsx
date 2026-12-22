@@ -32,8 +32,8 @@ describe('TerrenoPerfilPage — Perfil del Operador de Terreno', () => {
         rolId: 'rol-1',
         rolNombre: 'PATRULLA_VERIFICADORA',
         rolCodigo: 'PATRULLA_VERIFICADORA',
-        delegacionId: 'del-1',
-        delegacionNombre: 'Polígono Costera',
+        cuadranteId: 'del-1',
+        cuadranteNombre: 'Cuadrante Costera',
         permisos: [],
         unidadNombre: 'Patrulla Móvil Alfa 01',
         unidadActiva: true,
@@ -60,7 +60,7 @@ describe('TerrenoPerfilPage — Perfil del Operador de Terreno', () => {
     expect(screen.getByText('Patrulla Móvil Alfa 01')).toBeInTheDocument();
     expect(screen.getByText('12.345.678-9')).toBeInTheDocument();
     expect(screen.getByText('jperez@valdivia.cl')).toBeInTheDocument();
-    expect(screen.getByText('Polígono Costera')).toBeInTheDocument();
+    expect(screen.getByText('Cuadrante Costera')).toBeInTheDocument();
     expect(screen.getByText('En servicio activo')).toBeInTheDocument();
 
     // Métricas
@@ -79,8 +79,8 @@ describe('TerrenoPerfilPage — Perfil del Operador de Terreno', () => {
         rolId: 'rol-1',
         rolNombre: 'PATRULLA_VERIFICADORA',
         rolCodigo: 'PATRULLA_VERIFICADORA',
-        delegacionId: 'del-1',
-        delegacionNombre: 'Central Valdivia',
+        cuadranteId: 'del-1',
+        cuadranteNombre: 'Central Valdivia',
         permisos: [],
         unidadId: null,
         unidadNombre: null,
@@ -122,8 +122,8 @@ describe('TerrenoPerfilPage — Perfil del Operador de Terreno', () => {
         rolId: 'rol-1',
         rolNombre: 'PATRULLA_VERIFICADORA',
         rolCodigo: 'PATRULLA_VERIFICADORA',
-        delegacionId: 'del-1',
-        delegacionNombre: 'Central Valdivia',
+        cuadranteId: 'del-1',
+        cuadranteNombre: 'Central Valdivia',
         permisos: [],
         unidadId: 'pat-actual',
         unidadNombre: 'Patrulla Actual 03',

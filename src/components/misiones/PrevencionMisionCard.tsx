@@ -39,9 +39,9 @@ export function PrevencionMisionCard({
       ? mision.datosAdicionales.estadoEventoPrevencion
       : null);
 
-  const delegacionTexto =
-    eventoPrevencion?.delegacionNombre ||
-    puntoCritico?.delegacionNombre ||
+  const cuadranteTexto =
+    eventoPrevencion?.cuadranteNombre ||
+    puntoCritico?.cuadranteNombre ||
     null;
 
   const sectorDireccion = [eventoPrevencion?.sector, eventoPrevencion?.direccionTexto]
@@ -89,8 +89,8 @@ export function PrevencionMisionCard({
             </>
           )}
 
-          {delegacionTexto && (
-            <CampoResumenReporte label="Polígono municipal" valor={delegacionTexto} />
+          {cuadranteTexto && (
+            <CampoResumenReporte label="Cuadrante territorial" valor={cuadranteTexto} />
           )}
 
           {sectorDireccion && (

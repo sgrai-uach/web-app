@@ -109,8 +109,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         rolId: detalle.rol?.id || '',
         rolNombre: detalle.rol?.nombre || '',
         rolCodigo: detalle.rol?.codigo || '',
-        delegacionId: detalle.delegacionId ?? (detalle as unknown as { delegacion?: { id?: string } })?.delegacion?.id ?? null,
-        delegacionNombre: detalle.delegacionNombre ?? (detalle as unknown as { delegacion?: { nombre?: string } })?.delegacion?.nombre ?? null,
+        cuadranteId: detalle.cuadranteId ?? (detalle as unknown as { cuadrante?: { id?: string } })?.cuadrante?.id ?? null,
+        cuadranteNombre: detalle.cuadranteNombre ?? (detalle as unknown as { cuadrante?: { nombre?: string } })?.cuadrante?.nombre ?? null,
         permisos: Array.isArray(detalle.permisos)
           ? detalle.permisos
           : (detalle.rol as unknown as { permisos?: string[] } | undefined)?.permisos || [],

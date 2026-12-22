@@ -1,18 +1,34 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MapaModal } from '../MapaModal';
+import * as cuadrantesService from '@/services/cuadrantesService';
 
 // Mock de dynamic import para MapaLeafletView
 vi.mock('next/dynamic', () => ({
   default: () => {
-    return function MockDynamicMap() {
-      return <div data-testid="mock-leaflet-map">Mapa Renderizado</div>;
+    return function MockDynamicMap(props: {
+      mostrarCuadrantes?: boolean;
+      modoDaltonismo?: boolean;
+    }) {
+      return (
+        <div
+          data-testid="mock-leaflet-map"
+          data-cuadrantes={String(Boolean(props.mostrarCuadrantes))}
+          data-daltonismo={String(Boolean(props.modoDaltonismo))}
+        >
+          Mapa Renderizado
+        </div>
+      );
     };
   },
 }));
 
 describe('MapaModal — Visor cartográfico de emergencia', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(cuadrantesService, 'obtenerLimitesCuadrantesPwa').mockResolvedValue([]);
+  });
   it('no renderiza nada cuando abierto es false', () => {
     const { container } = render(
       <MapaModal abierto={false} alCerrar={vi.fn()} latitud={-39.81} longitud={-73.24} />
@@ -53,5 +69,31 @@ describe('MapaModal — Visor cartográfico de emergencia', () => {
     const botonCerrar = screen.getByRole('button', { name: /cerrar visor de mapa/i });
     fireEvent.click(botonCerrar);
     expect(cerrarMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('permite alternar visibilidad de cuadrantes y modo texturas (daltonismo)', async () => {
+    render(
+      <MapaModal
+        abierto={true}
+        alCerrar={vi.fn()}
+        latitud={-39.8142}
+        longitud={-73.2459}
+      />
+    );
+
+    const mapEl = screen.getByTestId('mock-leaflet-map');
+    expect(mapEl).toHaveAttribute('data-cuadrantes', 'true');
+
+    const btnTexturas = screen.getByRole('button', { name: /texturas/i });
+    fireEvent.click(btnTexturas);
+    expect(mapEl).toHaveAttribute('data-daltonismo', 'true');
+
+    const btnCuadrantes = screen.getByRole('button', { name: /cuadrantes/i });
+    fireEvent.click(btnCuadrantes);
+    expect(mapEl).toHaveAttribute('data-cuadrantes', 'false');
+
+    await waitFor(() => {
+      expect(cuadrantesService.obtenerLimitesCuadrantesPwa).toHaveBeenCalledTimes(1);
+    });
   });
 });

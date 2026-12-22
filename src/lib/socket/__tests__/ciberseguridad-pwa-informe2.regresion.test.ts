@@ -91,7 +91,7 @@ describe('Regresión Ciberseguridad web-app/ (Informe PCG 2 y Sockets HttpOnly)'
             rolId: '20000000-0000-4000-8000-000000000004',
             rolNombre: 'Patrulla Verificadora',
             rolCodigo: 'PATRULLA_VERIFICADORA',
-            delegacionId: null,
+            cuadranteId: null,
             permisos: ['misiones:terreno:verificar'],
           },
         },

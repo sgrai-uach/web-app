@@ -57,7 +57,7 @@ export interface paths {
         };
         /**
          * Listar recursos logísticos y verificar disponibilidad
-         * @description Retorna una lista paginada de los recursos registrados en el inventario, incluyendo estado de disponibilidad operativa, cantidades y delegación territorial asociada. Accesible por perfiles con permiso recursos:leer (Administrador, Encargado, Supervisor - HU-50).
+         * @description Retorna una lista paginada de los recursos registrados en el inventario, incluyendo estado de disponibilidad operativa, cantidades y cuadrante territorial asociada. Accesible por perfiles con permiso recursos:leer (Administrador, Encargado, Supervisor - HU-50).
          */
         get: {
             parameters: {
@@ -70,8 +70,8 @@ export interface paths {
                     pagina?: number;
                     /** @description Alias legado de 'limit' (retrocompatibilidad, máximo 100) */
                     limite?: number;
-                    /** @description Filtrar por UUID de delegación territorial */
-                    delegacionId?: string;
+                    /** @description Filtrar por UUID de cuadrante territorial */
+                    cuadranteId?: string;
                     /** @description Filtrar por estado de disponibilidad operativa */
                     estado?: "DISPONIBLE" | "ASIGNADO" | "EN_MANTENCION" | "BAJO_STOCK" | "NO_DISPONIBLE";
                     /** @description Filtrar por tipo (true: individual/vehículo, false: a granel/material) */
@@ -133,8 +133,8 @@ export interface paths {
                                 detalles: {
                                     [key: string]: unknown;
                                 };
-                                /** @description Datos de la delegación territorial de procedencia */
-                                delegacion: {
+                                /** @description Datos de la cuadrante territorial de procedencia */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
@@ -249,7 +249,7 @@ export interface paths {
                             [key: string]: unknown;
                         };
                         /** Format: uuid */
-                        delegacionId?: string | null;
+                        cuadranteId?: string | null;
                     };
                 };
             };
@@ -281,7 +281,7 @@ export interface paths {
                                     [key: string]: unknown;
                                 };
                                 /** Format: uuid */
-                                delegacionId?: string | null;
+                                cuadranteId?: string | null;
                                 /** Format: uuid */
                                 creadoPorId: string;
                                 /** Format: uuid */
@@ -559,7 +559,62 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Crear un nuevo rol personalizado
+         * @description Crea un nuevo perfil de usuario con sus permisos iniciales. Requiere permiso 'seguridad:roles:crear' o rol Administrador.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CrearRolInput"];
+                };
+            };
+            responses: {
+                /** @description Rol creado exitosamente */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrearRolResponse"];
+                    };
+                };
+                /** @description Datos inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'seguridad:roles:crear' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ya existe un rol con el mismo nombre o código */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -630,10 +685,374 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        /**
+         * Eliminar un rol existente
+         * @description Elimina un rol del sistema (excepto el perfil Administrador o roles con usuarios asignados). Requiere permiso 'seguridad:roles:eliminar' o rol Administrador.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del rol a eliminar */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rol eliminado exitosamente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EliminarRolResponse"];
+                    };
+                };
+                /** @description UUID inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'seguridad:roles:eliminar' o intento de eliminar Administrador */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Rol no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description El rol tiene usuarios asignados */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sistema/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener información del sistema y estado de servicios
+         * @description Retorna versión, entorno, tiempo activo y estado de PostgreSQL y Redis. Requiere permiso 'sistema:configuracion:leer'.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Información operativa del sistema */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SistemaInfoResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:configuracion:leer' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/sistema/tipos-afectacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar catálogo completo de tipos de afectación
+         * @description Retorna todos los tipos de afectación (activos e inactivos) para su administración. Requiere permiso 'sistema:configuracion:leer'.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Listado de tipos de afectación */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListarTiposAfectacionConfigResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:configuracion:leer' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Crear tipo de afectación
+         * @description Agrega un nuevo tipo de afectación al catálogo oficial. Requiere permiso 'sistema:configuracion:editar'.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CrearTipoAfectacionInput"];
+                };
+            };
+            responses: {
+                /** @description Tipo de afectación creado */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TipoAfectacionConfigResponse"];
+                    };
+                };
+                /** @description Datos inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:configuracion:editar' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Nombre duplicado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sistema/tipos-afectacion/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Eliminar tipo de afectación
+         * @description Elimina un tipo de afectación si no está asociado a incidentes registrados. Requiere permiso 'sistema:configuracion:editar'.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del tipo de afectación */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tipo de afectación eliminado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EliminarTipoAfectacionResponse"];
+                    };
+                };
+                /** @description UUID inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:configuracion:editar' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description El tipo de afectación está en uso por incidentes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar tipo de afectación
+         * @description Modifica nombre, descripción o estado activo de un tipo de afectación. Requiere permiso 'sistema:configuracion:editar'.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del tipo de afectación */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ActualizarTipoAfectacionInput"];
+                };
+            };
+            responses: {
+                /** @description Tipo de afectación actualizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TipoAfectacionConfigResponse"];
+                    };
+                };
+                /** @description Datos o UUID inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:configuracion:editar' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Nombre duplicado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/api/seguridad/permisos": {
@@ -687,6 +1106,256 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/sistema/cuadrantes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar cuadrantes de configuración
+         * @description Lista todos los cuadrantes (activos e inactivos) con coordenadas exactas, color, textura y referencias. Requiere permiso 'sistema:configuracion:leer' o 'sistema:configuracion:editar'.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Listado de cuadrantes del sistema */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListarCuadrantesConfigResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:configuracion:leer' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Crear cuadrante
+         * @description Crea un nuevo cuadrante validando >= 4 coordenadas (sin límite máximo), color hexadecimal, textura y validez geométrica en PostGIS. Requiere permiso 'sistema:configuracion:editar'.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CrearCuadranteInput"];
+                };
+            };
+            responses: {
+                /** @description Cuadrante creado exitosamente */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CuadranteConfigResponse"];
+                    };
+                };
+                /** @description Datos o geometría inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:configuracion:editar' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Código o nombre duplicado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sistema/cuadrantes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Eliminar cuadrante
+         * @description Elimina un cuadrante si no está referenciado por otros registros del sistema. Requiere permiso 'sistema:configuracion:editar'.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del cuadrante */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cuadrante eliminado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EliminarCuadranteResponse"];
+                    };
+                };
+                /** @description UUID inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:configuracion:editar' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cuadrante no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description El cuadrante tiene registros asociados en el sistema */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar cuadrante
+         * @description Actualiza metadatos, color, textura, estado activo o coordenadas (>= 4) de un cuadrante. Requiere permiso 'sistema:configuracion:editar'.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del cuadrante */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ActualizarCuadranteInput"];
+                };
+            };
+            responses: {
+                /** @description Cuadrante actualizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CuadranteConfigResponse"];
+                    };
+                };
+                /** @description Datos, UUID o geometría inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:configuracion:editar' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cuadrante no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Código o nombre duplicado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/api/seguridad/roles/{id}/permisos": {
@@ -833,7 +1502,7 @@ export interface paths {
         };
         /**
          * Listar avisos para Call Center con filtros multicriterio
-         * @description Retorna una lista paginada de avisos ordenados por mayor tiempo de espera calculando minutosEnEspera. Admite filtros combinados por delegación territorial, estado operativo, canal de origen y búsqueda textual libre. Requiere permiso incidentes:avisos:leer.
+         * @description Retorna una lista paginada de avisos ordenados por mayor tiempo de espera calculando minutosEnEspera. Admite filtros combinados por cuadrante territorial, estado operativo, canal de origen y búsqueda textual libre. Requiere permiso incidentes:avisos:leer.
          */
         get: {
             parameters: {
@@ -844,10 +1513,10 @@ export interface paths {
                     limit?: number;
                     /** @description Estado del aviso a consultar (por defecto NO_VERIFICADO; si es TODOS omite el filtro) */
                     estado?: "PENDIENTE_VERIFICACION" | "NO_VERIFICADO" | "VERIFICADO" | "DESCARTADO" | "TODOS";
-                    /** @description Filtrar por UUID de delegación territorial (tiene prioridad sobre 'delegacion') */
-                    delegacionId?: string;
-                    /** @description Delegación territorial ('Norte', 'Sur', 'Costa', 'Calle Calle', 'TODAS') */
-                    delegacion?: string;
+                    /** @description Filtrar por UUID de cuadrante territorial (tiene prioridad sobre 'cuadrante') */
+                    cuadranteId?: string;
+                    /** @description Cuadrante territorial ('Norte', 'Sur', 'Costa', 'Calle Calle', 'TODAS') */
+                    cuadrante?: string;
                     /** @description Texto libre para filtrar por descripción, dirección o informante */
                     busqueda?: string;
                     /** @description Alias de búsqueda rápida para texto libre */
@@ -1690,7 +2359,7 @@ export interface paths {
         };
         /**
          * Listar incidentes paginados (Kanban Encargado, Supervisión H47 y Filtros H51)
-         * @description Retorna el listado paginado de incidentes registrados en el SGRAI con filtros opcionales homogéneos de supervisión H51 (delegacionId, estado, fechaDesde, fechaHasta, eventoAtpId, busqueda; estándar H34). Admite vista=kanban (por defecto, tablero del Encargado) o vista=supervision (H47, prioriza estados activos EN_ATENCION → VERIFICANDO → REPORTADO sobre cerrados, ordena por fecha descendente y aplica ventana por defecto de 30 días para cerrados). Requiere permiso incidentes:kanban o incidentes:leer.
+         * @description Retorna el listado paginado de incidentes registrados en el SGRAI con filtros opcionales homogéneos de supervisión H51 (cuadranteId, estado, fechaDesde, fechaHasta, eventoAtpId, busqueda; estándar H34). Admite vista=kanban (por defecto, tablero del Encargado) o vista=supervision (H47, prioriza estados activos EN_ATENCION → VERIFICANDO → REPORTADO sobre cerrados, ordena por fecha descendente y aplica ventana por defecto de 30 días para cerrados). Requiere permiso incidentes:kanban o incidentes:leer.
          */
         get: {
             parameters: {
@@ -1702,15 +2371,15 @@ export interface paths {
                     /** @description Modo de vista del listado. 'kanban' (por defecto) conserva el orden operativo del tablero del Encargado; 'supervision' (H47) prioriza activos (EN_ATENCION → VERIFICANDO → REPORTADO) antes que cerrados, ordena por fecha descendente y aplica ventana por defecto de 30 días para incidentes cerrados. */
                     vista?: "kanban" | "supervision";
                     /** @description Filtrar por columna/estado específico del Kanban */
-                    estado?: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
+                    estado?: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
                     /** @description Filtrar por nivel de prioridad */
                     prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                     /** @description Filtrar por tipo de afectación o emergencia */
                     tipoAfectacion?: string;
                     /** @description Búsqueda textual sobre código, folio, tipo de afectación, dirección o descripción del incidente */
                     busqueda?: string;
-                    /** @description Filtrar por UUID de delegación territorial */
-                    delegacionId?: string;
+                    /** @description Filtrar por UUID de cuadrante territorial */
+                    cuadranteId?: string;
                     /** @description Filtrar por canal de origen del reporte */
                     fuenteOrigen?: "CHATBOT" | "LLAMADA_TELEFONICA" | "FUNCIONARIO_TERRENO" | "WEB";
                     /** @description Filtrar incidentes por fecha específica válida (YYYY-MM-DD) */
@@ -1763,7 +2432,7 @@ export interface paths {
                                  * @description Estado actual de atención (columna en Kanban)
                                  * @enum {string}
                                  */
-                                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
+                                estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
                                 /**
                                  * @description Nivel de severidad o urgencia
                                  * @enum {string}
@@ -1815,8 +2484,8 @@ export interface paths {
                                 fuenteOrigen: string;
                                 /** @description Nombre de pila del ciudadano informante o null si anónimo */
                                 informanteNombre: string | null;
-                                /** @description Nombre de la delegación territorial correspondiente */
-                                delegacionNombre: string | null;
+                                /** @description Nombre del cuadrante territorial correspondiente */
+                                cuadranteNombre: string | null;
                                 /** @description Cantidad de misiones tácticas despachadas o generadas para este incidente */
                                 totalMisiones: number;
                                 /**
@@ -1961,7 +2630,7 @@ export interface paths {
         };
         /**
          * Consultar detalle completo de un incidente
-         * @description Obtiene la información exhaustiva de un incidente específico, incluyendo informante, delegación, misiones operativas, bitácora de hitos, reportes técnicos y recursos asociados. Requiere permiso incidentes:kanban o incidentes:leer. Para perfiles que solo poseen incidentes:leer (ej. SUPERVISOR), el RUT y teléfono del informante se entregan enmascarados y se omiten los metadatos telefónicos de Asterisk.
+         * @description Obtiene la información exhaustiva de un incidente específico, incluyendo informante, cuadrante, misiones operativas, bitácora de hitos, reportes técnicos y recursos asociados. Requiere permiso incidentes:kanban o incidentes:leer. Para perfiles que solo poseen incidentes:leer (ej. SUPERVISOR), el RUT y teléfono del informante se entregan enmascarados y se omiten los metadatos telefónicos de Asterisk.
          */
         get: {
             parameters: {
@@ -1995,7 +2664,7 @@ export interface paths {
                                 latitud: number;
                                 longitud: number;
                                 /** @enum {string} */
-                                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
+                                estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
                                 /** @enum {string} */
                                 prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                                 /**
@@ -2043,8 +2712,8 @@ export interface paths {
                                     nombre: string;
                                     telefono: string | null;
                                 } | null;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     nombre: string;
@@ -2501,7 +3170,7 @@ export interface paths {
         };
         /**
          * Listar empleados y personal
-         * @description Lista y busca empleados y personal del SGRAI con filtros territoriales (delegacionId), estado operativo (disponibilidad actual), cargo, especialidad, rol (rolId o rolCodigo, ej. ASISTENTE_SOCIAL) y búsqueda textual, con paginación estándar y cómputo de casos FIBE asignados (H26). La disponibilidad se expone siempre presente (reside en `usuario.estado_operativo`); `disponible_terreno` es `null` cuando el usuario no possui ficha de terreno.
+         * @description Lista y busca empleados y personal del SGRAI con filtros territoriales (cuadranteId), estado operativo (disponibilidad actual), cargo, especialidad, rol (rolId o rolCodigo, ej. ASISTENTE_SOCIAL) y búsqueda textual, con paginación estándar y cómputo de casos FIBE asignados (H26). La disponibilidad se expone siempre presente (reside en `usuario.estado_operativo`); `disponible_terreno` es `null` cuando el usuario no possui ficha de terreno.
          */
         get: {
             parameters: {
@@ -2510,9 +3179,9 @@ export interface paths {
                     page?: number;
                     /** @description Cantidad de elementos por página (máximo 100) */
                     limit?: number;
-                    /** @description Filtrar por UUID de delegación territorial */
-                    delegacionId?: string;
-                    delegacion_id?: string;
+                    /** @description Filtrar por UUID de cuadrante territorial */
+                    cuadranteId?: string;
+                    cuadrante_id?: string;
                     /** @description Filtrar por UUID de rol */
                     rolId?: string;
                     rol_id?: string;
@@ -2587,9 +3256,9 @@ export interface paths {
                                 rol_codigo: string | null;
                                 rol_nombre: string | null;
                                 /** Format: uuid */
-                                delegacion_id: string | null;
-                                delegacion_codigo: string | null;
-                                delegacion_nombre: string | null;
+                                cuadrante_id: string | null;
+                                cuadrante_codigo: string | null;
+                                cuadrante_nombre: string | null;
                                 /** Format: uuid */
                                 personal_id: string | null;
                                 especialidad: string | null;
@@ -2721,10 +3390,10 @@ export interface paths {
                         rol_id: string;
                         /**
                          * Format: uuid
-                         * @description UUID de la delegación territorial a la que pertenece el funcionario
+                         * @description UUID de la cuadrante territorial a la que pertenece el funcionario
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacion_id: string;
+                        cuadrante_id: string;
                         /**
                          * @description Estado de activación de la cuenta (por defecto true)
                          * @default true
@@ -2795,9 +3464,9 @@ export interface paths {
                                 rol_codigo: string;
                                 rol_nombre: string;
                                 /** Format: uuid */
-                                delegacion_id?: string | null;
-                                delegacion_codigo?: string | null;
-                                delegacion_nombre?: string | null;
+                                cuadrante_id?: string | null;
+                                cuadrante_codigo?: string | null;
+                                cuadrante_nombre?: string | null;
                                 /** Format: uuid */
                                 personal_id?: string | null;
                                 especialidad?: string | null;
@@ -2817,7 +3486,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Rol o delegación inexistente o datos de solicitud inválidos */
+                /** @description Rol o cuadrante inexistente o datos de solicitud inválidos */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2917,9 +3586,9 @@ export interface paths {
                                 rol_codigo: string;
                                 rol_nombre: string;
                                 /** Format: uuid */
-                                delegacion_id?: string | null;
-                                delegacion_codigo?: string | null;
-                                delegacion_nombre?: string | null;
+                                cuadrante_id?: string | null;
+                                cuadrante_codigo?: string | null;
+                                cuadrante_nombre?: string | null;
                                 /** Format: uuid */
                                 personal_id?: string | null;
                                 especialidad?: string | null;
@@ -3092,7 +3761,7 @@ export interface paths {
                         /** Format: uuid */
                         rol_id?: string;
                         /** Format: uuid */
-                        delegacion_id?: string | null;
+                        cuadrante_id?: string | null;
                         activo?: boolean;
                         fecha_ingreso?: string | null;
                         fecha_salida?: string | null;
@@ -3139,9 +3808,9 @@ export interface paths {
                                 rol_codigo: string;
                                 rol_nombre: string;
                                 /** Format: uuid */
-                                delegacion_id?: string | null;
-                                delegacion_codigo?: string | null;
-                                delegacion_nombre?: string | null;
+                                cuadrante_id?: string | null;
+                                cuadrante_codigo?: string | null;
+                                cuadrante_nombre?: string | null;
                                 /** Format: uuid */
                                 personal_id?: string | null;
                                 especialidad?: string | null;
@@ -3161,7 +3830,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Rol o delegación inexistente o datos inválidos */
+                /** @description Rol o cuadrante inexistente o datos inválidos */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -3209,7 +3878,7 @@ export interface paths {
         };
         /**
          * Obtener catálogos de referencia
-         * @description Retorna los catálogos de referencia activos (roles, delegaciones, especialidades y cargos) para alimentar selectores en los frontends.
+         * @description Retorna los catálogos de referencia activos (roles, cuadrantes, especialidades y cargos) para alimentar selectores en los frontends.
          */
         get: {
             parameters: {
@@ -3234,11 +3903,13 @@ export interface paths {
                                     codigo: string;
                                     nombre: string;
                                 }[];
-                                delegaciones: {
+                                cuadrantes: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
                                     nombre: string;
+                                    color?: string;
+                                    textura?: string;
                                 }[];
                                 especialidades: string[];
                                 cargos: string[];
@@ -3272,7 +3943,7 @@ export interface paths {
         };
         /**
          * Obtener detalle completo de un recurso logístico
-         * @description Retorna la información completa pre-cargada de un recurso (cantidades, disponibilidad operativa, delegación territorial y auditoría) para alimentar el formulario de edición. Accesible por perfil de Administrador.
+         * @description Retorna la información completa pre-cargada de un recurso (cantidades, disponibilidad operativa, cuadrante territorial y auditoría) para alimentar el formulario de edición. Accesible por perfil de Administrador.
          */
         get: {
             parameters: {
@@ -3324,15 +3995,15 @@ export interface paths {
                             detalles: {
                                 [key: string]: unknown;
                             };
-                            /** @description Datos de la delegación territorial de procedencia */
-                            delegacion: {
+                            /** @description Datos de la cuadrante territorial de procedencia */
+                            cuadrante: {
                                 /** Format: uuid */
                                 id: string;
                                 codigo: string;
                                 nombre: string;
                             } | null;
                             /** Format: uuid */
-                            delegacionId?: string | null;
+                            cuadranteId?: string | null;
                             /** Format: uuid */
                             creadoPorId: string;
                             /** Format: uuid */
@@ -3449,7 +4120,7 @@ export interface paths {
                          * Format: uuid
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacionId?: string | null;
+                        cuadranteId?: string | null;
                     };
                 };
             };
@@ -3494,15 +4165,15 @@ export interface paths {
                                 detalles: {
                                     [key: string]: unknown;
                                 };
-                                /** @description Datos de la delegación territorial de procedencia */
-                                delegacion: {
+                                /** @description Datos de la cuadrante territorial de procedencia */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
                                     nombre: string;
                                 } | null;
                                 /** Format: uuid */
-                                delegacionId?: string | null;
+                                cuadranteId?: string | null;
                                 /** Format: uuid */
                                 creadoPorId: string;
                                 /** Format: uuid */
@@ -3651,7 +4322,7 @@ export interface paths {
         };
         /**
          * Listar misiones operativas con filtros y paginación (H24 / H34 / H48 / H51 / H60)
-         * @description Retorna una lista paginada de misiones operativas del SGRAI para Encargado (H34), Supervisor en modo solo lectura (H48) y el historial de misiones finalizadas H24. Admite filtros homogéneos H51 por estado, tipo táctico, prioridad, delegación territorial efectiva, rango de fechas en zona America/Santiago, Evento ATP (H60) y búsqueda textual sanitizada sobre misión, incidente, evento/prevención, recuperación, Evento ATP y unidad ejecutora. Para el historial H24 (estado=COMPLETADA u ordenarPor=fechaCierre), fechaDesde/fechaHasta filtran sobre mision.fecha_cierre; en listados activos o generales filtran sobre mision.creado_en. Cada ítem incluye el funcionario evaluador del último informe técnico de terreno (mayor version_reporte). Requiere permiso `misiones:leer`. La compatibilidad PWA con permisos de terreno solo permite consultar misiones activas de la propia unidad mediante patrullaId o cuadrillaId, excluyendo COMPLETADA.
+         * @description Retorna una lista paginada de misiones operativas del SGRAI para Encargado (H34), Supervisor en modo solo lectura (H48) y el historial de misiones finalizadas H24. Admite filtros homogéneos H51 por estado, tipo táctico, prioridad, cuadrante territorial efectiva, rango de fechas en zona America/Santiago, Evento ATP (H60) y búsqueda textual sanitizada sobre misión, incidente, evento/prevención, recuperación, Evento ATP y unidad ejecutora. Para el historial H24 (estado=COMPLETADA u ordenarPor=fechaCierre), fechaDesde/fechaHasta filtran sobre mision.fecha_cierre; en listados activos o generales filtran sobre mision.creado_en. Cada ítem incluye el funcionario evaluador del último informe técnico de terreno (mayor version_reporte). Requiere permiso `misiones:leer`. La compatibilidad PWA con permisos de terreno solo permite consultar misiones activas de la propia unidad mediante patrullaId o cuadrillaId, excluyendo COMPLETADA.
          */
         get: {
             parameters: {
@@ -3666,8 +4337,8 @@ export interface paths {
                     tipoMision?: "VERIFICACION" | "ATENCION_CUADRILLA" | "PREVENCION" | "RECUPERACION" | "ASISTENCIA_SOCIAL";
                     /** @description Filtrar por nivel de severidad o prioridad */
                     prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
-                    /** @description Filtrar por UUID de delegación territorial efectiva (COALESCE de incidente, evento de prevención, punto crítico, recuperación, cuadrilla o patrulla) */
-                    delegacionId?: string;
+                    /** @description Filtrar por UUID de cuadrante territorial efectiva (COALESCE de incidente, evento de prevención, punto crítico, recuperación, cuadrilla o patrulla) */
+                    cuadranteId?: string;
                     /** @description Filtrar por UUID de incidente específico */
                     incidenteId?: string;
                     /** @description Filtrar por UUID de cuadrilla asignada */
@@ -3788,8 +4459,8 @@ export interface paths {
                                 patrullaId?: string | null;
                                 patrullaNombre?: string | null;
                                 /** Format: uuid */
-                                delegacionId?: string | null;
-                                delegacionNombre?: string | null;
+                                cuadranteId?: string | null;
+                                cuadranteNombre?: string | null;
                                 fechaInicio?: string | null;
                                 fechaCierre?: string | null;
                                 /**
@@ -4257,8 +4928,8 @@ export interface paths {
                                     fechaCierre?: string | null;
                                     /** @description Motivo fundado registrado si el incidente fue declarado NO_ABORDABLE */
                                     motivoNoAbordable?: string | null;
-                                    /** @description Delegación territorial asignada */
-                                    delegacionNombre: string | null;
+                                    /** @description Cuadrante territorial asignada */
+                                    cuadranteNombre: string | null;
                                 } | null;
                                 /** @description Punto crítico preventivo atendido (null si proviene de un incidente formal) */
                                 prevencion: {
@@ -4277,8 +4948,8 @@ export interface paths {
                                     latitud: number;
                                     /** @description Longitud WGS84 */
                                     longitud: number;
-                                    /** @description Delegación territorial */
-                                    delegacionNombre: string | null;
+                                    /** @description Cuadrante territorial */
+                                    cuadranteNombre: string | null;
                                 } | null;
                                 /** @description Evento de prevención asociado (cuando tipoMision es PREVENCION y existe evento_prevencion_id) */
                                 eventoPrevencion?: {
@@ -4303,8 +4974,8 @@ export interface paths {
                                     latitud: number;
                                     /** @description Longitud WGS84 */
                                     longitud: number;
-                                    /** @description Delegación territorial asociada */
-                                    delegacionNombre: string | null;
+                                    /** @description Cuadrante territorial asociada */
+                                    cuadranteNombre: string | null;
                                 } | null;
                                 /** @description Evento de Alerta Temprana Preventiva (ATP) vinculado a la entidad de origen */
                                 eventoAtp?: {
@@ -4333,8 +5004,8 @@ export interface paths {
                                     nombre: string;
                                     /** @description Estado operativo de la cuadrilla (DISPONIBLE, EN_MISION, NO_DISPONIBLE) */
                                     estado: string;
-                                    /** @description Delegación territorial base */
-                                    delegacionNombre: string | null;
+                                    /** @description Cuadrante territorial base */
+                                    cuadranteNombre: string | null;
                                     /** @description Delegado responsable de la brigada */
                                     delegado: {
                                         /** Format: uuid */
@@ -4375,8 +5046,8 @@ export interface paths {
                                     nombre: string;
                                     /** @description Estado operativo (DISPONIBLE, EN_VERIFICACION, EN_PREVENCION, NO_DISPONIBLE) */
                                     estado: string;
-                                    /** @description Delegación territorial base */
-                                    delegacionNombre: string | null;
+                                    /** @description Cuadrante territorial base */
+                                    cuadranteNombre: string | null;
                                     /** @description Líder de patrulla a cargo de la evaluación primaria */
                                     lider: {
                                         /** Format: uuid */
@@ -4940,15 +5611,15 @@ export interface paths {
         };
         /**
          * Obtener contadores y KPIs de incidentes del día
-         * @description Retorna los contadores numéricos consolidados de incidentes agrupados por los 5 estados canónicos (REPORTADO, VERIFICANDO, EN_ATENCION, NO_ABORDABLE, RESUELTO) para el día indicado o la fecha actual en Valdivia/Chile (America/Santiago). Admite filtrado opcional por delegación territorial.
+         * @description Retorna los contadores numéricos consolidados de incidentes agrupados por los 5 estados canónicos (REPORTADO, VERIFICANDO, EN_ATENCION, NO_ABORDABLE, RESUELTO) para el día indicado o la fecha actual en Valdivia/Chile (America/Santiago). Admite filtrado opcional por cuadrante territorial.
          */
         get: {
             parameters: {
                 query?: {
                     /** @description Fecha de consulta en formato YYYY-MM-DD (por defecto, fecha actual en Valdivia/Chile) */
                     fecha?: string;
-                    /** @description UUID opcional de la delegación territorial para filtrar contadores específicos */
-                    delegacionId?: string;
+                    /** @description UUID opcional de la cuadrante territorial para filtrar contadores específicos */
+                    cuadranteId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -4979,10 +5650,10 @@ export interface paths {
                                 zonaHoraria: "America/Santiago";
                                 /**
                                  * Format: uuid
-                                 * @description UUID de delegación aplicada como filtro, o null si corresponde al total comunal
+                                 * @description UUID de cuadrante aplicada como filtro, o null si corresponde al total comunal
                                  * @example null
                                  */
-                                delegacionId: string | null;
+                                cuadranteId: string | null;
                                 /**
                                  * @description Total general de incidentes registrados en el periodo del día
                                  * @example 40
@@ -4994,6 +5665,12 @@ export interface paths {
                                      * @example 8
                                      */
                                     reportado: number;
+                                    /**
+                                     * @description Cantidad de incidentes en estado DERIVADO_CUADRANTE (derivados al cuadrante territorial)
+                                     * @default 0
+                                     * @example 2
+                                     */
+                                    derivadoCuadrante: number;
                                     /**
                                      * @description Cantidad de incidentes en estado VERIFICANDO (con patrulla verificadora en evaluación)
                                      * @example 3
@@ -5071,7 +5748,7 @@ export interface paths {
         };
         /**
          * Listar puntos críticos y sectores vulnerables
-         * @description Retorna la colección paginada de puntos críticos y sectores vulnerables monitoreados en Valdivia. Admite filtros por delegación, prioridad, estado activo y búsqueda textual. Requiere rol Administrador.
+         * @description Retorna la colección paginada de puntos críticos y sectores vulnerables monitoreados en Valdivia. Admite filtros por cuadrante, prioridad, estado activo y búsqueda textual. Requiere rol Administrador.
          */
         get: {
             parameters: {
@@ -5080,8 +5757,8 @@ export interface paths {
                     pagina?: number;
                     /** @description Cantidad de elementos por página (máximo 100) */
                     limite?: number;
-                    /** @description Filtrar por identificador de la delegación territorial */
-                    delegacionId?: string;
+                    /** @description Filtrar por identificador de la cuadrante territorial */
+                    cuadranteId?: string;
                     /** @description Filtrar por estado activo/inactivo del punto crítico */
                     activo?: boolean | null;
                     /** @description Filtrar por gravedad/prioridad de riesgo */
@@ -5156,8 +5833,8 @@ export interface paths {
                                  * @example -73.2389
                                  */
                                 longitud: number;
-                                /** @description Delegación municipal territorial de pertenencia */
-                                delegacion: {
+                                /** @description Cuadrante municipal territorial de pertenencia */
+                                cuadrante: {
                                     /**
                                      * Format: uuid
                                      * @example 30000000-0000-4000-8000-000000000001
@@ -5165,7 +5842,7 @@ export interface paths {
                                     id: string;
                                     /** @example DEL-SUR */
                                     codigo: string;
-                                    /** @example Delegación Municipal Sur */
+                                    /** @example Cuadrante Sur */
                                     nombre: string;
                                 } | null;
                                 /**
@@ -5255,10 +5932,10 @@ export interface paths {
                          */
                         prioridad?: string;
                         /**
-                         * @description UUID de la delegación municipal territorial asignada
+                         * @description UUID de la cuadrante municipal territorial asignada
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacionId?: string | null;
+                        cuadranteId?: string | null;
                         /**
                          * @description Coordenada latitud WGS84 EPSG:4326
                          * @example -39.8456
@@ -5332,8 +6009,8 @@ export interface paths {
                              * @example -73.2389
                              */
                             longitud: number;
-                            /** @description Delegación municipal territorial de pertenencia */
-                            delegacion: {
+                            /** @description Cuadrante municipal territorial de pertenencia */
+                            cuadrante: {
                                 /**
                                  * Format: uuid
                                  * @example 30000000-0000-4000-8000-000000000001
@@ -5341,7 +6018,7 @@ export interface paths {
                                 id: string;
                                 /** @example DEL-SUR */
                                 codigo: string;
-                                /** @example Delegación Municipal Sur */
+                                /** @example Cuadrante Sur */
                                 nombre: string;
                             } | null;
                             /**
@@ -5369,7 +6046,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Datos de creación inválidos o delegación no encontrada */
+                /** @description Datos de creación inválidos o cuadrante no encontrada */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -5421,7 +6098,7 @@ export interface paths {
         };
         /**
          * Obtener detalle de punto crítico para edición
-         * @description Retorna el detalle completo de un punto crítico específico con su delegación territorial y auditoría para precargar el formulario de edición. Requiere rol Administrador.
+         * @description Retorna el detalle completo de un punto crítico específico con su cuadrante territorial y auditoría para precargar el formulario de edición. Requiere rol Administrador.
          */
         get: {
             parameters: {
@@ -5494,8 +6171,8 @@ export interface paths {
                              * @example -73.2389
                              */
                             longitud: number;
-                            /** @description Delegación municipal territorial de pertenencia */
-                            delegacion: {
+                            /** @description Cuadrante municipal territorial de pertenencia */
+                            cuadrante: {
                                 /**
                                  * Format: uuid
                                  * @example 30000000-0000-4000-8000-000000000001
@@ -5503,7 +6180,7 @@ export interface paths {
                                 id: string;
                                 /** @example DEL-SUR */
                                 codigo: string;
-                                /** @example Delegación Municipal Sur */
+                                /** @example Cuadrante Sur */
                                 nombre: string;
                             } | null;
                             /**
@@ -5609,10 +6286,10 @@ export interface paths {
                         prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                         /**
                          * Format: uuid
-                         * @description UUID de la delegación municipal territorial asignada
+                         * @description UUID de la cuadrante municipal territorial asignada
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacionId?: string | null;
+                        cuadranteId?: string | null;
                         /**
                          * @description Coordenada latitud WGS84 EPSG:4326
                          * @example -39.8456
@@ -5686,8 +6363,8 @@ export interface paths {
                              * @example -73.2389
                              */
                             longitud: number;
-                            /** @description Delegación municipal territorial de pertenencia */
-                            delegacion: {
+                            /** @description Cuadrante municipal territorial de pertenencia */
+                            cuadrante: {
                                 /**
                                  * Format: uuid
                                  * @example 30000000-0000-4000-8000-000000000001
@@ -5695,7 +6372,7 @@ export interface paths {
                                 id: string;
                                 /** @example DEL-SUR */
                                 codigo: string;
-                                /** @example Delegación Municipal Sur */
+                                /** @example Cuadrante Sur */
                                 nombre: string;
                             } | null;
                             /**
@@ -5905,8 +6582,8 @@ export interface paths {
                     pagina?: number;
                     /** @description Alias legado de 'limit' */
                     limite?: number;
-                    /** @description Filtrar por identificador de la delegación territorial correspondiente */
-                    delegacionId?: string;
+                    /** @description Filtrar por identificador de la cuadrante territorial correspondiente */
+                    cuadranteId?: string;
                     /** @description Filtrar por estado del ciclo de vida del operativo */
                     estado?: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
                     /** @description Filtrar por nivel de urgencia o prioridad operativa */
@@ -5979,8 +6656,8 @@ export interface paths {
                                 eventoAtpId?: string | null;
                                 /** @example 4 */
                                 familiasAfectadas: number;
-                                /** @description Delegación municipal territorial asociada */
-                                delegacion: {
+                                /** @description Cuadrante municipal territorial asociada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
@@ -6130,10 +6807,10 @@ export interface paths {
                         longitud: number;
                         /**
                          * Format: uuid
-                         * @description Identificador de la delegación territorial correspondiente
+                         * @description Identificador de la cuadrante territorial correspondiente
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacionId?: string | null;
+                        cuadranteId?: string | null;
                         /**
                          * Format: uuid
                          * @description Identificador de la patrulla verificadora disponible asignada a la entrega
@@ -6218,8 +6895,8 @@ export interface paths {
                                 estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
                                 /** @example 4 */
                                 familiasAfectadas: number;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
@@ -6445,8 +7122,8 @@ export interface paths {
                                 eventoAtpId?: string | null;
                                 /** @example 4 */
                                 familiasAfectadas: number;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
@@ -6747,8 +7424,8 @@ export interface paths {
                                 estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
                                 /** @example 4 */
                                 familiasAfectadas: number;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
@@ -6999,8 +7676,8 @@ export interface paths {
                                     estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
                                     /** @example 4 */
                                     familiasAfectadas: number;
-                                    /** @description Delegación territorial asignada */
-                                    delegacion: {
+                                    /** @description Cuadrante territorial asignada */
+                                    cuadrante: {
                                         /** Format: uuid */
                                         id: string;
                                         codigo: string;
@@ -7382,8 +8059,8 @@ export interface paths {
                     limite?: number;
                     /** @description Filtrar por estado del ciclo de vida (ej. PENDIENTE) */
                     estado?: "PENDIENTE" | "ASIGNADO" | "EN_EVALUACION_FIBE" | "FINALIZADO" | "DESCARTADO";
-                    /** @description Filtrar por delegación municipal territorial */
-                    delegacionId?: string;
+                    /** @description Filtrar por cuadrante municipal territorial */
+                    cuadranteId?: string;
                     /** @description Filtrar por prioridad o urgencia social */
                     prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                     /** @description Búsqueda textual insensible a mayúsculas por código, descripción, dirección o contacto */
@@ -7461,9 +8138,9 @@ export interface paths {
                                  * Format: uuid
                                  * @example 30000000-0000-4000-8000-000000000001
                                  */
-                                delegacionId: string | null;
-                                /** @example Delegación Municipal Costa */
-                                delegacionNombre: string | null;
+                                cuadranteId: string | null;
+                                /** @example Cuadrante Costa */
+                                cuadranteNombre: string | null;
                                 /**
                                  * Format: uuid
                                  * @example null
@@ -7702,10 +8379,10 @@ export interface paths {
                         contactoRut?: string | null;
                         /**
                          * Format: uuid
-                         * @description Identificador de la delegación territorial correspondiente
+                         * @description Identificador de la cuadrante territorial correspondiente
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacionId?: string | null;
+                        cuadranteId?: string | null;
                         /**
                          * Format: uuid
                          * @description Identificador opcional de incidente previo (nulo para casos excepcionales independientes)
@@ -7823,9 +8500,9 @@ export interface paths {
                                  * Format: uuid
                                  * @example 30000000-0000-4000-8000-000000000001
                                  */
-                                delegacionId: string | null;
-                                /** @example Delegación Municipal Costa */
-                                delegacionNombre: string | null;
+                                cuadranteId: string | null;
+                                /** @example Cuadrante Costa */
+                                cuadranteNombre: string | null;
                                 /**
                                  * Format: uuid
                                  * @example null
@@ -7970,7 +8647,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Asistente social, delegación, incidente o Evento ATP especificado no encontrado */
+                /** @description Asistente social, cuadrante, incidente o Evento ATP especificado no encontrado */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -8110,9 +8787,9 @@ export interface paths {
                                  * Format: uuid
                                  * @example 30000000-0000-4000-8000-000000000001
                                  */
-                                delegacionId: string | null;
-                                /** @example Delegación Municipal Costa */
-                                delegacionNombre: string | null;
+                                cuadranteId: string | null;
+                                /** @example Cuadrante Costa */
+                                cuadranteNombre: string | null;
                                 /**
                                  * Format: uuid
                                  * @example null
@@ -8289,9 +8966,9 @@ export interface paths {
                                  * Format: uuid
                                  * @example 30000000-0000-4000-8000-000000000001
                                  */
-                                delegacionId: string | null;
-                                /** @example Delegación Municipal Costa */
-                                delegacionNombre: string | null;
+                                cuadranteId: string | null;
+                                /** @example Cuadrante Costa */
+                                cuadranteNombre: string | null;
                                 /**
                                  * Format: uuid
                                  * @example null
@@ -8660,7 +9337,7 @@ export interface paths {
         };
         /**
          * Listar eventos y misiones de prevención con paginación y filtros (H76 / H34)
-         * @description Retorna el listado paginado de eventos de prevención desplegados en puntos críticos comunales bajo el estándar H34, incluyendo delegación, estado, eventoAtpId, misión, patrulla o cuadrilla a cargo, recursos asignados y detalle georreferenciado PostGIS del punto crítico. Permite filtrar por eventoAtpId (H60).
+         * @description Retorna el listado paginado de eventos de prevención desplegados en puntos críticos comunales bajo el estándar H34, incluyendo cuadrante, estado, eventoAtpId, misión, patrulla o cuadrilla a cargo, recursos asignados y detalle georreferenciado PostGIS del punto crítico. Permite filtrar por eventoAtpId (H60).
          */
         get: {
             parameters: {
@@ -8669,8 +9346,8 @@ export interface paths {
                     page?: number;
                     /** @description Cantidad de elementos por página (máximo 100) */
                     limit?: number;
-                    /** @description Filtrar por UUID de delegación municipal asignada */
-                    delegacionId?: string;
+                    /** @description Filtrar por UUID de cuadrante municipal asignada */
+                    cuadranteId?: string;
                     /** @description Filtrar por estado operativo del evento preventivo */
                     estado?: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
                     /** @description Búsqueda textual insensible a mayúsculas por código, nombre, sector o punto crítico asociado */
@@ -8763,7 +9440,7 @@ export interface paths {
                                         coordinates: number[];
                                     } | null;
                                 } | null;
-                                delegacion: {
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
@@ -8860,7 +9537,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Parámetros de consulta inválidos (delegacionId, estado, eventoAtpId o paginación) */
+                /** @description Parámetros de consulta inválidos (cuadranteId, estado, eventoAtpId o paginación) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -8893,7 +9570,7 @@ export interface paths {
         put?: never;
         /**
          * Crear evento de prevención territorial y despachar misión (HU-30)
-         * @description Registra un nuevo evento preventivo georreferenciado sobre un punto crítico o coordenadas libres en una delegación de Valdivia, asigna recursos opcionales del inventario, despacha una misión operativa a una patrulla verificadora disponible (actualizando su estado a EN_PREVENCION) y emite notificaciones WebSocket en tiempo real.
+         * @description Registra un nuevo evento preventivo georreferenciado sobre un punto crítico o coordenadas libres en una cuadrante de Valdivia, asigna recursos opcionales del inventario, despacha una misión operativa a una patrulla verificadora disponible (actualizando su estado a EN_PREVENCION) y emite notificaciones WebSocket en tiempo real.
          */
         post: {
             parameters: {
@@ -8934,10 +9611,10 @@ export interface paths {
                         prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                         /**
                          * Format: uuid
-                         * @description Identificador de la delegación territorial correspondiente (Norte, Sur, Costa o Calle Calle)
+                         * @description Identificador de la cuadrante territorial correspondiente (Norte, Sur, Costa o Calle Calle)
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacionId: string;
+                        cuadranteId: string;
                         /**
                          * Format: uuid
                          * @description Identificador opcional del punto crítico preexistente en el inventario
@@ -9055,8 +9732,8 @@ export interface paths {
                                     codigo: string;
                                     nombre: string;
                                 } | null;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
@@ -9157,7 +9834,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Patrulla, delegación, punto crítico, recurso o Evento ATP no encontrado */
+                /** @description Patrulla, cuadrante, punto crítico, recurso o Evento ATP no encontrado */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -9195,7 +9872,7 @@ export interface paths {
         };
         /**
          * Obtener detalle completo de un evento de prevención comunal (HU-33)
-         * @description Consulta el detalle integral de un evento de prevención activo, incluyendo punto crítico PostGIS asociado, delegación municipal, historial de misiones preventivas desplegadas y recursos logísticos asignados.
+         * @description Consulta el detalle integral de un evento de prevención activo, incluyendo punto crítico PostGIS asociado, cuadrante municipal, historial de misiones preventivas desplegadas y recursos logísticos asignados.
          */
         get: {
             parameters: {
@@ -9287,7 +9964,7 @@ export interface paths {
                                         coordinates: number[];
                                     } | null;
                                 } | null;
-                                delegacion: {
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
@@ -9512,8 +10189,8 @@ export interface paths {
                                     codigo: string;
                                     nombre: string;
                                 } | null;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     codigo: string;
@@ -9924,8 +10601,8 @@ export interface paths {
                                         codigo: string;
                                         nombre: string;
                                     } | null;
-                                    /** @description Delegación territorial asignada */
-                                    delegacion: {
+                                    /** @description Cuadrante territorial asignada */
+                                    cuadrante: {
                                         /** Format: uuid */
                                         id: string;
                                         codigo: string;
@@ -10115,7 +10792,7 @@ export interface paths {
         };
         /**
          * Listar patrullas verificadoras con paginación y filtros operativos (HU-16)
-         * @description Retorna la dotación de patrullas verificadoras de terreno con su estado operativo en tiempo real, funcionario líder, funcionarios de terreno (integrantes), delegación adscrita y misión/incidente activo si se encuentra en terreno. Admite filtros por delegacionId, estado y búsqueda textual.
+         * @description Retorna la dotación de patrullas verificadoras de terreno con su estado operativo en tiempo real, funcionario líder, funcionarios de terreno (integrantes), cuadrante adscrita y misión/incidente activo si se encuentra en terreno. Admite filtros por cuadranteId, estado y búsqueda textual.
          */
         get: {
             parameters: {
@@ -10124,8 +10801,8 @@ export interface paths {
                     page?: number;
                     /** @description Cantidad de elementos por página (máximo 100) */
                     limit?: number;
-                    /** @description Filtrar por UUID de delegación territorial municipal asignada */
-                    delegacionId?: string;
+                    /** @description Filtrar por UUID de cuadrante territorial municipal asignada */
+                    cuadranteId?: string;
                     /** @description Filtrar por estado operativo canónico de la patrulla */
                     estado?: "DISPONIBLE" | "EN_VERIFICACION" | "EN_PREVENCION" | "EN_RECUPERACION" | "EN_MISION" | "NO_DISPONIBLE";
                     /** @description Búsqueda textual sobre el nombre de la patrulla o nombre del líder */
@@ -10172,8 +10849,8 @@ export interface paths {
                                 longitud: number | null;
                                 /** @description Timestamp ISO de última actualización de coordenadas */
                                 ultimaActualizacionUbicacion: string | null;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     nombre: string;
@@ -10336,7 +11013,7 @@ export interface paths {
         put?: never;
         /**
          * Dar de alta una nueva patrulla verificadora (HU-83)
-         * @description Registra una nueva patrulla verificadora en estado inicial canónico DISPONIBLE, validando la unicidad del código identificador, la existencia de la delegación base, la disponibilidad del vehículo institucional individual asignado y la adscripción de dotación de personal con rol PATRULLA_VERIFICADORA. Emite el evento en tiempo real 'patrulla:creada' para el Centro de Mando.
+         * @description Registra una nueva patrulla verificadora en estado inicial canónico DISPONIBLE, validando la unicidad del código identificador, la existencia de la cuadrante base, la disponibilidad del vehículo institucional individual asignado y la adscripción de dotación de personal con rol PATRULLA_VERIFICADORA. Emite el evento en tiempo real 'patrulla:creada' para el Centro de Mando.
          */
         post: {
             parameters: {
@@ -10360,10 +11037,10 @@ export interface paths {
                         nombre?: string;
                         /**
                          * Format: uuid
-                         * @description UUID de la delegación municipal base
+                         * @description UUID de la cuadrante municipal base
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacionId: string;
+                        cuadranteId: string;
                         /**
                          * Format: uuid
                          * @description UUID del vehículo institucional asignado (recurso individualizado)
@@ -10417,8 +11094,8 @@ export interface paths {
                                 longitud: number | null;
                                 /** @description Timestamp ISO de última actualización de coordenadas */
                                 ultimaActualizacionUbicacion: string | null;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     nombre: string;
@@ -10554,7 +11231,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Delegación base o vehículo institucional no encontrado */
+                /** @description Cuadrante base o vehículo institucional no encontrado */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -10637,8 +11314,8 @@ export interface paths {
                                 longitud: number | null;
                                 /** @description Timestamp ISO de última actualización de coordenadas */
                                 ultimaActualizacionUbicacion: string | null;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     nombre: string;
@@ -10792,7 +11469,7 @@ export interface paths {
         };
         /**
          * Modificar patrulla verificadora registrada (HU-84)
-         * @description Modifica la delegación municipal base, vehículo institucional asignado y dotación de personal operativo adscrito a una patrulla verificadora. Bloquea con HTTP 409 Conflict si la patrulla se encuentra en estado EN_VERIFICACION o cuenta con una misión táctica activa en terreno.
+         * @description Modifica la cuadrante municipal base, vehículo institucional asignado y dotación de personal operativo adscrito a una patrulla verificadora. Bloquea con HTTP 409 Conflict si la patrulla se encuentra en estado EN_VERIFICACION o cuenta con una misión táctica activa en terreno.
          */
         put: {
             parameters: {
@@ -10814,10 +11491,10 @@ export interface paths {
                         nombre?: string;
                         /**
                          * Format: uuid
-                         * @description UUID de la delegación municipal base adscrita
+                         * @description UUID de la cuadrante municipal base adscrita
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacionId: string;
+                        cuadranteId: string;
                         /**
                          * Format: uuid
                          * @description UUID del vehículo institucional asignado (recurso individualizado o null para desasignar)
@@ -10871,8 +11548,8 @@ export interface paths {
                                 longitud: number | null;
                                 /** @description Timestamp ISO de última actualización de coordenadas */
                                 ultimaActualizacionUbicacion: string | null;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     nombre: string;
@@ -11008,7 +11685,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Patrulla, delegación o vehículo no encontrado */
+                /** @description Patrulla, cuadrante o vehículo no encontrado */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -11209,8 +11886,8 @@ export interface paths {
                                 longitud: number | null;
                                 /** @description Timestamp ISO de última actualización de coordenadas */
                                 ultimaActualizacionUbicacion: string | null;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     nombre: string;
@@ -11447,8 +12124,8 @@ export interface paths {
                                 longitud: number | null;
                                 /** @description Timestamp ISO de última actualización de coordenadas */
                                 ultimaActualizacionUbicacion: string | null;
-                                /** @description Delegación territorial asignada */
-                                delegacion: {
+                                /** @description Cuadrante territorial asignada */
+                                cuadrante: {
                                     /** Format: uuid */
                                     id: string;
                                     nombre: string;
@@ -11611,7 +12288,7 @@ export interface paths {
         };
         /**
          * Listar cuadrillas operativas con paginación y filtros (H80 / H34)
-         * @description Retorna el listado paginado de cuadrillas operativas con soporte para filtros de texto (busqueda/q), delegación municipal (delegacionId), estado operativo y vigencia bajo el estándar H34.
+         * @description Retorna el listado paginado de cuadrillas operativas con soporte para filtros de texto (busqueda/q), cuadrante municipal (cuadranteId), estado operativo y vigencia bajo el estándar H34.
          */
         get: {
             parameters: {
@@ -11628,8 +12305,8 @@ export interface paths {
                     busqueda?: string;
                     /** @description Alias de 'busqueda' textual libre */
                     q?: string;
-                    /** @description UUID de delegación municipal para filtrado territorial */
-                    delegacionId?: string;
+                    /** @description UUID de cuadrante municipal para filtrado territorial */
+                    cuadranteId?: string;
                     /** @description Filtro por estado operativo (DISPONIBLE, EN_MISION, NO_DISPONIBLE) o vistas especiales (INACTIVAS, TODAS) */
                     estado?: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE" | "INACTIVAS" | "TODAS";
                     /** @description Filtro de vigencia: true (activas), false (inactivas) o all (todas) */
@@ -11660,7 +12337,7 @@ export interface paths {
                                 nombre: string;
                                 /** @enum {string} */
                                 estado: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE";
-                                delegacion?: {
+                                cuadrante?: {
                                     /** Format: uuid */
                                     id?: string | null;
                                     nombre?: string | null;
@@ -11861,7 +12538,7 @@ export interface paths {
         put?: never;
         /**
          * Dar de alta una nueva cuadrilla operativa (H79)
-         * @description Crea una nueva cuadrilla operativa municipal asignando nombre, delegación y líder delegado.
+         * @description Crea una nueva cuadrilla operativa municipal asignando nombre, cuadrante y líder delegado.
          */
         post: {
             parameters: {
@@ -11881,10 +12558,10 @@ export interface paths {
                         nombre: string;
                         /**
                          * Format: uuid
-                         * @description Identificador de la delegación municipal base adscrita
+                         * @description Identificador de la cuadrante municipal base adscrita
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacionId: string;
+                        cuadranteId: string;
                         /**
                          * Format: uuid
                          * @description Identificador del usuario asignado como delegado de cuadrilla
@@ -11914,7 +12591,7 @@ export interface paths {
                                 nombre: string;
                                 /** @enum {string} */
                                 estado: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE";
-                                delegacion?: {
+                                cuadrante?: {
                                     /** Format: uuid */
                                     id?: string | null;
                                     nombre?: string | null;
@@ -12076,7 +12753,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Delegación o usuario delegado no encontrado */
+                /** @description Cuadrante o usuario delegado no encontrado */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -12114,7 +12791,7 @@ export interface paths {
         };
         /**
          * Obtener detalle unitario de una cuadrilla operativa (H81 / H79 / H22)
-         * @description Retorna la información detallada de una cuadrilla consolidando su delegación, delegado, nómina completa de integrantes (con RUT, cargo, especialidad y teléfono de contacto), recursos y herramientas con especificaciones técnicas, y detalle de la misión en ejecución con tiempo transcurrido e incidente asociado si se encuentra EN_MISION.
+         * @description Retorna la información detallada de una cuadrilla consolidando su cuadrante, delegado, nómina completa de integrantes (con RUT, cargo, especialidad y teléfono de contacto), recursos y herramientas con especificaciones técnicas, y detalle de la misión en ejecución con tiempo transcurrido e incidente asociado si se encuentra EN_MISION.
          */
         get: {
             parameters: {
@@ -12149,7 +12826,7 @@ export interface paths {
                                 nombre: string;
                                 /** @enum {string} */
                                 estado: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE";
-                                delegacion?: {
+                                cuadrante?: {
                                     /** Format: uuid */
                                     id?: string | null;
                                     nombre?: string | null;
@@ -12329,7 +13006,7 @@ export interface paths {
         };
         /**
          * Modificar datos de una cuadrilla, reasignar delegado y ajustar dotación (H81)
-         * @description Permite modificar el nombre, delegación municipal, delegado responsable y ajustar los trabajadores y recursos asignados a la cuadrilla. Bloquea con 409 Conflict si la cuadrilla está EN_MISION.
+         * @description Permite modificar el nombre, cuadrante municipal, delegado responsable y ajustar los trabajadores y recursos asignados a la cuadrilla. Bloquea con 409 Conflict si la cuadrilla está EN_MISION.
          */
         put: {
             parameters: {
@@ -12351,10 +13028,10 @@ export interface paths {
                         nombre: string;
                         /**
                          * Format: uuid
-                         * @description Identificador de la delegación municipal base adscrita
+                         * @description Identificador de la cuadrante municipal base adscrita
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        delegacionId: string;
+                        cuadranteId: string;
                         /**
                          * Format: uuid
                          * @description Identificador del usuario asignado como líder/delegado de la cuadrilla
@@ -12414,7 +13091,7 @@ export interface paths {
                                 nombre: string;
                                 /** @enum {string} */
                                 estado: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE";
-                                delegacion?: {
+                                cuadrante?: {
                                     /** Format: uuid */
                                     id?: string | null;
                                     nombre?: string | null;
@@ -12576,7 +13253,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Cuadrilla, delegación, delegado, personal o recurso no encontrado */
+                /** @description Cuadrilla, cuadrante, delegado, personal o recurso no encontrado */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -13278,7 +13955,7 @@ export interface paths {
         };
         /**
          * Listar Eventos ATP
-         * @description Lista los Eventos ATP con paginación, filtros por estado, tipo de amenaza, rango de vigencia, delegación y búsqueda textual. El filtro de fechas se aplica por superposición de vigencia. Devuelve 200 con data vacío y total 0 cuando no hay coincidencias. Requiere el permiso eventos_atp:leer, el permiso eventos_atp:vincular o el rol Administrador.
+         * @description Lista los Eventos ATP con paginación, filtros por estado, tipo de amenaza, rango de vigencia, cuadrante y búsqueda textual. El filtro de fechas se aplica por superposición de vigencia. Devuelve 200 con data vacío y total 0 cuando no hay coincidencias. Requiere el permiso eventos_atp:leer, el permiso eventos_atp:vincular o el rol Administrador.
          */
         get: {
             parameters: {
@@ -13295,8 +13972,8 @@ export interface paths {
                     fechaDesde?: string;
                     /** @description Fin del rango de vigencia (fecha calendario o ISO 8601). Se incluyen eventos cuyo inicio sea igual o anterior */
                     fechaHasta?: string;
-                    /** @description Filtrar por delegación territorial afectada */
-                    delegacionId?: string;
+                    /** @description Filtrar por cuadrante territorial afectada */
+                    cuadranteId?: string;
                     /** @description Búsqueda textual por código o nombre del evento */
                     busqueda?: string;
                 };
@@ -13364,22 +14041,22 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-                                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-                                delegaciones: {
+                                /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                                cuadrantes: {
                                     /**
                                      * Format: uuid
-                                     * @description Identificador único de la delegación municipal
+                                     * @description Identificador único de la cuadrante municipal
                                      * @example 30000000-0000-4000-8000-000000000001
                                      */
                                     id: string;
                                     /**
-                                     * @description Código institucional de la delegación
-                                     * @example DEL_NORTE
+                                     * @description Código institucional de la cuadrante
+                                     * @example CUA_NORTE
                                      */
                                     codigo: string;
                                     /**
-                                     * @description Nombre legible de la delegación
-                                     * @example Delegación Municipal Norte
+                                     * @description Nombre legible de la cuadrante
+                                     * @example Cuadrante Norte
                                      */
                                     nombre: string;
                                 }[];
@@ -13467,7 +14144,7 @@ export interface paths {
         put?: never;
         /**
          * Crear Evento de Alerta Temprana Preventiva (ATP)
-         * @description Registra el marco oficial de un Evento ATP, persiste su alcance territorial en evento_atp_delegacion dentro de una sola transacción PostgreSQL y emite el evento WebSocket evento_atp:creado a las salas administrativas, operativas y del mapa. Requiere rol Administrador o el permiso eventos_atp:crear.
+         * @description Registra el marco oficial de un Evento ATP, persiste su alcance territorial en evento_atp_cuadrante dentro de una sola transacción PostgreSQL y emite el evento WebSocket evento_atp:creado a las salas administrativas, operativas y del mapa. Requiere rol Administrador o el permiso eventos_atp:crear.
          */
         post: {
             parameters: {
@@ -13520,13 +14197,13 @@ export interface paths {
                          */
                         fechaTermino: string;
                         /**
-                         * @description Delegaciones municipales afectadas. Arreglo vacío u omitido representa alcance comunal centralizado
+                         * @description Cuadrantes municipales afectadas. Arreglo vacío u omitido representa alcance comunal centralizado
                          * @default []
                          * @example [
                          *       "30000000-0000-4000-8000-000000000001"
                          *     ]
                          */
-                        delegacionIds?: string[];
+                        cuadranteIds?: string[];
                     };
                 };
             };
@@ -13589,22 +14266,22 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-                                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-                                delegaciones: {
+                                /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                                cuadrantes: {
                                     /**
                                      * Format: uuid
-                                     * @description Identificador único de la delegación municipal
+                                     * @description Identificador único de la cuadrante municipal
                                      * @example 30000000-0000-4000-8000-000000000001
                                      */
                                     id: string;
                                     /**
-                                     * @description Código institucional de la delegación
-                                     * @example DEL_NORTE
+                                     * @description Código institucional de la cuadrante
+                                     * @example CUA_NORTE
                                      */
                                     codigo: string;
                                     /**
-                                     * @description Nombre legible de la delegación
-                                     * @example Delegación Municipal Norte
+                                     * @description Nombre legible de la cuadrante
+                                     * @example Cuadrante Norte
                                      */
                                     nombre: string;
                                 }[];
@@ -13630,7 +14307,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Datos inválidos, fechas inconsistentes o delegaciones inexistentes */
+                /** @description Datos inválidos, fechas inconsistentes o cuadrantes inexistentes */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -13754,22 +14431,22 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-                                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-                                delegaciones: {
+                                /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                                cuadrantes: {
                                     /**
                                      * Format: uuid
-                                     * @description Identificador único de la delegación municipal
+                                     * @description Identificador único de la cuadrante municipal
                                      * @example 30000000-0000-4000-8000-000000000001
                                      */
                                     id: string;
                                     /**
-                                     * @description Código institucional de la delegación
-                                     * @example DEL_NORTE
+                                     * @description Código institucional de la cuadrante
+                                     * @example CUA_NORTE
                                      */
                                     codigo: string;
                                     /**
-                                     * @description Nombre legible de la delegación
-                                     * @example Delegación Municipal Norte
+                                     * @description Nombre legible de la cuadrante
+                                     * @example Cuadrante Norte
                                      */
                                     nombre: string;
                                 }[];
@@ -14097,7 +14774,7 @@ export interface paths {
         head?: never;
         /**
          * Editar Evento ATP y decretar su cierre oficial
-         * @description Actualiza parcial o totalmente los datos descriptivos, tipo de amenaza, nivel de alerta, fechas estimadas y delegaciones de un Evento ATP ACTIVO. Permite la transición explícita ACTIVO -> FINALIZADO; al finalizar exige la fecha real de término y valida que sea igual o posterior a la fecha de inicio. Los eventos FINALIZADO o CANCELADO quedan en solo lectura. Registra auditoría (actualizado_en, actualizado_por_id), sincroniza evento_atp_delegacion y emite evento_atp:actualizado a las salas admin, encargado, supervisor y mapa. Requiere el permiso eventos_atp:editar o rol Administrador.
+         * @description Actualiza parcial o totalmente los datos descriptivos, tipo de amenaza, nivel de alerta, fechas estimadas y cuadrantes de un Evento ATP ACTIVO. Permite la transición explícita ACTIVO -> FINALIZADO; al finalizar exige la fecha real de término y valida que sea igual o posterior a la fecha de inicio. Los eventos FINALIZADO o CANCELADO quedan en solo lectura. Registra auditoría (actualizado_en, actualizado_por_id), sincroniza evento_atp_cuadrante y emite evento_atp:actualizado a las salas admin, encargado, supervisor y mapa. Requiere el permiso eventos_atp:editar o rol Administrador.
          */
         patch: {
             parameters: {
@@ -14145,12 +14822,12 @@ export interface paths {
                          */
                         fechaTermino?: string;
                         /**
-                         * @description Conjunto completo de delegaciones afectadas. Un arreglo vacío representa alcance comunal centralizado.
+                         * @description Conjunto completo de cuadrantes afectadas. Un arreglo vacío representa alcance comunal centralizado.
                          * @example [
                          *       "30000000-0000-4000-8000-000000000001"
                          *     ]
                          */
-                        delegacionIds?: string[];
+                        cuadranteIds?: string[];
                         /**
                          * @description Estado objetivo. Solo se permite ACTIVO o la transición explícita a FINALIZADO.
                          * @example FINALIZADO
@@ -14219,22 +14896,22 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-                                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-                                delegaciones: {
+                                /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                                cuadrantes: {
                                     /**
                                      * Format: uuid
-                                     * @description Identificador único de la delegación municipal
+                                     * @description Identificador único de la cuadrante municipal
                                      * @example 30000000-0000-4000-8000-000000000001
                                      */
                                     id: string;
                                     /**
-                                     * @description Código institucional de la delegación
-                                     * @example DEL_NORTE
+                                     * @description Código institucional de la cuadrante
+                                     * @example CUA_NORTE
                                      */
                                     codigo: string;
                                     /**
-                                     * @description Nombre legible de la delegación
-                                     * @example Delegación Municipal Norte
+                                     * @description Nombre legible de la cuadrante
+                                     * @example Cuadrante Norte
                                      */
                                     nombre: string;
                                 }[];
@@ -14260,7 +14937,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Identificador o cuerpo inválido, fechas inconsistentes, delegaciones inexistentes o cierre sin fecha real */
+                /** @description Identificador o cuerpo inválido, fechas inconsistentes, cuadrantes inexistentes o cierre sin fecha real */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -14387,22 +15064,22 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-                                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-                                delegaciones: {
+                                /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                                cuadrantes: {
                                     /**
                                      * Format: uuid
-                                     * @description Identificador único de la delegación municipal
+                                     * @description Identificador único de la cuadrante municipal
                                      * @example 30000000-0000-4000-8000-000000000001
                                      */
                                     id: string;
                                     /**
-                                     * @description Código institucional de la delegación
-                                     * @example DEL_NORTE
+                                     * @description Código institucional de la cuadrante
+                                     * @example CUA_NORTE
                                      */
                                     codigo: string;
                                     /**
-                                     * @description Nombre legible de la delegación
-                                     * @example Delegación Municipal Norte
+                                     * @description Nombre legible de la cuadrante
+                                     * @example Cuadrante Norte
                                      */
                                     nombre: string;
                                 }[];
@@ -15202,8 +15879,8 @@ export interface paths {
                     incluirUltimaPersistida?: boolean;
                     /** @description Bounding box opcional para acotar el área visible del mapa (minLng,minLat,maxLng,maxLat en EPSG:4326) */
                     bbox?: string;
-                    /** @description Filtrar unidades en terreno por UUID de delegación territorial */
-                    delegacionId?: string;
+                    /** @description Filtrar unidades en terreno por UUID de cuadrante territorial */
+                    cuadranteId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -15265,15 +15942,15 @@ export interface paths {
                                  * @example EN_VERIFICACION
                                  */
                                 estado?: string;
-                                delegacion?: {
+                                cuadrante?: {
                                     /**
                                      * Format: uuid
                                      * @example 30000000-0000-4000-8000-000000000001
                                      */
                                     id: string;
-                                    /** @example DEL_NORTE */
+                                    /** @example CUA_NORTE */
                                     codigo: string;
-                                    /** @example Delegación Municipal Norte */
+                                    /** @example Cuadrante Norte */
                                     nombre: string;
                                 } | null;
                                 misionActiva?: {
@@ -15315,7 +15992,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Parámetros de consulta inválidos (tipoUnidad, unidadId, incluirUltimaPersistida, bbox o delegacionId) */
+                /** @description Parámetros de consulta inválidos (tipoUnidad, unidadId, incluirUltimaPersistida, bbox o cuadranteId) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -15451,17 +16128,17 @@ export interface paths {
         };
         /**
          * Obtener capa cartográfica de incidentes activos (HU-49 / H19)
-         * @description Retorna los incidentes activos georreferenciados (REPORTADO, VERIFICANDO, EN_ATENCION) en solo lectura y sin datos personales del informante. Soporta filtros por bbox (GIST), delegacionId, prioridad, estado, requiereAsistenciaSocial (FIBE), fechaDesde, fechaHasta, eventoAtpId y busqueda (6 criterios homogéneos H51; tope 2000), además de formato ('estandar' por defecto o 'geojson'). Requiere permiso 'geolocalizacion:mapa:leer' o 'incidentes:kanban'.
+         * @description Retorna los incidentes activos georreferenciados (REPORTADO, VERIFICANDO, EN_ATENCION) en solo lectura y sin datos personales del informante. Soporta filtros por bbox (GIST), cuadranteId, prioridad, estado, requiereAsistenciaSocial (FIBE), fechaDesde, fechaHasta, eventoAtpId y busqueda (6 criterios homogéneos H51; tope 2000), además de formato ('estandar' por defecto o 'geojson'). Requiere permiso 'geolocalizacion:mapa:leer' o 'incidentes:kanban'.
          */
         get: {
             parameters: {
                 query?: {
                     /** @description Bounding box opcional para acotar el área visible del mapa (minLng,minLat,maxLng,maxLat en EPSG:4326) */
                     bbox?: string;
-                    /** @description Filtrar elementos georreferenciados por UUID de delegación territorial */
-                    delegacionId?: string;
+                    /** @description Filtrar elementos georreferenciados por UUID de cuadrante territorial */
+                    cuadranteId?: string;
                     /** @description Filtrar incidentes activos por estado operativo */
-                    estado?: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION";
+                    estado?: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION";
                     /** @description Filtrar incidentes activos por nivel de prioridad */
                     prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                     /** @description Inicio inclusivo del rango de fechas en zona America/Santiago (YYYY-MM-DD) */
@@ -15518,7 +16195,7 @@ export interface paths {
                                  * @example VERIFICANDO
                                  * @enum {string}
                                  */
-                                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION";
+                                estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION";
                                 /**
                                  * @example ALTA
                                  * @enum {string}
@@ -15526,15 +16203,15 @@ export interface paths {
                                 prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                                 /** @example false */
                                 requiereAsistenciaSocial: boolean;
-                                delegacion: {
+                                cuadrante: {
                                     /**
                                      * Format: uuid
                                      * @example 30000000-0000-4000-8000-000000000001
                                      */
                                     id: string;
-                                    /** @example DEL_NORTE */
+                                    /** @example CUA_NORTE */
                                     codigo: string;
-                                    /** @example Delegación Municipal Norte */
+                                    /** @example Cuadrante Norte */
                                     nombre: string;
                                 } | null;
                                 misionActiva: {
@@ -15608,8 +16285,8 @@ export interface paths {
                                     direccionTexto: string;
                                     requiereAsistenciaSocial: boolean;
                                     /** Format: uuid */
-                                    delegacionId: string | null;
-                                    delegacionNombre: string | null;
+                                    cuadranteId: string | null;
+                                    cuadranteNombre: string | null;
                                     /** Format: uuid */
                                     misionActivaId: string | null;
                                     creadoEn: string;
@@ -15623,7 +16300,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Parámetros de consulta inválidos (bbox, delegacionId, estado, prioridad, rango de fechas o eventoAtpId) */
+                /** @description Parámetros de consulta inválidos (bbox, cuadranteId, estado, prioridad, rango de fechas o eventoAtpId) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -15670,15 +16347,15 @@ export interface paths {
         };
         /**
          * Obtener unidades en terreno georreferenciadas en formato GeoJSON (H19)
-         * @description Retorna un FeatureCollection GeoJSON (EPSG:4326) con patrullas verificadoras, cuadrillas operativas y asistentes sociales en terreno fusionando personal.ultima_ubicacion, tablas de unidad y telemetría activa en Redis. Soporta filtros por tipoUnidad, delegacionId, estado, soloUbicacionReciente y bbox. Requiere permiso 'geolocalizacion:mapa:leer' o 'incidentes:kanban'.
+         * @description Retorna un FeatureCollection GeoJSON (EPSG:4326) con patrullas verificadoras, cuadrillas operativas y asistentes sociales en terreno fusionando personal.ultima_ubicacion, tablas de unidad y telemetría activa en Redis. Soporta filtros por tipoUnidad, cuadranteId, estado, soloUbicacionReciente y bbox. Requiere permiso 'geolocalizacion:mapa:leer' o 'incidentes:kanban'.
          */
         get: {
             parameters: {
                 query?: {
                     /** @description Filtrar por tipo de unidad en terreno: PATRULLA, CUADRILLA o ASISTENTE_SOCIAL */
                     tipoUnidad?: "PATRULLA" | "CUADRILLA" | "ASISTENTE_SOCIAL";
-                    /** @description Filtrar por UUID de delegación territorial */
-                    delegacionId?: string;
+                    /** @description Filtrar por UUID de cuadrante territorial */
+                    cuadranteId?: string;
                     /** @description Filtrar por estado operativo de la unidad */
                     estado?: string;
                     /** @description Si es true, filtra únicamente unidades con ubicación actualizada en los últimos 30 minutos */
@@ -15731,8 +16408,8 @@ export interface paths {
                                     codigo: string | null;
                                     estado: string;
                                     /** Format: uuid */
-                                    delegacionId: string | null;
-                                    delegacionNombre: string | null;
+                                    cuadranteId: string | null;
+                                    cuadranteNombre: string | null;
                                     /** Format: uuid */
                                     misionActivaId: string | null;
                                     ultimaActualizacionUbicacion: string | null;
@@ -15909,15 +16586,15 @@ export interface paths {
         };
         /**
          * Obtener capa cartográfica de puntos críticos activos (HU-49)
-         * @description Retorna los puntos críticos comunales catastrados y activos (prevencion.activo = true) con nivel de prioridad de riesgo y conteo de misiones preventivas activas. Soporta filtros por bbox, delegacionId y prioridad (tope 2000). Requiere permiso 'geolocalizacion:mapa:leer' o 'puntos_criticos:leer'.
+         * @description Retorna los puntos críticos comunales catastrados y activos (prevencion.activo = true) con nivel de prioridad de riesgo y conteo de misiones preventivas activas. Soporta filtros por bbox, cuadranteId y prioridad (tope 2000). Requiere permiso 'geolocalizacion:mapa:leer' o 'puntos_criticos:leer'.
          */
         get: {
             parameters: {
                 query?: {
                     /** @description Bounding box opcional para acotar el área visible del mapa (minLng,minLat,maxLng,maxLat en EPSG:4326) */
                     bbox?: string;
-                    /** @description Filtrar elementos georreferenciados por UUID de delegación territorial */
-                    delegacionId?: string;
+                    /** @description Filtrar elementos georreferenciados por UUID de cuadrante territorial */
+                    cuadranteId?: string;
                     /** @description Filtrar puntos críticos activos por nivel de prioridad de riesgo */
                     prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                 };
@@ -15960,15 +16637,15 @@ export interface paths {
                                 latitud: number;
                                 /** @example -73.2389 */
                                 longitud: number;
-                                delegacion: {
+                                cuadrante: {
                                     /**
                                      * Format: uuid
                                      * @example 30000000-0000-4000-8000-000000000001
                                      */
                                     id: string;
-                                    /** @example DEL_NORTE */
+                                    /** @example CUA_NORTE */
                                     codigo: string;
-                                    /** @example Delegación Municipal Norte */
+                                    /** @example Cuadrante Norte */
                                     nombre: string;
                                 } | null;
                                 /**
@@ -16006,7 +16683,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Parámetros de consulta inválidos (bbox, delegacionId o prioridad) */
+                /** @description Parámetros de consulta inválidos (bbox, cuadranteId o prioridad) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -16060,8 +16737,8 @@ export interface paths {
                 query?: {
                     /** @description Bounding box opcional para acotar el área visible del mapa (minLng,minLat,maxLng,maxLat en EPSG:4326) */
                     bbox?: string;
-                    /** @description Filtrar elementos georreferenciados por UUID de delegación territorial */
-                    delegacionId?: string;
+                    /** @description Filtrar elementos georreferenciados por UUID de cuadrante territorial */
+                    cuadranteId?: string;
                     /** @description Filtrar recursos individuales por estado operativo visible en mapa (excluye ASIGNADO y NO_DISPONIBLE) */
                     estado?: "DISPONIBLE" | "EN_MANTENCION" | "BAJO_STOCK";
                 };
@@ -16105,15 +16782,15 @@ export interface paths {
                                 latitud: number;
                                 /** @example -73.2459 */
                                 longitud: number;
-                                delegacion: {
+                                cuadrante: {
                                     /**
                                      * Format: uuid
                                      * @example 30000000-0000-4000-8000-000000000001
                                      */
                                     id: string;
-                                    /** @example DEL_NORTE */
+                                    /** @example CUA_NORTE */
                                     codigo: string;
-                                    /** @example Delegación Municipal Norte */
+                                    /** @example Cuadrante Norte */
                                     nombre: string;
                                 } | null;
                                 /** @example 2026-12-01T12:00:00.000Z */
@@ -16144,7 +16821,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Parámetros de consulta inválidos (bbox, delegacionId o estado) */
+                /** @description Parámetros de consulta inválidos (bbox, cuadranteId o estado) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -16182,7 +16859,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/delegaciones/limites": {
+    "/api/cuadrantes/limites": {
         parameters: {
             query?: never;
             header?: never;
@@ -16190,14 +16867,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Obtener límites geográficos de delegaciones municipales (HU-49)
-         * @description Retorna las cuatro Delegaciones Municipales activas con su polígono GeoJSON en EPSG:4326 (o geometry: null cuando aún no se ha cargado cartografía oficial). Requiere permiso 'geolocalizacion:mapa:leer'.
+         * Obtener límites geográficos de cuadrantes
+         * @description Retorna los cuadrantes activos con su geometría GeoJSON en EPSG:4326, color y textura accesible. El conteo de incidentes activos solo se incluye si incluirConteoIncidentes=true y el usuario está autenticado con permiso operativo.
          */
         get: {
             parameters: {
                 query?: {
-                    /** @description Filtrar límites por UUID específico de delegación municipal */
-                    delegacionId?: string;
+                    /** @description Filtrar límites por UUID específico de cuadrante */
+                    cuadranteId?: string;
+                    /** @description Cuando es true y el usuario está autenticado con permiso operativo, incluye el conteo de incidentes activos por cuadrante. */
+                    incluirConteoIncidentes?: "true" | "false";
                 };
                 header?: never;
                 path?: never;
@@ -16205,14 +16884,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Límites de delegaciones municipales obtenidos exitosamente */
+                /** @description Límites de cuadrantes obtenidos exitosamente */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            /** @example Límites de delegaciones municipales obtenidos exitosamente. */
+                            /** @example Límites de cuadrantes obtenidos exitosamente. */
                             message: string;
                             data: {
                                 /**
@@ -16220,15 +16899,27 @@ export interface paths {
                                  * @example 30000000-0000-4000-8000-000000000001
                                  */
                                 id: string;
-                                /** @example DEL_NORTE */
+                                /** @example CUA_NORTE */
                                 codigo: string;
-                                /** @example Delegación Municipal Norte */
+                                /** @example Cuadrante Norte */
                                 nombre: string;
                                 /** @example Las Ánimas, Valdivia */
                                 direccion: string | null;
                                 /** @example Jurisdicción y cobertura territorial norte de Valdivia */
                                 descripcion: string | null;
-                                /** @description Geometría GeoJSON (Polygon o MultiPolygon en EPSG:4326) o null si aún no se cargó cartografía oficial */
+                                /** @example #1B6F7D */
+                                color: string;
+                                /**
+                                 * @example DIAGONAL_DER
+                                 * @enum {string}
+                                 */
+                                textura: "SOLIDO" | "DIAGONAL_DER" | "DIAGONAL_IZQ" | "CUADRICULA" | "PUNTOS" | "HORIZONTAL" | "VERTICAL" | "ROMBOS";
+                                /**
+                                 * @description Cantidad de incidentes activos dentro del cuadrante (solo disponible para usuarios autenticados con permiso operativo; null en caso contrario).
+                                 * @example 3
+                                 */
+                                incidentesActivosCount: number | null;
+                                /** @description Geometría GeoJSON (Polygon o MultiPolygon en EPSG:4326) o null si aún no se cargó cartografía */
                                 geometry: {
                                     /** @enum {string} */
                                     type: "Polygon";
@@ -16264,22 +16955,8 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Parámetro delegacionId inválido */
+                /** @description Parámetro cuadranteId inválido */
                 400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description No autenticado o token inválido */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Acceso denegado. Requiere permiso 'geolocalizacion:mapa:leer'. */
-                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -16311,13 +16988,13 @@ export interface paths {
         };
         /**
          * Obtener estadísticas agregadas del dashboard gerencial (H45)
-         * @description Retorna KPIs consolidados, nivel de consumo de inventario y alertas BAJO_STOCK, incidentes mensuales por estado y tipología, y tiempos promedio de respuesta y resolución por delegación municipal. Requiere permiso 'dashboard:estadisticas:leer'.
+         * @description Retorna KPIs consolidados, nivel de consumo de inventario y alertas BAJO_STOCK, incidentes mensuales por estado y tipología, y tiempos promedio de respuesta y resolución por cuadrante municipal. Requiere permiso 'dashboard:estadisticas:leer'.
          */
         get: {
             parameters: {
                 query?: {
-                    /** @description Filtrar por UUID de delegación territorial */
-                    delegacionId?: string;
+                    /** @description Filtrar por UUID de cuadrante territorial */
+                    cuadranteId?: string;
                     /** @description Inicio inclusivo del rango de fechas en zona America/Santiago (YYYY-MM-DD) */
                     fechaDesde?: string;
                     /** @description Fin inclusivo del rango de fechas en zona America/Santiago (YYYY-MM-DD). Máximo 366 días respecto a fechaDesde. */
@@ -16404,8 +17081,8 @@ export interface paths {
                     fechaDesde?: string;
                     /** @description Fecha de término opcional de corte parcial en zona America/Santiago (YYYY-MM-DD) */
                     fechaHasta?: string;
-                    /** @description UUID opcional de delegación municipal */
-                    delegacionId?: string;
+                    /** @description UUID opcional de cuadrante municipal */
+                    cuadranteId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -16443,7 +17120,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Evento ATP o delegación municipal no encontrada */
+                /** @description Evento ATP o cuadrante municipal no encontrada */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -16487,8 +17164,8 @@ export interface paths {
                     fechaDesde?: string;
                     /** @description Fecha de término opcional de corte parcial en zona America/Santiago (YYYY-MM-DD) */
                     fechaHasta?: string;
-                    /** @description UUID opcional de delegación municipal */
-                    delegacionId?: string;
+                    /** @description UUID opcional de cuadrante municipal */
+                    cuadranteId?: string;
                     /** @description Formato de archivo descargable del Informe ALFA (por defecto 'pdf') */
                     formato?: components["schemas"]["FormatoSenapred"] & unknown;
                 };
@@ -16534,7 +17211,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Evento ATP o delegación municipal no encontrada */
+                /** @description Evento ATP o cuadrante municipal no encontrada */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -16604,7 +17281,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Evento ATP o delegación municipal no encontrada */
+                /** @description Evento ATP o cuadrante municipal no encontrada */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -16666,7 +17343,7 @@ export interface components {
                 [key: string]: unknown;
             };
             /** Format: uuid */
-            delegacionId?: string | null;
+            cuadranteId?: string | null;
         };
         ActualizarRecursoInput: {
             /** @example Camioneta Rescate 4x4 - Actualizada */
@@ -16722,7 +17399,7 @@ export interface components {
              * Format: uuid
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string | null;
+            cuadranteId?: string | null;
         };
         RecursoResponse: {
             /** Format: uuid */
@@ -16743,7 +17420,7 @@ export interface components {
                 [key: string]: unknown;
             };
             /** Format: uuid */
-            delegacionId?: string | null;
+            cuadranteId?: string | null;
             /** Format: uuid */
             creadoPorId: string;
             /** Format: uuid */
@@ -16783,15 +17460,15 @@ export interface components {
             detalles: {
                 [key: string]: unknown;
             };
-            /** @description Datos de la delegación territorial de procedencia */
-            delegacion: {
+            /** @description Datos de la cuadrante territorial de procedencia */
+            cuadrante: {
                 /** Format: uuid */
                 id: string;
                 codigo: string;
                 nombre: string;
             } | null;
             /** Format: uuid */
-            delegacionId?: string | null;
+            cuadranteId?: string | null;
             /** Format: uuid */
             creadoPorId: string;
             /** Format: uuid */
@@ -16855,8 +17532,8 @@ export interface components {
                 detalles: {
                     [key: string]: unknown;
                 };
-                /** @description Datos de la delegación territorial de procedencia */
-                delegacion: {
+                /** @description Datos de la cuadrante territorial de procedencia */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     codigo: string;
@@ -16898,7 +17575,7 @@ export interface components {
             /** Format: uuid */
             rol_id?: string;
             /** Format: uuid */
-            delegacion_id?: string | null;
+            cuadrante_id?: string | null;
             activo?: boolean;
             fecha_ingreso?: string | null;
             fecha_salida?: string | null;
@@ -16957,10 +17634,10 @@ export interface components {
             rol_id: string;
             /**
              * Format: uuid
-             * @description UUID de la delegación territorial a la que pertenece el funcionario
+             * @description UUID de la cuadrante territorial a la que pertenece el funcionario
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacion_id: string;
+            cuadrante_id: string;
             /**
              * @description Estado de activación de la cuenta (por defecto true)
              * @default true
@@ -17022,9 +17699,9 @@ export interface components {
                 rol_codigo: string;
                 rol_nombre: string;
                 /** Format: uuid */
-                delegacion_id?: string | null;
-                delegacion_codigo?: string | null;
-                delegacion_nombre?: string | null;
+                cuadrante_id?: string | null;
+                cuadrante_codigo?: string | null;
+                cuadrante_nombre?: string | null;
                 /** Format: uuid */
                 personal_id?: string | null;
                 especialidad?: string | null;
@@ -17059,9 +17736,9 @@ export interface components {
             rol_codigo: string;
             rol_nombre: string;
             /** Format: uuid */
-            delegacion_id?: string | null;
-            delegacion_codigo?: string | null;
-            delegacion_nombre?: string | null;
+            cuadrante_id?: string | null;
+            cuadrante_codigo?: string | null;
+            cuadrante_nombre?: string | null;
             /** Format: uuid */
             personal_id?: string | null;
             especialidad?: string | null;
@@ -17096,9 +17773,9 @@ export interface components {
                 rol_codigo: string;
                 rol_nombre: string;
                 /** Format: uuid */
-                delegacion_id?: string | null;
-                delegacion_codigo?: string | null;
-                delegacion_nombre?: string | null;
+                cuadrante_id?: string | null;
+                cuadrante_codigo?: string | null;
+                cuadrante_nombre?: string | null;
                 /** Format: uuid */
                 personal_id?: string | null;
                 especialidad?: string | null;
@@ -17135,9 +17812,9 @@ export interface components {
                 rol_codigo: string;
                 rol_nombre: string;
                 /** Format: uuid */
-                delegacion_id?: string | null;
-                delegacion_codigo?: string | null;
-                delegacion_nombre?: string | null;
+                cuadrante_id?: string | null;
+                cuadrante_codigo?: string | null;
+                cuadrante_nombre?: string | null;
                 /** Format: uuid */
                 personal_id?: string | null;
                 especialidad?: string | null;
@@ -17163,11 +17840,13 @@ export interface components {
                     codigo: string;
                     nombre: string;
                 }[];
-                delegaciones: {
+                cuadrantes: {
                     /** Format: uuid */
                     id: string;
                     codigo: string;
                     nombre: string;
+                    color?: string;
+                    textura?: string;
                 }[];
                 especialidades: string[];
                 cargos: string[];
@@ -17191,9 +17870,9 @@ export interface components {
                 rol_codigo: string | null;
                 rol_nombre: string | null;
                 /** Format: uuid */
-                delegacion_id: string | null;
-                delegacion_codigo: string | null;
-                delegacion_nombre: string | null;
+                cuadrante_id: string | null;
+                cuadrante_codigo: string | null;
+                cuadrante_nombre: string | null;
                 /** Format: uuid */
                 personal_id: string | null;
                 especialidad: string | null;
@@ -17252,9 +17931,9 @@ export interface components {
             rol_codigo: string | null;
             rol_nombre: string | null;
             /** Format: uuid */
-            delegacion_id: string | null;
-            delegacion_codigo: string | null;
-            delegacion_nombre: string | null;
+            cuadrante_id: string | null;
+            cuadrante_codigo: string | null;
+            cuadrante_nombre: string | null;
             /** Format: uuid */
             personal_id: string | null;
             especialidad: string | null;
@@ -17370,8 +18049,8 @@ export interface components {
                 patrullaId?: string | null;
                 patrullaNombre?: string | null;
                 /** Format: uuid */
-                delegacionId?: string | null;
-                delegacionNombre?: string | null;
+                cuadranteId?: string | null;
+                cuadranteNombre?: string | null;
                 fechaInicio?: string | null;
                 fechaCierre?: string | null;
                 /**
@@ -17490,8 +18169,8 @@ export interface components {
             patrullaId?: string | null;
             patrullaNombre?: string | null;
             /** Format: uuid */
-            delegacionId?: string | null;
-            delegacionNombre?: string | null;
+            cuadranteId?: string | null;
+            cuadranteNombre?: string | null;
             fechaInicio?: string | null;
             fechaCierre?: string | null;
             /**
@@ -17527,9 +18206,9 @@ export interface components {
                 rol_codigo: string;
                 rol_nombre: string;
                 /** Format: uuid */
-                delegacion_id?: string | null;
-                delegacion_codigo?: string | null;
-                delegacion_nombre?: string | null;
+                cuadrante_id?: string | null;
+                cuadrante_codigo?: string | null;
+                cuadrante_nombre?: string | null;
                 /** Format: uuid */
                 personal_id?: string | null;
                 especialidad?: string | null;
@@ -17569,10 +18248,10 @@ export interface components {
             nombre: string;
             /**
              * Format: uuid
-             * @description Identificador de la delegación municipal base adscrita
+             * @description Identificador de la cuadrante municipal base adscrita
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId: string;
+            cuadranteId: string;
             /**
              * Format: uuid
              * @description Identificador del usuario asignado como delegado de cuadrilla
@@ -17597,7 +18276,7 @@ export interface components {
                 nombre: string;
                 /** @enum {string} */
                 estado: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE";
-                delegacion?: {
+                cuadrante?: {
                     /** Format: uuid */
                     id?: string | null;
                     nombre?: string | null;
@@ -17748,10 +18427,10 @@ export interface components {
             nombre: string;
             /**
              * Format: uuid
-             * @description Identificador de la delegación municipal base adscrita
+             * @description Identificador de la cuadrante municipal base adscrita
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId: string;
+            cuadranteId: string;
             /**
              * Format: uuid
              * @description Identificador del usuario asignado como líder/delegado de la cuadrilla
@@ -17806,7 +18485,7 @@ export interface components {
                 nombre: string;
                 /** @enum {string} */
                 estado: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE";
-                delegacion?: {
+                cuadrante?: {
                     /** Format: uuid */
                     id?: string | null;
                     nombre?: string | null;
@@ -17962,7 +18641,7 @@ export interface components {
                 nombre: string;
                 /** @enum {string} */
                 estado: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE";
-                delegacion?: {
+                cuadrante?: {
                     /** Format: uuid */
                     id?: string | null;
                     nombre?: string | null;
@@ -18122,7 +18801,7 @@ export interface components {
              * Format: uuid
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string;
+            cuadranteId?: string;
             /**
              * @example DISPONIBLE
              * @enum {string}
@@ -18148,7 +18827,7 @@ export interface components {
                 nombre: string;
                 /** @enum {string} */
                 estado: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE";
-                delegacion?: {
+                cuadrante?: {
                     /** Format: uuid */
                     id?: string | null;
                     nombre?: string | null;
@@ -18615,15 +19294,15 @@ export interface components {
             activo: boolean;
             /**
              * Format: uuid
-             * @description UUID de la delegación territorial a la que pertenece (si aplica)
+             * @description UUID de la cuadrante territorial a la que pertenece (si aplica)
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string | null;
+            cuadranteId?: string | null;
             /**
-             * @description Nombre de la delegación territorial adscrita
-             * @example Delegación Municipal Norte
+             * @description Nombre de la cuadrante territorial adscrita
+             * @example Cuadrante Norte
              */
-            delegacionNombre?: string | null;
+            cuadranteNombre?: string | null;
             rol: components["schemas"]["UsuarioActivoRol"];
             /**
              * @description Lista de códigos de permisos asignados en tiempo real al usuario
@@ -18755,15 +19434,15 @@ export interface components {
             rolCodigo: string;
             /**
              * Format: uuid
-             * @description UUID de la delegación territorial asignada (si aplica)
+             * @description UUID de la cuadrante territorial asignada (si aplica)
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId: string | null;
+            cuadranteId: string | null;
             /**
-             * @description Nombre de la delegación territorial asignada (si aplica)
-             * @example Delegación Municipal Calle Calle
+             * @description Nombre de la cuadrante territorial asignada (si aplica)
+             * @example Cuadrante Calle Calle
              */
-            delegacionNombre?: string | null;
+            cuadranteNombre?: string | null;
             /**
              * @description Lista de códigos de permisos activos del usuario
              * @example [
@@ -18844,10 +19523,10 @@ export interface components {
             /** Format: uuid */
             incidenteId: string | null;
             /**
-             * @description Nombre de la delegación territorial asignada (ej. Norte, Sur, Costa, Calle Calle)
+             * @description Nombre de la cuadrante territorial asignada (ej. Norte, Sur, Costa, Calle Calle)
              * @example Norte
              */
-            delegacionNombre: string | null;
+            cuadranteNombre: string | null;
             minutosEnEspera: number;
             creadoEn: string;
             actualizadoEn: string;
@@ -18929,11 +19608,11 @@ export interface components {
             tipoPreliminarId?: string;
             /**
              * Format: uuid
-             * @description ID opcional de la delegación territorial
+             * @description ID opcional de la cuadrante territorial
              */
-            delegacionId?: string;
-            /** @description Nombre opcional de delegación territorial */
-            delegacion?: string;
+            cuadranteId?: string;
+            /** @description Nombre opcional de cuadrante territorial */
+            cuadrante?: string;
             /** @description Datos informante en formato JSON legacy (opcional) */
             datosInformante?: {
                 nombre?: string;
@@ -19068,7 +19747,7 @@ export interface components {
                  * @description Estado actual de atención (columna en Kanban)
                  * @enum {string}
                  */
-                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
+                estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
                 /**
                  * @description Nivel de severidad o urgencia
                  * @enum {string}
@@ -19120,8 +19799,8 @@ export interface components {
                 fuenteOrigen: string;
                 /** @description Nombre de pila del ciudadano informante o null si anónimo */
                 informanteNombre: string | null;
-                /** @description Nombre de la delegación territorial correspondiente */
-                delegacionNombre: string | null;
+                /** @description Nombre del cuadrante territorial correspondiente */
+                cuadranteNombre: string | null;
                 /** @description Cantidad de misiones tácticas despachadas o generadas para este incidente */
                 totalMisiones: number;
                 /**
@@ -19231,7 +19910,7 @@ export interface components {
                 latitud: number;
                 longitud: number;
                 /** @enum {string} */
-                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
+                estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION" | "NO_ABORDABLE" | "RESUELTO";
                 /** @enum {string} */
                 prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                 /**
@@ -19279,8 +19958,8 @@ export interface components {
                     nombre: string;
                     telefono: string | null;
                 } | null;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     nombre: string;
@@ -19767,10 +20446,10 @@ export interface components {
                 zonaHoraria: "America/Santiago";
                 /**
                  * Format: uuid
-                 * @description UUID de delegación aplicada como filtro, o null si corresponde al total comunal
+                 * @description UUID de cuadrante aplicada como filtro, o null si corresponde al total comunal
                  * @example null
                  */
-                delegacionId: string | null;
+                cuadranteId: string | null;
                 /**
                  * @description Total general de incidentes registrados en el periodo del día
                  * @example 40
@@ -19782,6 +20461,12 @@ export interface components {
                      * @example 8
                      */
                     reportado: number;
+                    /**
+                     * @description Cantidad de incidentes en estado DERIVADO_CUADRANTE (derivados al cuadrante territorial)
+                     * @default 0
+                     * @example 2
+                     */
+                    derivadoCuadrante: number;
                     /**
                      * @description Cantidad de incidentes en estado VERIFICANDO (con patrulla verificadora en evaluación)
                      * @example 3
@@ -20965,7 +21650,7 @@ export interface components {
                     /** @example DISPONIBLE */
                     estado: string;
                     /** Format: uuid */
-                    delegacionId?: string | null;
+                    cuadranteId?: string | null;
                 };
                 incidente: {
                     /** Format: uuid */
@@ -21039,8 +21724,8 @@ export interface components {
                  * @example -73.2389
                  */
                 longitud: number;
-                /** @description Delegación municipal territorial de pertenencia */
-                delegacion: {
+                /** @description Cuadrante municipal territorial de pertenencia */
+                cuadrante: {
                     /**
                      * Format: uuid
                      * @example 30000000-0000-4000-8000-000000000001
@@ -21048,7 +21733,7 @@ export interface components {
                     id: string;
                     /** @example DEL-SUR */
                     codigo: string;
-                    /** @example Delegación Municipal Sur */
+                    /** @example Cuadrante Sur */
                     nombre: string;
                 } | null;
                 /**
@@ -21121,8 +21806,8 @@ export interface components {
              * @example -73.2389
              */
             longitud: number;
-            /** @description Delegación municipal territorial de pertenencia */
-            delegacion: {
+            /** @description Cuadrante municipal territorial de pertenencia */
+            cuadrante: {
                 /**
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
@@ -21130,7 +21815,7 @@ export interface components {
                 id: string;
                 /** @example DEL-SUR */
                 codigo: string;
-                /** @example Delegación Municipal Sur */
+                /** @example Cuadrante Sur */
                 nombre: string;
             } | null;
             /**
@@ -21162,10 +21847,10 @@ export interface components {
              */
             prioridad: string;
             /**
-             * @description UUID de la delegación municipal territorial asignada
+             * @description UUID de la cuadrante municipal territorial asignada
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string | null;
+            cuadranteId?: string | null;
             /**
              * @description Coordenada latitud WGS84 EPSG:4326
              * @example -39.8456
@@ -21201,10 +21886,10 @@ export interface components {
             prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
             /**
              * Format: uuid
-             * @description UUID de la delegación municipal territorial asignada
+             * @description UUID de la cuadrante municipal territorial asignada
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string | null;
+            cuadranteId?: string | null;
             /**
              * @description Coordenada latitud WGS84 EPSG:4326
              * @example -39.8456
@@ -21269,8 +21954,8 @@ export interface components {
              * @example -73.2389
              */
             longitud: number;
-            /** @description Delegación municipal territorial de pertenencia */
-            delegacion: {
+            /** @description Cuadrante municipal territorial de pertenencia */
+            cuadrante: {
                 /**
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
@@ -21278,7 +21963,7 @@ export interface components {
                 id: string;
                 /** @example DEL-SUR */
                 codigo: string;
-                /** @example Delegación Municipal Sur */
+                /** @example Cuadrante Sur */
                 nombre: string;
             } | null;
             /**
@@ -21459,10 +22144,10 @@ export interface components {
             contactoRut?: string | null;
             /**
              * Format: uuid
-             * @description Identificador de la delegación territorial correspondiente
+             * @description Identificador de la cuadrante territorial correspondiente
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string | null;
+            cuadranteId?: string | null;
             /**
              * Format: uuid
              * @description Identificador opcional de incidente previo (nulo para casos excepcionales independientes)
@@ -21569,9 +22254,9 @@ export interface components {
              * Format: uuid
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId: string | null;
-            /** @example Delegación Municipal Costa */
-            delegacionNombre: string | null;
+            cuadranteId: string | null;
+            /** @example Cuadrante Costa */
+            cuadranteNombre: string | null;
             /**
              * Format: uuid
              * @example null
@@ -21746,9 +22431,9 @@ export interface components {
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
                  */
-                delegacionId: string | null;
-                /** @example Delegación Municipal Costa */
-                delegacionNombre: string | null;
+                cuadranteId: string | null;
+                /** @example Cuadrante Costa */
+                cuadranteNombre: string | null;
                 /**
                  * Format: uuid
                  * @example null
@@ -21942,9 +22627,9 @@ export interface components {
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
                  */
-                delegacionId: string | null;
-                /** @example Delegación Municipal Costa */
-                delegacionNombre: string | null;
+                cuadranteId: string | null;
+                /** @example Cuadrante Costa */
+                cuadranteNombre: string | null;
                 /**
                  * Format: uuid
                  * @example null
@@ -22180,9 +22865,9 @@ export interface components {
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
                  */
-                delegacionId: string | null;
-                /** @example Delegación Municipal Costa */
-                delegacionNombre: string | null;
+                cuadranteId: string | null;
+                /** @example Cuadrante Costa */
+                cuadranteNombre: string | null;
                 /**
                  * Format: uuid
                  * @example null
@@ -22346,13 +23031,13 @@ export interface components {
              */
             fechaTermino: string;
             /**
-             * @description Delegaciones municipales afectadas. Arreglo vacío u omitido representa alcance comunal centralizado
+             * @description Cuadrantes municipales afectadas. Arreglo vacío u omitido representa alcance comunal centralizado
              * @default []
              * @example [
              *       "30000000-0000-4000-8000-000000000001"
              *     ]
              */
-            delegacionIds: string[];
+            cuadranteIds: string[];
         };
         EventoAtpResponse: {
             /**
@@ -22403,22 +23088,22 @@ export interface components {
              * @enum {string}
              */
             estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-            /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-            delegaciones: {
+            /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+            cuadrantes: {
                 /**
                  * Format: uuid
-                 * @description Identificador único de la delegación municipal
+                 * @description Identificador único de la cuadrante municipal
                  * @example 30000000-0000-4000-8000-000000000001
                  */
                 id: string;
                 /**
-                 * @description Código institucional de la delegación
-                 * @example DEL_NORTE
+                 * @description Código institucional de la cuadrante
+                 * @example CUA_NORTE
                  */
                 codigo: string;
                 /**
-                 * @description Nombre legible de la delegación
-                 * @example Delegación Municipal Norte
+                 * @description Nombre legible de la cuadrante
+                 * @example Cuadrante Norte
                  */
                 nombre: string;
             }[];
@@ -22493,22 +23178,22 @@ export interface components {
                  * @enum {string}
                  */
                 estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-                delegaciones: {
+                /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                cuadrantes: {
                     /**
                      * Format: uuid
-                     * @description Identificador único de la delegación municipal
+                     * @description Identificador único de la cuadrante municipal
                      * @example 30000000-0000-4000-8000-000000000001
                      */
                     id: string;
                     /**
-                     * @description Código institucional de la delegación
-                     * @example DEL_NORTE
+                     * @description Código institucional de la cuadrante
+                     * @example CUA_NORTE
                      */
                     codigo: string;
                     /**
-                     * @description Nombre legible de la delegación
-                     * @example Delegación Municipal Norte
+                     * @description Nombre legible de la cuadrante
+                     * @example Cuadrante Norte
                      */
                     nombre: string;
                 }[];
@@ -22742,7 +23427,7 @@ export interface components {
                     /** @example EN_MISION */
                     estado: string;
                     /** Format: uuid */
-                    delegacionId?: string | null;
+                    cuadranteId?: string | null;
                 };
                 incidente: {
                     /** Format: uuid */
@@ -22925,10 +23610,10 @@ export interface components {
             bbox?: string;
             /**
              * Format: uuid
-             * @description Filtrar unidades en terreno por UUID de delegación territorial
+             * @description Filtrar unidades en terreno por UUID de cuadrante territorial
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string;
+            cuadranteId?: string;
         };
         PosicionUnidadActiva: {
             /**
@@ -22975,15 +23660,15 @@ export interface components {
              * @example EN_VERIFICACION
              */
             estado?: string;
-            delegacion?: {
+            cuadrante?: {
                 /**
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
                  */
                 id: string;
-                /** @example DEL_NORTE */
+                /** @example CUA_NORTE */
                 codigo: string;
-                /** @example Delegación Municipal Norte */
+                /** @example Cuadrante Norte */
                 nombre: string;
             } | null;
             misionActiva?: {
@@ -23048,15 +23733,15 @@ export interface components {
                  * @example EN_VERIFICACION
                  */
                 estado?: string;
-                delegacion?: {
+                cuadrante?: {
                     /**
                      * Format: uuid
                      * @example 30000000-0000-4000-8000-000000000001
                      */
                     id: string;
-                    /** @example DEL_NORTE */
+                    /** @example CUA_NORTE */
                     codigo: string;
-                    /** @example Delegación Municipal Norte */
+                    /** @example Cuadrante Norte */
                     nombre: string;
                 } | null;
                 misionActiva?: {
@@ -23118,15 +23803,15 @@ export interface components {
              */
             truncado: boolean;
         };
-        DelegacionResumenMapa: {
+        CuadranteResumenMapa: {
             /**
              * Format: uuid
              * @example 30000000-0000-4000-8000-000000000001
              */
             id: string;
-            /** @example DEL_NORTE */
+            /** @example CUA_NORTE */
             codigo: string;
-            /** @example Delegación Municipal Norte */
+            /** @example Cuadrante Norte */
             nombre: string;
         };
         MisionActivaMapa: {
@@ -23168,7 +23853,7 @@ export interface components {
              * @example VERIFICANDO
              * @enum {string}
              */
-            estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION";
+            estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION";
             /**
              * @example ALTA
              * @enum {string}
@@ -23176,15 +23861,15 @@ export interface components {
             prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
             /** @example false */
             requiereAsistenciaSocial: boolean;
-            delegacion: {
+            cuadrante: {
                 /**
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
                  */
                 id: string;
-                /** @example DEL_NORTE */
+                /** @example CUA_NORTE */
                 codigo: string;
-                /** @example Delegación Municipal Norte */
+                /** @example Cuadrante Norte */
                 nombre: string;
             } | null;
             misionActiva: {
@@ -23234,7 +23919,7 @@ export interface components {
                  * @example VERIFICANDO
                  * @enum {string}
                  */
-                estado: "REPORTADO" | "VERIFICANDO" | "EN_ATENCION";
+                estado: "REPORTADO" | "DERIVADO_CUADRANTE" | "VERIFICANDO" | "EN_ATENCION";
                 /**
                  * @example ALTA
                  * @enum {string}
@@ -23242,15 +23927,15 @@ export interface components {
                 prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                 /** @example false */
                 requiereAsistenciaSocial: boolean;
-                delegacion: {
+                cuadrante: {
                     /**
                      * Format: uuid
                      * @example 30000000-0000-4000-8000-000000000001
                      */
                     id: string;
-                    /** @example DEL_NORTE */
+                    /** @example CUA_NORTE */
                     codigo: string;
-                    /** @example Delegación Municipal Norte */
+                    /** @example Cuadrante Norte */
                     nombre: string;
                 } | null;
                 misionActiva: {
@@ -23318,15 +24003,15 @@ export interface components {
             latitud: number;
             /** @example -73.2389 */
             longitud: number;
-            delegacion: {
+            cuadrante: {
                 /**
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
                  */
                 id: string;
-                /** @example DEL_NORTE */
+                /** @example CUA_NORTE */
                 codigo: string;
-                /** @example Delegación Municipal Norte */
+                /** @example Cuadrante Norte */
                 nombre: string;
             } | null;
             /**
@@ -23366,15 +24051,15 @@ export interface components {
                 latitud: number;
                 /** @example -73.2389 */
                 longitud: number;
-                delegacion: {
+                cuadrante: {
                     /**
                      * Format: uuid
                      * @example 30000000-0000-4000-8000-000000000001
                      */
                     id: string;
-                    /** @example DEL_NORTE */
+                    /** @example CUA_NORTE */
                     codigo: string;
-                    /** @example Delegación Municipal Norte */
+                    /** @example Cuadrante Norte */
                     nombre: string;
                 } | null;
                 /**
@@ -23435,15 +24120,15 @@ export interface components {
             latitud: number;
             /** @example -73.2459 */
             longitud: number;
-            delegacion: {
+            cuadrante: {
                 /**
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
                  */
                 id: string;
-                /** @example DEL_NORTE */
+                /** @example CUA_NORTE */
                 codigo: string;
-                /** @example Delegación Municipal Norte */
+                /** @example Cuadrante Norte */
                 nombre: string;
             } | null;
             /** @example 2026-12-01T12:00:00.000Z */
@@ -23477,15 +24162,15 @@ export interface components {
                 latitud: number;
                 /** @example -73.2459 */
                 longitud: number;
-                delegacion: {
+                cuadrante: {
                     /**
                      * Format: uuid
                      * @example 30000000-0000-4000-8000-000000000001
                      */
                     id: string;
-                    /** @example DEL_NORTE */
+                    /** @example CUA_NORTE */
                     codigo: string;
-                    /** @example Delegación Municipal Norte */
+                    /** @example Cuadrante Norte */
                     nombre: string;
                 } | null;
                 /** @example 2026-12-01T12:00:00.000Z */
@@ -23514,21 +24199,33 @@ export interface components {
                 truncado: boolean;
             };
         };
-        DelegacionLimiteItem: {
+        CuadranteLimiteItem: {
             /**
              * Format: uuid
              * @example 30000000-0000-4000-8000-000000000001
              */
             id: string;
-            /** @example DEL_NORTE */
+            /** @example CUA_NORTE */
             codigo: string;
-            /** @example Delegación Municipal Norte */
+            /** @example Cuadrante Norte */
             nombre: string;
             /** @example Las Ánimas, Valdivia */
             direccion: string | null;
             /** @example Jurisdicción y cobertura territorial norte de Valdivia */
             descripcion: string | null;
-            /** @description Geometría GeoJSON (Polygon o MultiPolygon en EPSG:4326) o null si aún no se cargó cartografía oficial */
+            /** @example #1B6F7D */
+            color: string;
+            /**
+             * @example DIAGONAL_DER
+             * @enum {string}
+             */
+            textura: "SOLIDO" | "DIAGONAL_DER" | "DIAGONAL_IZQ" | "CUADRICULA" | "PUNTOS" | "HORIZONTAL" | "VERTICAL" | "ROMBOS";
+            /**
+             * @description Cantidad de incidentes activos dentro del cuadrante (solo disponible para usuarios autenticados con permiso operativo; null en caso contrario).
+             * @example 3
+             */
+            incidentesActivosCount: number | null;
+            /** @description Geometría GeoJSON (Polygon o MultiPolygon en EPSG:4326) o null si aún no se cargó cartografía */
             geometry: {
                 /** @enum {string} */
                 type: "Polygon";
@@ -23539,8 +24236,8 @@ export interface components {
                 coordinates: number[][][][];
             } | unknown;
         };
-        ListarLimitesDelegacionesResponse: {
-            /** @example Límites de delegaciones municipales obtenidos exitosamente. */
+        ListarLimitesCuadrantesResponse: {
+            /** @example Límites de cuadrantes obtenidos exitosamente. */
             message: string;
             data: {
                 /**
@@ -23548,15 +24245,27 @@ export interface components {
                  * @example 30000000-0000-4000-8000-000000000001
                  */
                 id: string;
-                /** @example DEL_NORTE */
+                /** @example CUA_NORTE */
                 codigo: string;
-                /** @example Delegación Municipal Norte */
+                /** @example Cuadrante Norte */
                 nombre: string;
                 /** @example Las Ánimas, Valdivia */
                 direccion: string | null;
                 /** @example Jurisdicción y cobertura territorial norte de Valdivia */
                 descripcion: string | null;
-                /** @description Geometría GeoJSON (Polygon o MultiPolygon en EPSG:4326) o null si aún no se cargó cartografía oficial */
+                /** @example #1B6F7D */
+                color: string;
+                /**
+                 * @example DIAGONAL_DER
+                 * @enum {string}
+                 */
+                textura: "SOLIDO" | "DIAGONAL_DER" | "DIAGONAL_IZQ" | "CUADRICULA" | "PUNTOS" | "HORIZONTAL" | "VERTICAL" | "ROMBOS";
+                /**
+                 * @description Cantidad de incidentes activos dentro del cuadrante (solo disponible para usuarios autenticados con permiso operativo; null en caso contrario).
+                 * @example 3
+                 */
+                incidentesActivosCount: number | null;
+                /** @description Geometría GeoJSON (Polygon o MultiPolygon en EPSG:4326) o null si aún no se cargó cartografía */
                 geometry: {
                     /** @enum {string} */
                     type: "Polygon";
@@ -23839,7 +24548,7 @@ export interface components {
                     /** @example DISPONIBLE */
                     estado: string;
                     /** Format: uuid */
-                    delegacionId?: string | null;
+                    cuadranteId?: string | null;
                     /** Format: uuid */
                     usuarioDelegadoId?: string | null;
                 } | null;
@@ -23850,7 +24559,7 @@ export interface components {
                     /** @example DISPONIBLE */
                     estado: string;
                     /** Format: uuid */
-                    delegacionId?: string | null;
+                    cuadranteId?: string | null;
                     /** Format: uuid */
                     usuarioLiderId?: string | null;
                 } | null;
@@ -23928,7 +24637,7 @@ export interface components {
                      */
                     estado: string;
                     /** Format: uuid */
-                    delegacionId?: string | null;
+                    cuadranteId?: string | null;
                 } | null;
                 patrulla: {
                     /** Format: uuid */
@@ -24089,8 +24798,8 @@ export interface components {
                 fechaCierre?: string | null;
                 /** @description Motivo fundado registrado si el incidente fue declarado NO_ABORDABLE */
                 motivoNoAbordable?: string | null;
-                /** @description Delegación territorial asignada */
-                delegacionNombre: string | null;
+                /** @description Cuadrante territorial asignada */
+                cuadranteNombre: string | null;
             } | null;
             /** @description Punto crítico preventivo atendido (null si proviene de un incidente formal) */
             prevencion: {
@@ -24109,8 +24818,8 @@ export interface components {
                 latitud: number;
                 /** @description Longitud WGS84 */
                 longitud: number;
-                /** @description Delegación territorial */
-                delegacionNombre: string | null;
+                /** @description Cuadrante territorial */
+                cuadranteNombre: string | null;
             } | null;
             /** @description Evento de prevención asociado (cuando tipoMision es PREVENCION y existe evento_prevencion_id) */
             eventoPrevencion?: {
@@ -24135,8 +24844,8 @@ export interface components {
                 latitud: number;
                 /** @description Longitud WGS84 */
                 longitud: number;
-                /** @description Delegación territorial asociada */
-                delegacionNombre: string | null;
+                /** @description Cuadrante territorial asociada */
+                cuadranteNombre: string | null;
             } | null;
             /** @description Evento de Alerta Temprana Preventiva (ATP) vinculado a la entidad de origen */
             eventoAtp?: {
@@ -24165,8 +24874,8 @@ export interface components {
                 nombre: string;
                 /** @description Estado operativo de la cuadrilla (DISPONIBLE, EN_MISION, NO_DISPONIBLE) */
                 estado: string;
-                /** @description Delegación territorial base */
-                delegacionNombre: string | null;
+                /** @description Cuadrante territorial base */
+                cuadranteNombre: string | null;
                 /** @description Delegado responsable de la brigada */
                 delegado: {
                     /** Format: uuid */
@@ -24207,8 +24916,8 @@ export interface components {
                 nombre: string;
                 /** @description Estado operativo (DISPONIBLE, EN_VERIFICACION, EN_PREVENCION, NO_DISPONIBLE) */
                 estado: string;
-                /** @description Delegación territorial base */
-                delegacionNombre: string | null;
+                /** @description Cuadrante territorial base */
+                cuadranteNombre: string | null;
                 /** @description Líder de patrulla a cargo de la evaluación primaria */
                 lider: {
                     /** Format: uuid */
@@ -24620,8 +25329,8 @@ export interface components {
                     fechaCierre?: string | null;
                     /** @description Motivo fundado registrado si el incidente fue declarado NO_ABORDABLE */
                     motivoNoAbordable?: string | null;
-                    /** @description Delegación territorial asignada */
-                    delegacionNombre: string | null;
+                    /** @description Cuadrante territorial asignada */
+                    cuadranteNombre: string | null;
                 } | null;
                 /** @description Punto crítico preventivo atendido (null si proviene de un incidente formal) */
                 prevencion: {
@@ -24640,8 +25349,8 @@ export interface components {
                     latitud: number;
                     /** @description Longitud WGS84 */
                     longitud: number;
-                    /** @description Delegación territorial */
-                    delegacionNombre: string | null;
+                    /** @description Cuadrante territorial */
+                    cuadranteNombre: string | null;
                 } | null;
                 /** @description Evento de prevención asociado (cuando tipoMision es PREVENCION y existe evento_prevencion_id) */
                 eventoPrevencion?: {
@@ -24666,8 +25375,8 @@ export interface components {
                     latitud: number;
                     /** @description Longitud WGS84 */
                     longitud: number;
-                    /** @description Delegación territorial asociada */
-                    delegacionNombre: string | null;
+                    /** @description Cuadrante territorial asociada */
+                    cuadranteNombre: string | null;
                 } | null;
                 /** @description Evento de Alerta Temprana Preventiva (ATP) vinculado a la entidad de origen */
                 eventoAtp?: {
@@ -24696,8 +25405,8 @@ export interface components {
                     nombre: string;
                     /** @description Estado operativo de la cuadrilla (DISPONIBLE, EN_MISION, NO_DISPONIBLE) */
                     estado: string;
-                    /** @description Delegación territorial base */
-                    delegacionNombre: string | null;
+                    /** @description Cuadrante territorial base */
+                    cuadranteNombre: string | null;
                     /** @description Delegado responsable de la brigada */
                     delegado: {
                         /** Format: uuid */
@@ -24738,8 +25447,8 @@ export interface components {
                     nombre: string;
                     /** @description Estado operativo (DISPONIBLE, EN_VERIFICACION, EN_PREVENCION, NO_DISPONIBLE) */
                     estado: string;
-                    /** @description Delegación territorial base */
-                    delegacionNombre: string | null;
+                    /** @description Cuadrante territorial base */
+                    cuadranteNombre: string | null;
                     /** @description Líder de patrulla a cargo de la evaluación primaria */
                     lider: {
                         /** Format: uuid */
@@ -25209,8 +25918,8 @@ export interface components {
              * @example -73.2389
              */
             longitud: number;
-            /** @description Delegación municipal territorial de pertenencia */
-            delegacion: {
+            /** @description Cuadrante municipal territorial de pertenencia */
+            cuadrante: {
                 /**
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
@@ -25218,7 +25927,7 @@ export interface components {
                 id: string;
                 /** @example DEL-SUR */
                 codigo: string;
-                /** @example Delegación Municipal Sur */
+                /** @example Cuadrante Sur */
                 nombre: string;
             } | null;
             /**
@@ -25277,10 +25986,10 @@ export interface components {
             longitud: number;
             /**
              * Format: uuid
-             * @description Identificador de la delegación territorial correspondiente
+             * @description Identificador de la cuadrante territorial correspondiente
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string | null;
+            cuadranteId?: string | null;
             /**
              * Format: uuid
              * @description Identificador de la patrulla verificadora disponible asignada a la entrega
@@ -25353,8 +26062,8 @@ export interface components {
             estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
             /** @example 4 */
             familiasAfectadas: number;
-            /** @description Delegación territorial asignada */
-            delegacion: {
+            /** @description Cuadrante territorial asignada */
+            cuadrante: {
                 /** Format: uuid */
                 id: string;
                 codigo: string;
@@ -25496,8 +26205,8 @@ export interface components {
                 estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
                 /** @example 4 */
                 familiasAfectadas: number;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     codigo: string;
@@ -25637,8 +26346,8 @@ export interface components {
             eventoAtpId?: string | null;
             /** @example 4 */
             familiasAfectadas: number;
-            /** @description Delegación municipal territorial asociada */
-            delegacion: {
+            /** @description Cuadrante municipal territorial asociada */
+            cuadrante: {
                 /** Format: uuid */
                 id: string;
                 codigo: string;
@@ -25716,8 +26425,8 @@ export interface components {
                 eventoAtpId?: string | null;
                 /** @example 4 */
                 familiasAfectadas: number;
-                /** @description Delegación municipal territorial asociada */
-                delegacion: {
+                /** @description Cuadrante municipal territorial asociada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     codigo: string;
@@ -25814,8 +26523,8 @@ export interface components {
                 eventoAtpId?: string | null;
                 /** @example 4 */
                 familiasAfectadas: number;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     codigo: string;
@@ -26046,8 +26755,8 @@ export interface components {
                 estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
                 /** @example 4 */
                 familiasAfectadas: number;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     codigo: string;
@@ -26215,8 +26924,8 @@ export interface components {
                     estado: "PLANIFICADA" | "EN_EJECUCION" | "COMPLETADA" | "CANCELADA";
                     /** @example 4 */
                     familiasAfectadas: number;
-                    /** @description Delegación territorial asignada */
-                    delegacion: {
+                    /** @description Cuadrante territorial asignada */
+                    cuadrante: {
                         /** Format: uuid */
                         id: string;
                         codigo: string;
@@ -26504,9 +27213,9 @@ export interface components {
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
                  */
-                delegacionId: string | null;
-                /** @example Delegación Municipal Costa */
-                delegacionNombre: string | null;
+                cuadranteId: string | null;
+                /** @example Cuadrante Costa */
+                cuadranteNombre: string | null;
                 /**
                  * Format: uuid
                  * @example null
@@ -26658,10 +27367,10 @@ export interface components {
             prioridad: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
             /**
              * Format: uuid
-             * @description Identificador de la delegación territorial correspondiente (Norte, Sur, Costa o Calle Calle)
+             * @description Identificador de la cuadrante territorial correspondiente (Norte, Sur, Costa o Calle Calle)
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId: string;
+            cuadranteId: string;
             /**
              * Format: uuid
              * @description Identificador opcional del punto crítico preexistente en el inventario
@@ -26770,8 +27479,8 @@ export interface components {
                     codigo: string;
                     nombre: string;
                 } | null;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     codigo: string;
@@ -26864,10 +27573,10 @@ export interface components {
             limit: number;
             /**
              * Format: uuid
-             * @description Filtrar por UUID de delegación municipal asignada
+             * @description Filtrar por UUID de cuadrante municipal asignada
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string;
+            cuadranteId?: string;
             /**
              * @description Filtrar por estado operativo del evento preventivo
              * @example PLANIFICADA
@@ -26959,7 +27668,7 @@ export interface components {
                         coordinates: number[];
                     } | null;
                 } | null;
-                delegacion: {
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     codigo: string;
@@ -27139,8 +27848,8 @@ export interface components {
                     codigo: string;
                     nombre: string;
                 } | null;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     codigo: string;
@@ -27290,7 +27999,7 @@ export interface components {
                         coordinates: number[];
                     } | null;
                 } | null;
-                delegacion: {
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     codigo: string;
@@ -27524,8 +28233,8 @@ export interface components {
                         codigo: string;
                         nombre: string;
                     } | null;
-                    /** @description Delegación territorial asignada */
-                    delegacion: {
+                    /** @description Cuadrante territorial asignada */
+                    cuadrante: {
                         /** Format: uuid */
                         id: string;
                         codigo: string;
@@ -27675,8 +28384,8 @@ export interface components {
             longitud: number | null;
             /** @description Timestamp ISO de última actualización de coordenadas */
             ultimaActualizacionUbicacion: string | null;
-            /** @description Delegación territorial asignada */
-            delegacion: {
+            /** @description Cuadrante territorial asignada */
+            cuadrante: {
                 /** Format: uuid */
                 id: string;
                 nombre: string;
@@ -27813,8 +28522,8 @@ export interface components {
                 longitud: number | null;
                 /** @description Timestamp ISO de última actualización de coordenadas */
                 ultimaActualizacionUbicacion: string | null;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     nombre: string;
@@ -27967,8 +28676,8 @@ export interface components {
                 longitud: number | null;
                 /** @description Timestamp ISO de última actualización de coordenadas */
                 ultimaActualizacionUbicacion: string | null;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     nombre: string;
@@ -28126,8 +28835,8 @@ export interface components {
                 longitud: number | null;
                 /** @description Timestamp ISO de última actualización de coordenadas */
                 ultimaActualizacionUbicacion: string | null;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     nombre: string;
@@ -28253,10 +28962,10 @@ export interface components {
             nombre?: string;
             /**
              * Format: uuid
-             * @description UUID de la delegación municipal base
+             * @description UUID de la cuadrante municipal base
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId: string;
+            cuadranteId: string;
             /**
              * Format: uuid
              * @description UUID del vehículo institucional asignado (recurso individualizado)
@@ -28301,8 +29010,8 @@ export interface components {
                 longitud: number | null;
                 /** @description Timestamp ISO de última actualización de coordenadas */
                 ultimaActualizacionUbicacion: string | null;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     nombre: string;
@@ -28423,10 +29132,10 @@ export interface components {
             nombre?: string;
             /**
              * Format: uuid
-             * @description UUID de la delegación municipal base adscrita
+             * @description UUID de la cuadrante municipal base adscrita
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId: string;
+            cuadranteId: string;
             /**
              * Format: uuid
              * @description UUID del vehículo institucional asignado (recurso individualizado o null para desasignar)
@@ -28471,8 +29180,8 @@ export interface components {
                 longitud: number | null;
                 /** @description Timestamp ISO de última actualización de coordenadas */
                 ultimaActualizacionUbicacion: string | null;
-                /** @description Delegación territorial asignada */
-                delegacion: {
+                /** @description Cuadrante territorial asignada */
+                cuadrante: {
                     /** Format: uuid */
                     id: string;
                     nombre: string;
@@ -28674,22 +29383,22 @@ export interface components {
                  * @enum {string}
                  */
                 estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-                delegaciones: {
+                /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                cuadrantes: {
                     /**
                      * Format: uuid
-                     * @description Identificador único de la delegación municipal
+                     * @description Identificador único de la cuadrante municipal
                      * @example 30000000-0000-4000-8000-000000000001
                      */
                     id: string;
                     /**
-                     * @description Código institucional de la delegación
-                     * @example DEL_NORTE
+                     * @description Código institucional de la cuadrante
+                     * @example CUA_NORTE
                      */
                     codigo: string;
                     /**
-                     * @description Nombre legible de la delegación
-                     * @example Delegación Municipal Norte
+                     * @description Nombre legible de la cuadrante
+                     * @example Cuadrante Norte
                      */
                     nombre: string;
                 }[];
@@ -28794,22 +29503,22 @@ export interface components {
                  * @enum {string}
                  */
                 estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-                delegaciones: {
+                /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                cuadrantes: {
                     /**
                      * Format: uuid
-                     * @description Identificador único de la delegación municipal
+                     * @description Identificador único de la cuadrante municipal
                      * @example 30000000-0000-4000-8000-000000000001
                      */
                     id: string;
                     /**
-                     * @description Código institucional de la delegación
-                     * @example DEL_NORTE
+                     * @description Código institucional de la cuadrante
+                     * @example CUA_NORTE
                      */
                     codigo: string;
                     /**
-                     * @description Nombre legible de la delegación
-                     * @example Delegación Municipal Norte
+                     * @description Nombre legible de la cuadrante
+                     * @example Cuadrante Norte
                      */
                     nombre: string;
                 }[];
@@ -28905,12 +29614,12 @@ export interface components {
              */
             fechaTermino?: string;
             /**
-             * @description Conjunto completo de delegaciones afectadas. Un arreglo vacío representa alcance comunal centralizado.
+             * @description Conjunto completo de cuadrantes afectadas. Un arreglo vacío representa alcance comunal centralizado.
              * @example [
              *       "30000000-0000-4000-8000-000000000001"
              *     ]
              */
-            delegacionIds?: string[];
+            cuadranteIds?: string[];
             /**
              * @description Estado objetivo. Solo se permite ACTIVO o la transición explícita a FINALIZADO.
              * @example FINALIZADO
@@ -28970,22 +29679,22 @@ export interface components {
                  * @enum {string}
                  */
                 estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-                delegaciones: {
+                /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                cuadrantes: {
                     /**
                      * Format: uuid
-                     * @description Identificador único de la delegación municipal
+                     * @description Identificador único de la cuadrante municipal
                      * @example 30000000-0000-4000-8000-000000000001
                      */
                     id: string;
                     /**
-                     * @description Código institucional de la delegación
-                     * @example DEL_NORTE
+                     * @description Código institucional de la cuadrante
+                     * @example CUA_NORTE
                      */
                     codigo: string;
                     /**
-                     * @description Nombre legible de la delegación
-                     * @example Delegación Municipal Norte
+                     * @description Nombre legible de la cuadrante
+                     * @example Cuadrante Norte
                      */
                     nombre: string;
                 }[];
@@ -29212,22 +29921,22 @@ export interface components {
                  * @enum {string}
                  */
                 estado: "ACTIVO" | "FINALIZADO" | "CANCELADO";
-                /** @description Delegaciones municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
-                delegaciones: {
+                /** @description Cuadrantes municipales afectadas. Arreglo vacío indica alcance comunal centralizado */
+                cuadrantes: {
                     /**
                      * Format: uuid
-                     * @description Identificador único de la delegación municipal
+                     * @description Identificador único de la cuadrante municipal
                      * @example 30000000-0000-4000-8000-000000000001
                      */
                     id: string;
                     /**
-                     * @description Código institucional de la delegación
-                     * @example DEL_NORTE
+                     * @description Código institucional de la cuadrante
+                     * @example CUA_NORTE
                      */
                     codigo: string;
                     /**
-                     * @description Nombre legible de la delegación
-                     * @example Delegación Municipal Norte
+                     * @description Nombre legible de la cuadrante
+                     * @example Cuadrante Norte
                      */
                     nombre: string;
                 }[];
@@ -29372,10 +30081,10 @@ export interface components {
         DashboardEstadisticasQuery: {
             /**
              * Format: uuid
-             * @description Filtrar por UUID de delegación territorial
+             * @description Filtrar por UUID de cuadrante territorial
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string;
+            cuadranteId?: string;
             /**
              * @description Inicio inclusivo del rango de fechas en zona America/Santiago (YYYY-MM-DD)
              * @example 2026-10-01
@@ -29452,14 +30161,14 @@ export interface components {
                 EN_MANTENCION: number;
                 NO_DISPONIBLE: number;
             };
-            consumoPorDelegacion: components["schemas"]["ConsumoInventarioDelegacionItem"][];
+            consumoPorCuadrante: components["schemas"]["ConsumoInventarioCuadranteItem"][];
             alertasBajoStock: components["schemas"]["AlertaBajoStockItem"][];
         };
-        ConsumoInventarioDelegacionItem: {
+        ConsumoInventarioCuadranteItem: {
             /** Format: uuid */
-            delegacionId: string | null;
-            /** @example Delegación Norte */
-            delegacionNombre: string;
+            cuadranteId: string | null;
+            /** @example Cuadrante Norte */
+            cuadranteNombre: string;
             /** @example 10 */
             totalRecursos: number;
             /** @example 150 */
@@ -29480,9 +30189,9 @@ export interface components {
             nombre: string;
             esIndividual: boolean;
             /** Format: uuid */
-            delegacionId: string | null;
-            /** @example Delegación Norte */
-            delegacionNombre: string | null;
+            cuadranteId: string | null;
+            /** @example Cuadrante Norte */
+            cuadranteNombre: string | null;
             /** @example 40 */
             cantidadInventario: number;
             /** @example 32 */
@@ -29531,13 +30240,13 @@ export interface components {
             /** @example 42.9 */
             porcentaje: number;
         };
-        TiempoDelegacionItem: {
+        TiempoCuadranteItem: {
             /** Format: uuid */
-            delegacionId: string | null;
-            /** @example DEL_NORTE */
-            delegacionCodigo: string | null;
-            /** @example Delegación Norte */
-            delegacionNombre: string;
+            cuadranteId: string | null;
+            /** @example CUA_NORTE */
+            cuadranteCodigo: string | null;
+            /** @example Cuadrante Norte */
+            cuadranteNombre: string;
             /** @example 15 */
             totalIncidentes: number;
             /** @example 14 */
@@ -29562,7 +30271,7 @@ export interface components {
                 NO_ABORDABLE: number;
             };
             incidentesPorTipologia: components["schemas"]["IncidenteTipologiaItem"][];
-            tiemposPorDelegacion: components["schemas"]["TiempoDelegacionItem"][];
+            tiemposPorCuadrante: components["schemas"]["TiempoCuadranteItem"][];
             /**
              * Format: date-time
              * @example 2026-12-07T18:15:00.000Z
@@ -29583,7 +30292,7 @@ export interface components {
             /** @example America/Santiago */
             zonaHoraria: string;
             /** Format: uuid */
-            delegacionId: string | null;
+            cuadranteId: string | null;
             /**
              * @description Estado operativo canónico del incidente
              * @example EN_ATENCION
@@ -29693,10 +30402,10 @@ export interface components {
             fechaHasta?: string;
             /**
              * Format: uuid
-             * @description UUID opcional de delegación municipal
+             * @description UUID opcional de cuadrante municipal
              * @example 30000000-0000-4000-8000-000000000001
              */
-            delegacionId?: string;
+            cuadranteId?: string;
         };
         BorradorInformeAlfaData: {
             eventoAtp: {
@@ -29713,8 +30422,8 @@ export interface components {
             };
             filtros: {
                 /** Format: uuid */
-                delegacionId: string | null;
-                delegacionNombre: string;
+                cuadranteId: string | null;
+                cuadranteNombre: string;
                 fechaDesde: string | null;
                 fechaHasta: string | null;
             };
@@ -29766,7 +30475,7 @@ export interface components {
              */
             fechaHasta?: string;
             /** Format: uuid */
-            delegacionId?: string;
+            cuadranteId?: string;
             /** @example 36 A/2026 */
             numeroInforme: string;
             /** @default  */
@@ -29822,6 +30531,242 @@ export interface components {
              * @example <ContrasenaSegura1!>
              */
             confirmacionPassword: string;
+        };
+        CrearRolResponse: {
+            /**
+             * @description Mensaje de confirmación de creación
+             * @example Rol creado exitosamente.
+             */
+            message: string;
+            data: components["schemas"]["RolItem"] & unknown;
+        };
+        CrearRolInput: {
+            /**
+             * @description Nombre único del rol
+             * @example Coordinador Logístico
+             */
+            nombre: string;
+            /**
+             * @description Código identificador único (si se omite, se genera automáticamente desde el nombre)
+             * @example COORDINADOR_LOGISTICO
+             */
+            codigo?: string;
+            /**
+             * @description Descripción opcional de las responsabilidades del rol
+             * @example Coordina despacho y reposición de insumos de emergencia
+             */
+            descripcion?: string | null;
+            /**
+             * @description Lista opcional de UUIDs de permisos iniciales a asignar al nuevo rol
+             * @default []
+             * @example [
+             *       "10000000-0000-4000-8000-000000000001"
+             *     ]
+             */
+            permisoIds: string[];
+        };
+        EliminarRolResponse: {
+            /**
+             * @description Mensaje de confirmación de eliminación
+             * @example Rol eliminado exitosamente.
+             */
+            message: string;
+            /**
+             * Format: uuid
+             * @description UUID del rol eliminado
+             * @example 20000000-0000-4000-8000-000000000099
+             */
+            id: string;
+        };
+        SistemaInfoResponse: {
+            data: {
+                sistema: {
+                    nombre: string;
+                    version: string;
+                    entorno: string;
+                    nodeVersion: string;
+                    uptimeSegundos: number;
+                    timestamp: string;
+                };
+                servicios: {
+                    baseDatos: {
+                        /** @enum {string} */
+                        estado: "OK" | "ERROR";
+                        motor: string;
+                    };
+                    redis: {
+                        /** @enum {string} */
+                        estado: "OK" | "ERROR" | "NO_CONFIGURADO";
+                    };
+                };
+                resumen: {
+                    totalRoles: number;
+                    totalPermisos: number;
+                    tiposAfectacionActivos: number;
+                    tiposAfectacionTotales: number;
+                    cuadrantesActivos: number;
+                    cuadrantesTotales: number;
+                };
+            };
+        };
+        ListarTiposAfectacionConfigResponse: {
+            data: components["schemas"]["TipoAfectacionConfigItem"][];
+            total: number;
+        };
+        TipoAfectacionConfigItem: {
+            /**
+             * Format: uuid
+             * @description UUID del tipo de afectación
+             * @example 40000000-0000-4000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description Nombre del tipo de afectación
+             * @example Inundación
+             */
+            nombre: string;
+            /**
+             * @description Descripción detallada del tipo de afectación
+             * @example Acumulación desmedida de agua por crecida de ríos o lluvias torrenciales
+             */
+            descripcion: string | null;
+            /**
+             * @description Indica si el tipo de afectación está activo en los formularios del sistema
+             * @example true
+             */
+            activo: boolean;
+            /**
+             * @description Fecha y hora ISO de creación
+             * @example 2026-09-13T23:00:00.000Z
+             */
+            creadoEn: string;
+        };
+        TipoAfectacionConfigResponse: {
+            message: string;
+            data: components["schemas"]["TipoAfectacionConfigItem"];
+        };
+        CrearTipoAfectacionInput: {
+            /**
+             * @description Nombre único del tipo de afectación
+             * @example Marejada
+             */
+            nombre: string;
+            /**
+             * @description Descripción opcional del tipo de afectación
+             * @example Afectación costera por oleaje anómalo
+             */
+            descripcion?: string | null;
+            /**
+             * @description Estado inicial del tipo de afectación
+             * @default true
+             * @example true
+             */
+            activo: boolean;
+        };
+        ActualizarTipoAfectacionInput: {
+            /**
+             * @description Nuevo nombre del tipo de afectación
+             * @example Marejada costera
+             */
+            nombre?: string;
+            /** @description Nueva descripción del tipo de afectación */
+            descripcion?: string | null;
+            /**
+             * @description Activa o desactiva el tipo de afectación
+             * @example true
+             */
+            activo?: boolean;
+        };
+        EliminarTipoAfectacionResponse: {
+            message: string;
+            /** Format: uuid */
+            id: string;
+        };
+        ListarCuadrantesConfigResponse: {
+            data: components["schemas"]["CuadranteConfigItem"][];
+            total: number;
+        };
+        CuadranteConfigItem: {
+            /** Format: uuid */
+            id: string;
+            codigo: string;
+            nombre: string;
+            direccion: string | null;
+            descripcion: string | null;
+            color: string;
+            /**
+             * @description Textura/patrón SVG del cuadrante para accesibilidad visual (daltonismo).
+             * @example DIAGONAL_DER
+             * @enum {string}
+             */
+            textura: "SOLIDO" | "DIAGONAL_DER" | "DIAGONAL_IZQ" | "CUADRICULA" | "PUNTOS" | "HORIZONTAL" | "VERTICAL" | "ROMBOS";
+            activo: boolean;
+            coordenadas: components["schemas"]["CoordenadaPinCuadrante"][];
+            geometry: {
+                /** @enum {string} */
+                type: "Polygon";
+                coordinates: number[][][];
+            } | {
+                /** @enum {string} */
+                type: "MultiPolygon";
+                coordinates: number[][][][];
+            } | unknown;
+            totalReferencias: number;
+            incidentesActivosCount: number;
+            creadoEn: string;
+            actualizadoEn: string;
+        };
+        CoordenadaPinCuadrante: {
+            latitud: number;
+            longitud: number;
+        };
+        CuadranteConfigResponse: {
+            message: string;
+            data: components["schemas"]["CuadranteConfigItem"];
+        };
+        CrearCuadranteInput: {
+            /** @example CUA_ISLA_TEJA */
+            codigo: string;
+            /** @example Cuadrante Isla Teja */
+            nombre: string;
+            direccion?: string | null;
+            descripcion?: string | null;
+            /**
+             * @default #1B6F7D
+             * @example #1B6F7D
+             */
+            color: string;
+            /**
+             * @description Textura/patrón SVG del cuadrante para accesibilidad visual (daltonismo).
+             * @default SOLIDO
+             * @example DIAGONAL_DER
+             * @enum {string}
+             */
+            textura: "SOLIDO" | "DIAGONAL_DER" | "DIAGONAL_IZQ" | "CUADRICULA" | "PUNTOS" | "HORIZONTAL" | "VERTICAL" | "ROMBOS";
+            /** @default true */
+            activo: boolean;
+            /** @description Lista ordenada de coordenadas (mínimo 4, sin límite máximo) que delimitan el cuadrante. */
+            coordenadas: components["schemas"]["CoordenadaPinCuadrante"][];
+        };
+        ActualizarCuadranteInput: {
+            codigo?: string;
+            nombre?: string;
+            direccion?: string | null;
+            descripcion?: string | null;
+            color?: string;
+            /**
+             * @description Textura/patrón SVG del cuadrante para accesibilidad visual (daltonismo).
+             * @example DIAGONAL_DER
+             * @enum {string}
+             */
+            textura?: "SOLIDO" | "DIAGONAL_DER" | "DIAGONAL_IZQ" | "CUADRICULA" | "PUNTOS" | "HORIZONTAL" | "VERTICAL" | "ROMBOS";
+            activo?: boolean;
+            coordenadas?: components["schemas"]["CoordenadaPinCuadrante"][] | null;
+        };
+        EliminarCuadranteResponse: {
+            message: string;
+            /** Format: uuid */
+            id: string;
         };
         ReportarLlegadaResponse: {
             /** @example Llegada a terreno reportada exitosamente. */
@@ -29934,9 +30879,9 @@ export interface components {
                  * Format: uuid
                  * @example 30000000-0000-4000-8000-000000000001
                  */
-                delegacionId: string | null;
-                /** @example Delegación Municipal Costa */
-                delegacionNombre: string | null;
+                cuadranteId: string | null;
+                /** @example Cuadrante Costa */
+                cuadranteNombre: string | null;
                 /**
                  * Format: uuid
                  * @example null

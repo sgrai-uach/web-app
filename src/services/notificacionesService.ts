@@ -152,7 +152,7 @@ export function mapearPrevencionAAlerta(
   const direccion =
     payload.evento?.direccionTexto ||
     payload.evento?.sector ||
-    payload.evento?.delegacionNombre ||
+    payload.evento?.cuadranteNombre ||
     'Comuna de Valdivia';
 
   return {
@@ -220,7 +220,7 @@ export async function procesarPrevencionActualizada(
         prioridad: payload.evento.prioridad ?? null,
         latitud: payload.evento.latitud ?? null,
         longitud: payload.evento.longitud ?? null,
-        delegacionNombre: payload.evento.delegacionNombre ?? null,
+        cuadranteNombre: payload.evento.cuadranteNombre ?? null,
       }
     : ((previa?.datosAdicionales?.eventoPrevencion ??
         baseMision.datosAdicionales?.eventoPrevencion) as
@@ -245,7 +245,7 @@ export async function procesarPrevencionActualizada(
     direccion:
       payload.evento?.direccionTexto ||
       payload.evento?.sector ||
-      payload.evento?.delegacionNombre
+      payload.evento?.cuadranteNombre
         ? baseMision.direccion
         : previa?.direccion || baseMision.direccion,
     prioridad:

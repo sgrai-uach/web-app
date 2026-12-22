@@ -298,7 +298,7 @@ export interface PuntoCriticoPrevencionLocal {
   prioridad?: string | null;
   latitud?: number | null;
   longitud?: number | null;
-  delegacionNombre?: string | null;
+  cuadranteNombre?: string | null;
 }
 
 export interface EventoPrevencionResumenLocal {
@@ -312,7 +312,7 @@ export interface EventoPrevencionResumenLocal {
   prioridad?: string | null;
   latitud?: number | null;
   longitud?: number | null;
-  delegacionNombre?: string | null;
+  cuadranteNombre?: string | null;
   fechaEstimadaFin?: string | null;
 }
 

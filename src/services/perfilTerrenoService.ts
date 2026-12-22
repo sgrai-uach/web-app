@@ -54,14 +54,14 @@ export async function registrarPatrullaEnHistorial(
   const index = historial.findIndex((item) => item.unidadId === usuario.unidadId);
 
   const estadoMomento = usuario.unidadActiva === true ? 'ACTIVA' : 'DESACTIVADA';
-  const delegacion = usuario.delegacionNombre || null;
+  const cuadrante = usuario.cuadranteNombre || null;
 
   if (index >= 0) {
     historial[index] = {
       ...historial[index],
       unidadId: usuario.unidadId,
       nombre: usuario.unidadNombre,
-      delegacion: delegacion || historial[index].delegacion,
+      cuadrante: cuadrante || historial[index].cuadrante,
       ultimaVezVisto: ahora,
       estadoAlMomento: estadoMomento,
     };
@@ -69,7 +69,7 @@ export async function registrarPatrullaEnHistorial(
     historial.unshift({
       unidadId: usuario.unidadId,
       nombre: usuario.unidadNombre,
-      delegacion,
+      cuadrante,
       tipoUnidad,
       fechaPrimerRegistro: ahora,
       ultimaVezVisto: ahora,

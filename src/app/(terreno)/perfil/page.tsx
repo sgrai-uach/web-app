@@ -81,7 +81,7 @@ export default function TerrenoPerfilPage() {
   const rutOperador = usuario?.rut || 'No informado';
   const emailOperador = usuario?.email || 'No informado';
   const rolTexto = formatRolLabel(usuario?.rolCodigo || usuario?.rolNombre);
-  const delegacionTexto = usuario?.delegacionNombre || 'Central Valdivia';
+  const cuadranteTexto = usuario?.cuadranteNombre || 'Central Valdivia';
   const tieneUnidad = tieneUnidadAsignada || Boolean(usuario?.unidadNombre);
   const unidadTexto = tieneUnidad && usuario?.unidadNombre
     ? usuario.unidadNombre
@@ -178,10 +178,10 @@ export default function TerrenoPerfilPage() {
           </div>
 
           <div className={styles.infoItem}>
-            <span className={styles.infoLabel}>Jurisdicción / Polígono</span>
+            <span className={styles.infoLabel}>Cuadrante territorial</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <MapPin size={16} color="var(--color-primary-teal)" aria-hidden="true" />
-              <span className={styles.infoValue}>{delegacionTexto}</span>
+              <span className={styles.infoValue}>{cuadranteTexto}</span>
             </div>
           </div>
         </div>
@@ -222,10 +222,10 @@ export default function TerrenoPerfilPage() {
                       {chipLabel}
                     </span>
                   </div>
-                  {item.delegacion && (
-                    <div className={styles.historyDelegacion}>
+                  {item.cuadrante && (
+                    <div className={styles.historyCuadrante}>
                       <MapPin size={13} aria-hidden="true" />
-                      <span>{item.delegacion}</span>
+                      <span>{item.cuadrante}</span>
                     </div>
                   )}
                   <div className={styles.historyDates}>

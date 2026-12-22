@@ -3,16 +3,37 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import type { CuadranteLimiteItem } from '@/services/cuadrantesService';
+import {
+  TEXTURAS_CUADRANTE_CONFIG,
+  asegurarDefsPatronesEnSvg,
+  calcularCentroidePoligono,
+  generarTooltipCuadrantePwaHtml,
+  normalizarColorCuadrante,
+  normalizarTexturaCuadrante,
+  obtenerPatternIdCuadrante,
+} from '@/lib/maps/cuadrantePatterns';
 
 interface MapaLeafletViewProps {
   latitud: number;
   longitud: number;
   titulo?: string;
+  cuadrantes?: CuadranteLimiteItem[];
+  mostrarCuadrantes?: boolean;
+  modoDaltonismo?: boolean;
 }
 
-export default function MapaLeafletView({ latitud, longitud, titulo }: MapaLeafletViewProps) {
+export default function MapaLeafletView({
+  latitud,
+  longitud,
+  titulo,
+  cuadrantes = [],
+  mostrarCuadrantes = true,
+  modoDaltonismo = false,
+}: MapaLeafletViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const cuadrantesLayerRef = useRef<L.LayerGroup | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -37,6 +58,12 @@ export default function MapaLeafletView({ latitud, longitud, titulo }: MapaLeafl
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap',
     }).addTo(map);
+
+    if (typeof map.createPane === 'function') {
+      const pane = map.createPane('cuadrantesPane');
+      if (pane) pane.style.zIndex = '350';
+    }
+    cuadrantesLayerRef.current = L.layerGroup().addTo(map);
 
     // Pin institucional de emergencia sin dependencias externas
     const customIcon = L.divIcon({
@@ -81,8 +108,99 @@ export default function MapaLeafletView({ latitud, longitud, titulo }: MapaLeafl
         mapRef.current.remove();
         mapRef.current = null;
       }
+      cuadrantesLayerRef.current = null;
     };
   }, [latitud, longitud, titulo]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = cuadrantesLayerRef.current;
+    if (!map || !layer) return;
+
+    layer.clearLayers();
+    if (!mostrarCuadrantes || cuadrantes.length === 0 || typeof L.geoJSON !== 'function') {
+      return;
+    }
+
+    const renderer =
+      typeof L.svg === 'function' ? L.svg({ padding: 0.5 }) : undefined;
+
+    const defs: Array<{
+      id: string;
+      color: string;
+      textura: ReturnType<typeof normalizarTexturaCuadrante>;
+    }> = [];
+
+    cuadrantes.forEach((cuadrante, index) => {
+      const geom = cuadrante.geometry as
+        | GeoJSON.Polygon
+        | GeoJSON.MultiPolygon
+        | null
+        | undefined;
+      if (!geom || !Array.isArray(geom.coordinates)) return;
+
+      const color = normalizarColorCuadrante(cuadrante.color, index);
+      const textura = normalizarTexturaCuadrante(cuadrante.textura, index);
+      const patternId = obtenerPatternIdCuadrante(cuadrante.codigo, textura, color);
+      const texturaCfg = TEXTURAS_CUADRANTE_CONFIG[textura];
+
+      defs.push({ id: patternId, color, textura });
+
+      const estiloBase: L.PathOptions = {
+        color,
+        weight: modoDaltonismo ? 3 : 2,
+        opacity: 0.9,
+        dashArray: modoDaltonismo ? texturaCfg.dashArray : undefined,
+        fillColor: `url(#${patternId})`,
+        fillOpacity: 1,
+        renderer,
+      };
+
+      const feature: GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon> = {
+        type: 'Feature',
+        properties: { id: cuadrante.id, codigo: cuadrante.codigo, nombre: cuadrante.nombre },
+        geometry: geom,
+      };
+
+      const tooltipHtml = generarTooltipCuadrantePwaHtml(cuadrante, modoDaltonismo, index);
+
+      try {
+        const geoLayer = L.geoJSON(feature, {
+          pane: map.getPane?.('cuadrantesPane') ? 'cuadrantesPane' : undefined,
+          style: () => estiloBase,
+          onEachFeature: (_feat, polyLayer) => {
+            if (typeof polyLayer.bindTooltip === 'function') {
+              polyLayer.bindTooltip(tooltipHtml, {
+                sticky: true,
+                direction: 'top',
+                opacity: 0.96,
+              });
+            }
+          },
+        });
+        geoLayer.addTo(layer);
+
+        if (modoDaltonismo) {
+          const centroide = calcularCentroidePoligono(cuadrante.geometry);
+          if (centroide) {
+            const labelIcon = L.divIcon({
+              className: 'cuadrante-daltonismo-label',
+              html: `<div style="background:rgba(255,255,255,0.92);border:1px solid ${color};padding:2px 5px;font-size:10px;font-weight:700;color:#24272B;white-space:nowrap;">${cuadrante.nombre}</div>`,
+              iconSize: [0, 0],
+            });
+            L.marker(centroide, { icon: labelIcon, interactive: false }).addTo(layer);
+          }
+        }
+      } catch {
+        // Ignorar geometría inválida
+      }
+    });
+
+    const svgEl = map
+      .getContainer?.()
+      ?.querySelector<SVGElement>('svg.leaflet-zoom-animated');
+    asegurarDefsPatronesEnSvg(svgEl, defs, modoDaltonismo);
+  }, [cuadrantes, mostrarCuadrantes, modoDaltonismo]);
 
   return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />;
 }

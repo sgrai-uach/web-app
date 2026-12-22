@@ -31,5 +31,5 @@ export interface HistorialUnidadOperador {
   fechaPrimerRegistro: string;
   ultimaVezVisto: string;
   estadoAlMomento: 'ACTIVA' | 'DESACTIVADA';
-  delegacion?: string | null;
+  cuadrante?: string | null;
 }

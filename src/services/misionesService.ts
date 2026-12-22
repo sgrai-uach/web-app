@@ -778,7 +778,7 @@ export async function sincronizarMisiones(filtros?: FiltrosMisiones): Promise<Mi
             eventoPrevencionPrevio?.sector ||
             (typeof itemPrevencion?.nombre === 'string' ? itemPrevencion.nombre : '') ||
             item.descripcion ||
-            (item.delegacionNombre ? `Sector ${item.delegacionNombre}` : 'Valdivia'),
+            (item.cuadranteNombre ? `Sector ${item.cuadranteNombre}` : 'Valdivia'),
           ...(coordenadasItem ? { coordenadas: coordenadasItem } : {}),
           prioridad:
             mantenerOptimista && previa?.prioridad ? previa.prioridad : item.prioridad,
@@ -1080,7 +1080,7 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           prioridad: detalleEvento.prioridad,
           latitud: detalleEvento.latitud,
           longitud: detalleEvento.longitud,
-          delegacionNombre: detalleEvento.delegacion?.nombre ?? d.prevencion?.delegacionNombre ?? null,
+          cuadranteNombre: detalleEvento.cuadrante?.nombre ?? d.prevencion?.cuadranteNombre ?? null,
           fechaEstimadaFin: detalleEvento.fechaEstimadaFin ?? null,
         }
         : eventoPrevencionPrevio;
@@ -1096,8 +1096,8 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
             prioridad: detalleEvento.puntoCritico.prioridad,
             latitud: detalleEvento.puntoCritico.latitud,
             longitud: detalleEvento.puntoCritico.longitud,
-            delegacionNombre:
-              d.prevencion?.delegacionNombre ?? detalleEvento.delegacion?.nombre ?? null,
+            cuadranteNombre:
+              d.prevencion?.cuadranteNombre ?? detalleEvento.cuadrante?.nombre ?? null,
           }
           : d.prevencion
             ? {
@@ -1107,7 +1107,7 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
               descripcion: d.prevencion.descripcion,
               latitud: d.prevencion.latitud,
               longitud: d.prevencion.longitud,
-              delegacionNombre: d.prevencion.delegacionNombre,
+              cuadranteNombre: d.prevencion.cuadranteNombre,
             }
             : (datosPrevios.puntoCritico as PuntoCriticoPrevencionLocal | undefined);
 
@@ -1191,10 +1191,10 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
         eventoPrevencionFinal?.direccionTexto ||
         eventoPrevencionFinal?.sector ||
         (d.prevencion
-          ? [d.prevencion.nombre, d.prevencion.delegacionNombre].filter(Boolean).join(' — ')
+          ? [d.prevencion.nombre, d.prevencion.cuadranteNombre].filter(Boolean).join(' — ')
           : '') ||
         (puntoCriticoFinal
-          ? [puntoCriticoFinal.nombre, puntoCriticoFinal.delegacionNombre]
+          ? [puntoCriticoFinal.nombre, puntoCriticoFinal.cuadranteNombre]
             .filter(Boolean)
             .join(' — ')
           : '');

@@ -37,7 +37,7 @@ export interface PrevencionActualizadaPayload {
     prioridad?: string;
     latitud?: number | null;
     longitud?: number | null;
-    delegacionNombre?: string | null;
+    cuadranteNombre?: string | null;
   };
   mision?: {
     id: string;
