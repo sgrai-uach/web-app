@@ -19,8 +19,8 @@
   min-height: 56px;
   padding: var(--space-3, 12px) var(--space-4, 16px);
   background-color: var(--color-white, #ffffff);
-  border: 2px solid var(--color-primary-teal, #1b6f7d);
-  border-left: 6px solid var(--color-primary-teal, #1b6f7d);
+  border: 2px solid var(--color-primary-teal, #2D5E6E);
+  border-left: 6px solid var(--color-primary-teal, #2D5E6E);
   border-radius: var(--radius-none, 0px);
   cursor: pointer;
   user-select: none;

@@ -17,7 +17,7 @@
   justify-content: center;
   gap: var(--space-2, 8px);
   padding: 8px 14px;
-  min-height: 40px;
+  min-height: var(--touch-target-min, 48px);
   font-family: var(--font-family-base);
   font-size: 0.875rem;
   font-weight: var(--font-weight-semibold);
@@ -47,8 +47,8 @@
 }
 
 .chipActive {
-  background-color: var(--color-primary-teal, #1B6F7D) !important;
-  border-color: var(--color-primary-teal, #1B6F7D) !important;
+  background-color: var(--color-primary-teal, #2D5E6E) !important;
+  border-color: var(--color-primary-teal, #2D5E6E) !important;
   color: var(--color-white, #FFFFFF) !important;
 }
 

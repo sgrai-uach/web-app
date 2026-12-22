@@ -7,7 +7,13 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Heading } from '@/components/ui/Heading';
 import { Input } from '@/components/ui/Input';
-import { validarRutChileno, formatearRut, normalizarRut } from '@/lib/validations/rut';
+import { MunicipalBrand } from '@/components/common/MunicipalBrand';
+import {
+  validarRutChileno,
+  formatearRut,
+  formatearIdentificadorLoginEnVivo,
+  normalizarRut,
+} from '@/lib/validations/rut';
 import { UNIFIED_LOGIN_PATH } from '@/proxy';
 import { esReturnUrlSeguro } from '@/lib/utils/jwtVerifyEdge';
 import styles from './LoginPage.module.css';
@@ -82,7 +88,7 @@ export default function LoginRedirectPage() {
 
     if (!esEmail) {
       if (!validarRutChileno(limpio)) {
-        setErrorLocal('El formato de RUT ingresado no es válido (ej: 12.345.678-5 o 1-9).');
+        setErrorLocal('El formato de RUT ingresado no es válido (ej: 12.345.678-5).');
         return;
       }
       identificadorFinal = normalizarRut(limpio);
@@ -121,9 +127,12 @@ export default function LoginRedirectPage() {
       <main className={styles.mainContent}>
         <div className={styles.card}>
           <div className={styles.cardHeaderBanner}>
-            <span className={styles.brandTitle}>SGRAI</span>
-            <span className={styles.brandDivider}>|</span>
-            <span className={styles.brandSubtitle}>DGRD VALDIVIA</span>
+            <MunicipalBrand variant="vertical-white" size="xs" />
+            <div className={styles.brandTextGroup}>
+              <span className={styles.brandTitle}>SGRAI</span>
+              <span className={styles.brandDivider}>|</span>
+              <span className={styles.brandSubtitle}>DGRD VALDIVIA</span>
+            </div>
           </div>
           <div className={styles.cardBody}>
             <Heading
@@ -169,7 +178,10 @@ export default function LoginRedirectPage() {
                 label="Identificador"
                 placeholder="Correo o RUT con dígito verificador"
                 value={identificador}
-                onChange={(e) => setIdentificador(e.target.value)}
+                onChange={(e) => {
+                  setIdentificador(formatearIdentificadorLoginEnVivo(e.target.value));
+                  if (errorLocal) setErrorLocal(null);
+                }}
                 onBlur={handleIdentificadorBlur}
                 disabled={procesando || cargando}
                 requiredIndicator

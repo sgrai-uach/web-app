@@ -52,7 +52,7 @@
   margin: 0;
   font-size: 0.8125rem;
   font-weight: 800;
-  color: var(--color-primary-teal-dark, #14505a);
+  color: var(--color-primary-teal-dark, #1F4552);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   display: flex;
@@ -83,7 +83,7 @@
 .resumenTitulo {
   font-size: 0.8125rem;
   font-weight: 800;
-  color: var(--color-primary-teal-dark, #14505a);
+  color: var(--color-primary-teal-dark, #1F4552);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   display: flex;
@@ -120,7 +120,7 @@
   margin-top: 4px;
   padding: var(--space-2, 8px);
   background-color: var(--color-white, #ffffff);
-  border-left: 3px solid var(--color-primary-teal, #1b6f7d);
+  border-left: 3px solid var(--color-primary-teal, #2D5E6E);
   font-size: 0.8125rem;
   color: var(--color-text-dark, #2b2b2b);
   word-break: break-word;
@@ -180,8 +180,8 @@
 }
 
 .switchBtnActive {
-  background-color: var(--color-primary-teal-dark, #14505a);
-  border-color: var(--color-primary-teal-dark, #14505a);
+  background-color: var(--color-primary-teal-dark, #1F4552);
+  border-color: var(--color-primary-teal-dark, #1F4552);
   color: var(--color-white, #ffffff);
 }
 
@@ -243,7 +243,7 @@
   text-align: center;
   font-size: 1.125rem;
   font-weight: 800;
-  color: var(--color-primary-teal-dark, #14505a);
+  color: var(--color-primary-teal-dark, #1F4552);
   background-color: var(--color-white, #ffffff);
   border: 1px solid var(--color-border, #d1d5db);
   border-radius: var(--radius-none, 0px);
@@ -272,8 +272,8 @@
 }
 
 .presetBtnActive {
-  background-color: var(--color-primary-teal-dark, #14505a);
-  border-color: var(--color-primary-teal-dark, #14505a);
+  background-color: var(--color-primary-teal-dark, #1F4552);
+  border-color: var(--color-primary-teal-dark, #1F4552);
   color: var(--color-white, #ffffff);
 }
 
@@ -283,8 +283,8 @@
   gap: var(--space-2, 8px);
   padding: var(--space-2, 8px) var(--space-3, 12px);
   background-color: var(--color-info-bg, #e0f2f1);
-  color: var(--color-primary-teal-dark, #14505a);
-  border-left: 4px solid var(--color-primary-teal, #1b6f7d);
+  color: var(--color-primary-teal-dark, #1F4552);
+  border-left: 4px solid var(--color-primary-teal, #2D5E6E);
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.4;

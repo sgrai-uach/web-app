@@ -184,15 +184,17 @@ export function generarTooltipCuadrantePwaHtml(
   const texturaCfg = TEXTURAS_CUADRANTE_CONFIG[textura];
   const swatch = `<svg width="16" height="16" viewBox="0 0 12 12" style="display:inline-block;vertical-align:middle;border:1px solid ${escapeAttr(color)};flex-shrink:0;" aria-hidden="true">${construirContenidoSvgPattern(textura, color, 0.9)}</svg>`;
 
+  const daltonismoHtml = modoDaltonismo
+    ? `<div style="font-size:10px;color:#5F676E;margin-top:2px;">${escapeHtml(texturaCfg.etiqueta)}</div>`
+    : '';
+
   return `
     <div style="font-family:var(--font-noto-sans,sans-serif);font-size:12px;line-height:1.35;min-width:130px;">
       <div style="display:flex;align-items:center;gap:6px;">
         ${swatch}
         <strong style="color:#24272B;">${escapeHtml(cuadrante.nombre)}</strong>
       </div>
-      <div style="font-size:10px;color:#5F676E;margin-top:2px;">
-        ${escapeHtml(cuadrante.codigo)}${modoDaltonismo ? ` · ${escapeHtml(texturaCfg.etiqueta)}` : ''}
-      </div>
+      ${daltonismoHtml}
     </div>
   `;
 }

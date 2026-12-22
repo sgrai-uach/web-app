@@ -45,11 +45,11 @@
 
 .syncing {
   background-color: var(--color-info-bg, #E0F2F1);
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
   border-color: var(--color-info-border, #B2DFDB);
 }
 .syncing .dot {
-  background-color: var(--color-accent-mint, #4FAE9B);
+  background-color: var(--color-accent-mint, #2E7D6B);
   animation: pulseSync 1.2s infinite ease-in-out;
 }
 

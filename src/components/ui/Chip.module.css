@@ -27,7 +27,7 @@
 }
 
 .interactive:focus-visible {
-  outline: 2px solid var(--color-primary-teal, #1B6F7D);
+  outline: 2px solid var(--color-primary-teal, #2D5E6E);
   outline-offset: 1px;
 }
 
@@ -53,14 +53,14 @@
 /* Variantes semánticas unificadas (web y web-app) */
 .neutral {
   background-color: var(--color-bg-light, #ECEFF3);
-  color: var(--color-charcoal, #3B3F45);
+  color: var(--color-charcoal, #3B3C43);
   border-color: #CBD5E1;
 }
 
 .info {
   background-color: var(--color-info-bg, #E0F2F1);
-  color: var(--color-primary-teal-dark, #14505A);
-  border-color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal-dark, #1F4552);
+  border-color: var(--color-primary-teal, #2D5E6E);
 }
 
 .success {
@@ -83,13 +83,13 @@
 
 .teal {
   background-color: var(--color-info-bg, #E0F2F1);
-  color: var(--color-primary-teal, #1B6F7D);
-  border-color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
+  border-color: var(--color-primary-teal, #2D5E6E);
 }
 
 .solidTeal {
-  background-color: var(--color-primary-teal, #1B6F7D);
+  background-color: var(--color-primary-teal, #2D5E6E);
   color: var(--color-white, #FFFFFF);
-  border-color: var(--color-primary-teal-dark, #14505A);
+  border-color: var(--color-primary-teal-dark, #1F4552);
 }
 

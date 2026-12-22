@@ -75,8 +75,8 @@
   gap: var(--space-2, 8px);
   padding: var(--space-3, 12px);
   background-color: var(--color-info-bg, #e0f2f1);
-  color: var(--color-primary-teal, #1b6f7d);
-  border-left: 4px solid var(--color-primary-teal, #1b6f7d);
+  color: var(--color-primary-teal, #2D5E6E);
+  border-left: 4px solid var(--color-primary-teal, #2D5E6E);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;

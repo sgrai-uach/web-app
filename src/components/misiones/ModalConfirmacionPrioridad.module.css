@@ -6,6 +6,6 @@
 }
 
 .transitionArrow {
-  color: var(--color-primary-teal, #1b6f7d);
+  color: var(--color-primary-teal, #2D5E6E);
   flex-shrink: 0;
 }

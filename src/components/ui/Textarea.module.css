@@ -8,7 +8,7 @@
   display: block;
   font-weight: 700;
   font-size: var(--font-size-sm, 13px);
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
   margin-bottom: var(--space-1, 4px);
 }
 
@@ -24,7 +24,7 @@
   line-height: 1.45;
   background-color: var(--color-white, #FFFFFF);
   color: var(--color-text-dark, #2B2B2B);
-  border: 1px solid var(--border-color-dark, #3B3F45);
+  border: 1px solid var(--border-color-dark, #3B3C43);
   border-radius: var(--radius-none, 0px);
   font-family: inherit;
   font-size: var(--font-size-md, 16px);
@@ -39,7 +39,7 @@
 }
 
 .textarea:focus {
-  outline: 2px solid var(--color-primary-teal, #1B6F7D);
+  outline: 2px solid var(--color-primary-teal, #2D5E6E);
   outline-offset: 1px;
 }
 

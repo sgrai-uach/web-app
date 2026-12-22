@@ -108,3 +108,24 @@ export function formatearRutVisual(rut: string | null | undefined): string {
   if (!trimmed || trimmed.includes('*')) return trimmed;
   return formatearRut(trimmed, true);
 }
+
+/**
+ * Formatea un RUT en tiempo real mientras el usuario escribe en un input.
+ */
+export function formatearRutEnVivo(valor: string): string {
+  const limpio = valor.replace(/[^0-9kK]/g, '').toUpperCase();
+  if (!limpio) return '';
+  return formatearRut(limpio, true);
+}
+
+/**
+ * Formatea un identificador de acceso (Correo o RUT) en vivo:
+ * solo aplica formato RUT si comienza con dígito y no contiene caracteres de correo.
+ */
+export function formatearIdentificadorLoginEnVivo(valor: string): string {
+  if (!valor) return '';
+  if (!/^[0-9]/.test(valor) || /[^0-9kK.\-\s]/.test(valor)) {
+    return valor;
+  }
+  return formatearRutEnVivo(valor);
+}

@@ -79,7 +79,7 @@
 }
 
 .clickable:focus-visible {
-  outline: 2px solid var(--color-primary-teal, #1B6F7D);
+  outline: 2px solid var(--color-primary-teal, #2D5E6E);
   outline-offset: 2px;
 }
 
@@ -160,6 +160,6 @@
 }
 
 .retryButton:focus-visible {
-  outline: 2px solid var(--color-primary-teal, #1B6F7D);
+  outline: 2px solid var(--color-primary-teal, #2D5E6E);
   outline-offset: 2px;
 }

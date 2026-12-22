@@ -1,8 +1,8 @@
 .banner {
-  background-color: var(--color-primary-teal-dark, #14505A);
+  background-color: var(--color-primary-teal-dark, #1F4552);
   color: var(--color-text-light, #FFFFFF);
   padding: var(--space-4, 16px);
-  border-left: 6px solid var(--color-accent-mint, #4FAE9B);
+  border-left: 6px solid var(--color-accent-mint, #2E7D6B);
   border-radius: var(--radius-none, 0px);
   width: 100%;
 }
@@ -16,7 +16,8 @@
 
 .greetingArea {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3, 12px);
 }
 
 .heading {
@@ -37,8 +38,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: var(--color-accent-mint, #4FAE9B);
-  color: var(--color-charcoal-dark, #24272B);
+  background-color: var(--color-brand-green, #A0D0AD);
+  color: var(--color-charcoal-dark, #24252A);
   padding: 6px 12px;
   font-size: 0.75rem;
   font-weight: 700;

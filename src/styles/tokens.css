@@ -1,23 +1,29 @@
 /* ==========================================================================
    Tokens de diseño — SGRAI PWA (Municipalidad de Valdivia)
-   Referencia: GEMINI.md § 4 / docs/design/design-system.md
+   Referencia: AGENTS.md § 3 y Manual de Marca I. Municipalidad de Valdivia 2021
    ========================================================================== */
 
 :root {
   /* ==========================================================================
-     1. PALETA INSTITUCIONAL
+     1. PALETA INSTITUCIONAL (Manual de Marca 2021 + Contraste WCAG AA/AAA)
      ========================================================================== */
+  /* Marca Oficial 2021 */
+  --color-brand-green: #A0D0AD;         /* Pantone 345 CP */
+  --color-brand-gray: #3B3C43;          /* Pantone Cool Gray 11 CP */
+  --color-brand-coral: #F39772;         /* Pantone 1635 CP */
+  --color-brand-petrol: #2D5E6E;        /* Complementario digital oficial */
+
   /* Primarios */
-  --color-primary-teal: #1B6F7D;
-  --color-primary-teal-dark: #14505A;
+  --color-primary-teal: #2D5E6E;
+  --color-primary-teal-dark: #1F4552;
 
   /* Acentos */
-  --color-accent-mint: #4FAE9B;
-  --color-sage: #A9CBA4;
+  --color-accent-mint: #2E7D6B;         /* Verde digital rango web (contraste >= 4.9:1 con blanco) */
+  --color-sage: #A0D0AD;                /* Pantone 345 CP */
 
   /* Neutros */
-  --color-charcoal: #3B3F45;
-  --color-charcoal-dark: #24272B;
+  --color-charcoal: #3B3C43;            /* Pantone Cool Gray 11 CP */
+  --color-charcoal-dark: #24252A;       /* Derivado oscuro de Cool Gray 11 CP */
   --color-bg-light: #ECEFF3;
   --color-white: #FFFFFF;
 
@@ -47,10 +53,10 @@
   --color-info-border: #B2DFDB;
 
   /* ==========================================================================
-     3. TIPOGRAFÍA (Fuente institucional: Noto Sans)
+     3. TIPOGRAFÍA (Cuerpo: Noto Sans · Encabezados: Plus Jakarta Sans)
      ========================================================================== */
   --font-family-base: var(--font-noto-sans), 'Noto Sans', system-ui, -apple-system, sans-serif;
-  --font-family-heading: var(--font-noto-sans), 'Noto Sans', system-ui, -apple-system, sans-serif;
+  --font-family-heading: var(--font-plus-jakarta-sans), var(--font-noto-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 
   /* Escala de Tamaños */
   --font-size-xs: 0.75rem;    /* 12px */
@@ -101,14 +107,14 @@
 
   --border-color-neutral: #DFE3E8;
   --border-color-neutral-dark: #CCD2D9;
-  --border-color-dark: #3B3F45;
+  --border-color-dark: #3B3C43;
 
   /* ==========================================================================
-     6. ELEVACIÓN Y SOMBRAS (Diseño plano: contrastes por color)
+     6. ELEVACIÓN Y SOMBRAS (Diseño plano estricto: contrastes por color)
      ========================================================================== */
   --shadow-none: none;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-sm: none;
+  --shadow-md: none;
 
   /* ==========================================================================
      7. Z-INDEX

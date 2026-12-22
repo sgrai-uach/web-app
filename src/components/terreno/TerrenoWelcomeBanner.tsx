@@ -3,6 +3,8 @@
 import React from 'react';
 import { Compass, HardHat } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { Heading } from '@/components/ui/Heading';
+import { MunicipalBrand } from '@/components/common/MunicipalBrand';
 import { formatRolLabel } from '@/lib/utils/labels';
 import styles from './TerrenoWelcomeBanner.module.css';
 
@@ -32,7 +34,10 @@ export function TerrenoWelcomeBanner() {
     <section className={styles.banner} aria-label="Bienvenida del operador de terreno">
       <div className={styles.content}>
         <div className={styles.greetingArea}>
-          <h1 className={styles.heading}>Bienvenido/a, {nombreOperador}</h1>
+          <MunicipalBrand variant="vertical-white" size="xs" />
+          <Heading as="h1" variant="h2" color="white" noMargin className={styles.heading}>
+            Bienvenido/a, {nombreOperador}
+          </Heading>
         </div>
 
         <div className={styles.metaArea}>

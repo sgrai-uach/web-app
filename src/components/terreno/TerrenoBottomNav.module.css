@@ -4,8 +4,8 @@
   left: 0;
   right: 0;
   z-index: var(--z-sticky, 100);
-  background-color: var(--color-charcoal-dark, #24272B);
-  border-top: 2px solid var(--color-accent-mint, #4FAE9B);
+  background-color: var(--color-charcoal-dark, #24252A);
+  border-top: 2px solid var(--color-accent-mint, #2E7D6B);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -77,7 +77,7 @@
 
 .navLink:focus-visible,
 .navButton:focus-visible {
-  outline: 2px solid var(--color-accent-mint, #4FAE9B);
+  outline: 2px solid var(--color-accent-mint, #2E7D6B);
   outline-offset: -2px;
   text-decoration: none !important;
 }
@@ -86,9 +86,9 @@
 .navLinkActive:hover,
 .navLinkActive:focus,
 .navLinkActive:active {
-  background-color: var(--color-primary-teal-dark, #14505A);
+  background-color: var(--color-primary-teal-dark, #1F4552);
   color: var(--color-white, #FFFFFF) !important;
-  border-top-color: var(--color-accent-mint, #4FAE9B) !important;
+  border-top-color: var(--color-accent-mint, #2E7D6B) !important;
   text-decoration: none !important;
 }
 

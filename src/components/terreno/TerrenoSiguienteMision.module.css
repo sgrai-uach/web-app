@@ -29,7 +29,7 @@
 .compactCard {
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--color-border, #CBD5E1);
-  border-left: 4px solid var(--color-primary-teal, #1B6F7D);
+  border-left: 4px solid var(--color-primary-teal, #2D5E6E);
   border-radius: 0;
   padding: var(--space-3, 12px) var(--space-4, 16px);
   display: flex;
@@ -78,7 +78,7 @@
   font-family: var(--font-family-heading);
   font-weight: 800;
   font-size: 0.9375rem;
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
 }
 
 .priorityChip {
@@ -135,14 +135,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
   flex-shrink: 0;
 }
 
 .emptyCard {
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--color-border, #CBD5E1);
-  border-left: 4px solid var(--color-primary-teal, #1B6F7D);
+  border-left: 4px solid var(--color-primary-teal, #2D5E6E);
   border-radius: 0;
   padding: var(--space-4, 16px);
   display: flex;

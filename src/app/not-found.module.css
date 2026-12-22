@@ -14,7 +14,7 @@
   max-width: 440px;
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--color-border, #CBD5E1);
-  border-left: 6px solid var(--color-primary-teal, #1B6F7D);
+  border-left: 6px solid var(--color-primary-teal, #2D5E6E);
   border-radius: 0;
   padding: var(--space-6, 24px) var(--space-5, 20px);
   display: flex;
@@ -27,7 +27,7 @@
   width: 56px;
   height: 56px;
   background-color: var(--color-info-bg, #E0F2F1);
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -39,7 +39,7 @@
   font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
   background-color: var(--color-bg-light, #ECEFF3);
   padding: 4px 10px;
   border: 1px solid var(--color-border, #CBD5E1);

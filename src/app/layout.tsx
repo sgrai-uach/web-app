@@ -6,10 +6,43 @@ import { AuthProvider } from '@/context/AuthContext';
 import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
 
 /**
- * Noto Sans auto-alojada (next/font/local).
+ * Noto Sans y Plus Jakarta Sans auto-alojadas (next/font/local).
  * Evita la descarga de Google Fonts durante el build en CI/Docker, que provoca el
  * error "An error occurred in next/font" cuando no hay salida a Internet.
  */
+const plusJakartaSans = localFont({
+  src: [
+    {
+      path: '../fonts/plus-jakarta-sans/PlusJakartaSans-Latin-400.woff2',
+      weight: '400',
+      style: 'normal',
+    },
+    {
+      path: '../fonts/plus-jakarta-sans/PlusJakartaSans-Latin-500.woff2',
+      weight: '500',
+      style: 'normal',
+    },
+    {
+      path: '../fonts/plus-jakarta-sans/PlusJakartaSans-Latin-600.woff2',
+      weight: '600',
+      style: 'normal',
+    },
+    {
+      path: '../fonts/plus-jakarta-sans/PlusJakartaSans-Latin-700.woff2',
+      weight: '700',
+      style: 'normal',
+    },
+    {
+      path: '../fonts/plus-jakarta-sans/PlusJakartaSans-Latin-800.woff2',
+      weight: '800',
+      style: 'normal',
+    },
+  ],
+  variable: '--font-plus-jakarta-sans',
+  display: 'swap',
+  fallback: ['system-ui', 'arial', 'sans-serif'],
+});
+
 const notoSans = localFont({
   src: [
     {
@@ -44,7 +77,7 @@ const notoSans = localFont({
 });
 
 export const viewport: Viewport = {
-  themeColor: '#14505A',
+  themeColor: '#3B3C43',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -87,7 +120,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es-CL" className={notoSans.variable}>
+    <html lang="es-CL" className={`${notoSans.variable} ${plusJakartaSans.variable}`}>
       <body className={notoSans.className}>
         <AuthProvider>
           <ToastProvider>{children}</ToastProvider>
