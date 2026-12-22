@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { formatearRut, validarRutChileno } from './rut';
+import { normalizarRut, validarRutChileno } from './rut';
+import {
+  normalizarTelefonoParaEnvio,
+  validarTelefonoChileno,
+} from './telefono';
 import type {
   EvaluacionTerrenoPrioridadForm,
   FamiliaAfectadaItem,
@@ -419,14 +423,17 @@ export const familiaAfectadaSchema = z
       .trim()
       .max(50, 'El teléfono de contacto no puede superar 50 caracteres.')
       .optional()
-      .default(''),
+      .default('')
+      .transform((val) =>
+        val && validarTelefonoChileno(val) ? normalizarTelefonoParaEnvio(val) : val
+      ),
     contactoRut: z
       .string()
       .trim()
       .max(20, 'El RUT de contacto no puede superar 20 caracteres.')
       .optional()
       .default('')
-      .transform((val) => (val && validarRutChileno(val) ? formatearRut(val, false) : val)),
+      .transform((val) => (val && validarRutChileno(val) ? normalizarRut(val) : val)),
     integrantes: z.array(integranteFamiliaSchema).max(MAX_INTEGRANTES_SINCRONIZADOS).optional(),
   })
   .superRefine((data, ctx) => {
@@ -460,6 +467,17 @@ export const familiaAfectadaSchema = z
         code: z.ZodIssueCode.custom,
         message: 'El RUT preliminar ingresado no es válido.',
         path: ['contactoRut'],
+      });
+    }
+    if (
+      data.contactoTelefono &&
+      data.contactoTelefono.trim().length > 0 &&
+      !validarTelefonoChileno(data.contactoTelefono)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'El teléfono preliminar debe ser un número chileno válido (ej. +56912345678).',
+        path: ['contactoTelefono'],
       });
     }
   });
@@ -533,9 +551,16 @@ export function validarCoherenciaFamiliaTerreno(
   if ((fam.contactoTelefono?.trim().length ?? 0) > 50) {
     errores.contactoTelefono =
       'El teléfono de contacto no puede superar 50 caracteres.';
-  } else if (contactoObligatorio && (fam.contactoTelefono?.trim().length ?? 0) < 7) {
+  } else if (contactoObligatorio && !(fam.contactoTelefono?.trim())) {
     errores.contactoTelefono =
-      'El teléfono de contacto preliminar es obligatorio (mínimo 7 caracteres).';
+      'El teléfono de contacto preliminar es obligatorio (ej. +56 9 1234 5678).';
+  } else if (
+    fam.contactoTelefono &&
+    fam.contactoTelefono.trim().length > 0 &&
+    !validarTelefonoChileno(fam.contactoTelefono)
+  ) {
+    errores.contactoTelefono =
+      'El teléfono preliminar debe ser un número chileno válido (ej. +56 9 1234 5678).';
   }
   if ((fam.contactoRut?.trim().length ?? 0) > 20) {
     errores.contactoRut =
@@ -580,11 +605,11 @@ export function validarFamiliasRequerimientoSocial(
         message: `Familia #${idx + 1}: el nombre de contacto preliminar es obligatorio (mínimo 2 caracteres).`,
       });
     }
-    if ((fam.contactoTelefono?.trim().length ?? 0) < 7) {
+    if (!fam.contactoTelefono || !validarTelefonoChileno(fam.contactoTelefono)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['familias', idx, 'contactoTelefono'],
-        message: `Familia #${idx + 1}: el teléfono de contacto preliminar es obligatorio (mínimo 7 caracteres).`,
+        message: `Familia #${idx + 1}: el teléfono de contacto preliminar es obligatorio y debe ser un número chileno válido (ej. +56912345678).`,
       });
     }
     if (fam.contactoRut && fam.contactoRut.trim().length > 0 && !validarRutChileno(fam.contactoRut)) {

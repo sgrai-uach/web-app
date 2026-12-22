@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { formatearRut } from '@/lib/validations/rut';
 import {
   Users,
   Baby,
@@ -593,7 +594,7 @@ export function FamiliasTerrenoSection({
                         type="tel"
                         maxLength={50}
                         className={styles.contactoInput}
-                        placeholder="Ej: +56912345678"
+                        placeholder="Ej: +56 9 1234 5678"
                         value={fam.contactoTelefono || ''}
                         disabled={disabled}
                         onChange={(e) =>
@@ -625,7 +626,9 @@ export function FamiliasTerrenoSection({
                         value={fam.contactoRut || ''}
                         disabled={disabled}
                         onChange={(e) =>
-                          actualizarFamilia(fam.id, { contactoRut: e.target.value })
+                          actualizarFamilia(fam.id, {
+                            contactoRut: formatearRut(e.target.value, true),
+                          })
                         }
                       />
                       {errores.contactoRut && (

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { formatearRutVisual } from '@/lib/validations/rut';
 import {
   User,
   Shield,
@@ -78,7 +79,7 @@ export default function TerrenoPerfilPage() {
   }, [usuario, esCuadrilla, tieneUnidadAsignada]);
 
   const nombreOperador = usuario?.nombre || 'Operador de Terreno';
-  const rutOperador = usuario?.rut || 'No informado';
+  const rutOperador = usuario?.rut ? formatearRutVisual(usuario.rut) : 'No informado';
   const emailOperador = usuario?.email || 'No informado';
   const rolTexto = formatRolLabel(usuario?.rolCodigo || usuario?.rolNombre);
   const cuadranteTexto = usuario?.cuadranteNombre || 'Central Valdivia';

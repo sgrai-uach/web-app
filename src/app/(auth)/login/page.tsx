@@ -7,7 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Heading } from '@/components/ui/Heading';
 import { Input } from '@/components/ui/Input';
-import { validarRutChileno, formatearRut } from '@/lib/validations/rut';
+import { validarRutChileno, formatearRut, normalizarRut } from '@/lib/validations/rut';
 import { UNIFIED_LOGIN_PATH } from '@/proxy';
 import { esReturnUrlSeguro } from '@/lib/utils/jwtVerifyEdge';
 import styles from './LoginPage.module.css';
@@ -57,7 +57,7 @@ export default function LoginRedirectPage() {
   const handleIdentificadorBlur = () => {
     const trimmed = identificador.trim();
     if (trimmed && !trimmed.includes('@') && /^[0-9kK.-]+$/.test(trimmed)) {
-      setIdentificador(formatearRut(trimmed));
+      setIdentificador(formatearRut(trimmed, true));
     }
   };
 
@@ -81,12 +81,11 @@ export default function LoginRedirectPage() {
     let identificadorFinal = limpio;
 
     if (!esEmail) {
-      const soloDigitos = limpio.replace(/[^0-9kK]/g, '');
-      if (!validarRutChileno(limpio) && !validarRutChileno(soloDigitos)) {
-        setErrorLocal('El formato de RUT ingresado no es válido (ej: 12.345.678-K).');
+      if (!validarRutChileno(limpio)) {
+        setErrorLocal('El formato de RUT ingresado no es válido (ej: 12.345.678-5 o 1-9).');
         return;
       }
-      identificadorFinal = formatearRut(limpio);
+      identificadorFinal = normalizarRut(limpio);
     }
 
     setProcesando(true);

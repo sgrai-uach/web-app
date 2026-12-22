@@ -17,6 +17,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { CargaEvidenciaCard } from './CargaEvidenciaCard';
+import { formatearTelefonoVisual } from '@/lib/validations/telefono';
 import { FamiliasTerrenoSection } from './FamiliasTerrenoSection';
 import { ModalConfirmacionReporteCierre } from './ModalConfirmacionReporteCierre';
 import {
@@ -500,7 +501,7 @@ export function EvaluacionReporteCierreCard({
                             {fam.referencia ? ` (${fam.referencia})` : ''}:{' '}
                             {fam.nucleoFamiliarTotal} integrante(s)
                             {fam.contactoNombre
-                              ? ` · Contacto: ${fam.contactoNombre}${fam.contactoTelefono ? ` (${fam.contactoTelefono})` : ''}`
+                              ? ` · Contacto: ${fam.contactoNombre}${fam.contactoTelefono ? ` (${formatearTelefonoVisual(fam.contactoTelefono)})` : ''}`
                               : ''}
                           </li>
                         ))}

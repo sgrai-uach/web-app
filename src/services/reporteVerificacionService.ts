@@ -4,7 +4,11 @@ import {
   guardarMisionLocal,
 } from '@/services/offlineQueue';
 import { obtenerCoordenadasOpcionales } from '@/services/misionesService';
-import { formatearRut, validarRutChileno } from '@/lib/validations/rut';
+import { normalizarRut, validarRutChileno } from '@/lib/validations/rut';
+import {
+  normalizarTelefonoParaEnvio,
+  validarTelefonoChileno,
+} from '@/lib/validations/telefono';
 import {
   esFamiliaVaciaPlaceholder,
   normalizarFamiliasTerreno,
@@ -250,12 +254,17 @@ export async function enviarReporteVerificacionTerreno(
   const observacionesLimpio = validado.observaciones?.trim() || null;
   const familiasNormalizadas = (validado.familias || []).map((fam) => {
     const rutLimpio = fam.contactoRut?.trim() || '';
+    const telLimpio = fam.contactoTelefono?.trim() || '';
     return {
       ...fam,
       contactoRut:
         rutLimpio && validarRutChileno(rutLimpio)
-          ? formatearRut(rutLimpio, false)
+          ? normalizarRut(rutLimpio)
           : rutLimpio,
+      contactoTelefono:
+        telLimpio && validarTelefonoChileno(telLimpio)
+          ? normalizarTelefonoParaEnvio(telLimpio)
+          : telLimpio,
     };
   });
   const familiasEfectivas = validado.requiere_asistencia_social
