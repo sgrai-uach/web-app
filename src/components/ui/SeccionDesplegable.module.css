@@ -37,7 +37,7 @@
 }
 
 .resumen:focus-visible {
-  outline: var(--focus-ring, 2px solid #1B6F7D);
+  outline: var(--focus-ring, 2px solid #2D5E6E);
   outline-offset: -2px;
 }
 
@@ -50,7 +50,7 @@
 
 .icono {
   display: inline-flex;
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
   flex-shrink: 0;
 }
 

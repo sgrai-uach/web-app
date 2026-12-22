@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sgrai-pwa-v6';
+const CACHE_NAME = 'sgrai-pwa-v7';
 
 const STATIC_ASSETS = [
   '/terreno/site.webmanifest',
@@ -9,6 +9,7 @@ const STATIC_ASSETS = [
   '/terreno/android-chrome-192x192.png',
   '/terreno/android-chrome-512x512.png',
   '/terreno/icons/maskable-512x512.png',
+  '/terreno/branding/logo-valdivia-blanco.png',
 ];
 
 self.addEventListener('install', (event) => {

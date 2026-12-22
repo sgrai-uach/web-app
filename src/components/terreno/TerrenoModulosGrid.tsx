@@ -15,6 +15,7 @@ import type { LucideProps } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Heading } from '@/components/ui/Heading';
 import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/common/EmptyState';
 import styles from './TerrenoModulosGrid.module.css';
 
 export interface ModuloTerrenoConfig {
@@ -125,16 +126,11 @@ export function TerrenoModulosGrid() {
       aria-label="Módulos de terreno"
     >
       {modulosAutorizados.length === 0 ? (
-        <div className={styles.emptyState}>
-          <ShieldAlert size={40} color="var(--color-warning, #E65100)" aria-hidden="true" />
-          <Heading as="h3" variant="h4" color="charcoal-dark" noMargin>
-            Sin Módulos de Terreno Asignados
-          </Heading>
-          <p className={styles.description}>
-            Su cuenta no registra módulos habilitados en la aplicación de terreno. Comuníquese
-            con el Encargado de Operaciones o Administrador del sistema.
-          </p>
-        </div>
+        <EmptyState
+          icon={<ShieldAlert size={26} aria-hidden="true" />}
+          title="Sin Módulos de Terreno Asignados"
+          description="Su cuenta no registra módulos habilitados en la aplicación de terreno. Comuníquese con el Encargado de Operaciones o Administrador del sistema."
+        />
       ) : (
         <div className={styles.grid}>
           {modulosAutorizados.map((modulo) => {

@@ -100,8 +100,8 @@
 }
 
 .estadoBtnSelectedTeal {
-  background-color: var(--color-primary-teal-dark, #14505a);
-  border-color: var(--color-primary-teal-dark, #14505a);
+  background-color: var(--color-primary-teal-dark, #1F4552);
+  border-color: var(--color-primary-teal-dark, #1F4552);
   color: var(--color-white, #ffffff);
 }
 
@@ -142,7 +142,7 @@
 .materialRowTitle {
   font-size: 0.8125rem;
   font-weight: 800;
-  color: var(--color-primary-teal-dark, #14505a);
+  color: var(--color-primary-teal-dark, #1F4552);
   text-transform: uppercase;
 }
 

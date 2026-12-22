@@ -34,14 +34,21 @@
 }
 
 .cardHeaderBanner {
-  background-color: var(--color-primary-teal-dark, #14505A);
+  background-color: var(--color-charcoal, #3B3C43);
+  border-bottom: 3px solid var(--color-brand-green, #A0D0AD);
   color: var(--color-white, #FFFFFF);
-  padding: 18px 24px;
+  padding: 14px 20px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
   user-select: none;
+}
+
+.brandTextGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .brandTitle {
@@ -52,7 +59,7 @@
 }
 
 .brandDivider {
-  color: var(--color-sage, #A9CBA4);
+  color: var(--color-sage, #A0D0AD);
   font-size: 18px;
   font-weight: 300;
   opacity: 0.8;
@@ -63,7 +70,7 @@
   font-weight: 700;
   letter-spacing: 1.5px;
   text-transform: uppercase;
-  color: var(--color-sage, #A9CBA4);
+  color: var(--color-sage, #A0D0AD);
 }
 
 .cardBody {
@@ -105,8 +112,8 @@
 .infoBanner {
   padding: 10px 14px;
   background-color: var(--color-info-bg, #E0F2F1);
-  color: var(--color-primary-teal-dark, #14505A);
-  border-left: 4px solid var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal-dark, #1F4552);
+  border-left: 4px solid var(--color-primary-teal, #2D5E6E);
   border-radius: var(--radius-none, 0px);
   font-size: var(--font-size-sm, 13px);
   font-weight: 600;
@@ -115,7 +122,7 @@
 }
 
 .infoBannerLink {
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
   text-decoration: underline;
   font-weight: 700;
 }
@@ -125,7 +132,7 @@
   border: none;
   padding: 6px;
   cursor: pointer;
-  color: var(--color-charcoal, #3B3F45);
+  color: var(--color-charcoal, #3B3C43);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -133,11 +140,11 @@
 }
 
 .togglePasswordBtn:hover {
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
 }
 
 .togglePasswordBtn:focus-visible {
-  outline: 2px solid var(--color-primary-teal, #1B6F7D);
+  outline: 2px solid var(--color-primary-teal, #2D5E6E);
   outline-offset: 2px;
 }
 

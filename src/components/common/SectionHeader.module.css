@@ -1,0 +1,49 @@
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+  padding-bottom: var(--space-2, 8px);
+  border-bottom: 2px solid var(--border-color-neutral, #DFE3E8);
+  flex-wrap: wrap;
+}
+
+.titleGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  min-width: 0;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary-teal, #2D5E6E);
+  flex-shrink: 0;
+}
+
+.title {
+  font-size: var(--font-size-md, 1rem);
+  font-weight: var(--font-weight-bold, 700);
+}
+
+.countBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  background-color: var(--color-brand-green, #A0D0AD);
+  color: var(--color-charcoal, #3B3C43);
+  font-size: var(--font-size-xs, 0.75rem);
+  font-weight: var(--font-weight-bold, 700);
+  border-radius: var(--radius-none, 0px);
+}
+
+.actionSlot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+}

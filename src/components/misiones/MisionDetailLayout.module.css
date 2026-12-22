@@ -27,7 +27,7 @@
   gap: var(--space-2, 8px);
   flex-wrap: wrap;
   padding: var(--space-3, 12px) var(--space-4, 16px);
-  background-color: var(--color-primary-teal-dark, #14505A);
+  background-color: var(--color-primary-teal-dark, #1F4552);
   border-bottom: 1px solid rgba(255, 255, 255, 0.15);
 }
 
@@ -39,7 +39,7 @@
   padding: 0 var(--space-3, 12px);
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--border-color-neutral, #DFE3E8);
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
   text-decoration: none !important;
   font-weight: 700;
   font-size: 0.875rem;
@@ -71,7 +71,7 @@
 .missionHeader {
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--border-color-neutral, #DFE3E8);
-  border-top: 4px solid var(--color-accent-mint, #4FAE9B);
+  border-top: 4px solid var(--color-accent-mint, #2E7D6B);
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -80,7 +80,7 @@
 @media (min-width: 640px) {
   .missionHeader {
     border: 1px solid var(--border-color-neutral, #DFE3E8);
-    border-top: 4px solid var(--color-accent-mint, #4FAE9B);
+    border-top: 4px solid var(--color-accent-mint, #2E7D6B);
   }
 }
 
@@ -92,7 +92,7 @@
   flex-wrap: wrap;
   padding: var(--space-3, 12px) var(--space-4, 16px);
   background-color: var(--color-white, #FFFFFF);
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
   border-bottom: 1px solid var(--border-color-neutral, #DFE3E8);
 }
 
@@ -105,7 +105,7 @@
 .code {
   font-size: 1.0625rem;
   font-weight: 800;
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
   letter-spacing: 0.02em;
 }
 
@@ -161,7 +161,7 @@
 .actionCard {
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--border-color-neutral, #DFE3E8);
-  border-top: 4px solid var(--color-accent-mint, #4FAE9B);
+  border-top: 4px solid var(--color-accent-mint, #2E7D6B);
   border-radius: var(--radius-none, 0px);
   padding: var(--space-4, 16px);
   display: flex;
@@ -249,7 +249,7 @@
 .enTrayectoCard {
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--border-color-neutral, #DFE3E8);
-  border-top: 4px solid var(--color-accent-mint, #4FAE9B);
+  border-top: 4px solid var(--color-accent-mint, #2E7D6B);
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -258,7 +258,7 @@
 @media (min-width: 640px) {
   .enTrayectoCard {
     border: 1px solid var(--border-color-neutral, #DFE3E8);
-    border-top: 4px solid var(--color-accent-mint, #4FAE9B);
+    border-top: 4px solid var(--color-accent-mint, #2E7D6B);
   }
 }
 
@@ -270,7 +270,7 @@
   flex-wrap: wrap;
   padding: var(--space-3, 12px) var(--space-4, 16px);
   background-color: var(--color-white, #FFFFFF);
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
   border-bottom: 1px solid var(--border-color-neutral, #DFE3E8);
 }
 
@@ -283,7 +283,7 @@
 .enTrayectoTitle {
   font-size: 1rem;
   font-weight: 800;
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
   margin: 0;
 }
 
@@ -322,7 +322,7 @@
 }
 
 .offlineQueueBanner {
-  background-color: var(--color-charcoal, #3B3F45);
+  background-color: var(--color-charcoal, #3B3C43);
   color: var(--color-white, #FFFFFF);
   padding: var(--space-3, 12px);
   border-left: 4px solid var(--color-warning, #E65100);
@@ -335,10 +335,10 @@
 }
 
 .SyncedBanner {
-  background-color: var(--color-sage, #A9CBA4);
-  color: var(--color-charcoal-dark, #24272B);
+  background-color: var(--color-sage, #A0D0AD);
+  color: var(--color-charcoal-dark, #24252A);
   padding: var(--space-3, 12px);
-  border-left: 4px solid var(--color-primary-teal-dark, #14505A);
+  border-left: 4px solid var(--color-primary-teal-dark, #1F4552);
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.4;
@@ -348,7 +348,7 @@
 .evaluationFormsSection {
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--border-color-neutral, #DFE3E8);
-  border-top: 4px solid var(--color-accent-mint, #4FAE9B);
+  border-top: 4px solid var(--color-accent-mint, #2E7D6B);
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -357,7 +357,7 @@
 @media (min-width: 640px) {
   .evaluationFormsSection {
     border: 1px solid var(--border-color-neutral, #DFE3E8);
-    border-top: 4px solid var(--color-accent-mint, #4FAE9B);
+    border-top: 4px solid var(--color-accent-mint, #2E7D6B);
   }
 }
 
@@ -368,14 +368,14 @@
   gap: var(--space-2, 8px);
   padding: var(--space-3, 12px) var(--space-4, 16px);
   background-color: var(--color-white, #FFFFFF);
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
   border-bottom: 1px solid var(--border-color-neutral, #DFE3E8);
 }
 
 .evaluationTitle {
   font-size: 1rem;
   font-weight: 800;
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
   display: flex;
   align-items: center;
   gap: var(--space-2, 8px);
@@ -392,7 +392,7 @@
 .evidenceStandaloneWrapper {
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--border-color-neutral, #DFE3E8);
-  border-top: 4px solid var(--color-accent-mint, #4FAE9B);
+  border-top: 4px solid var(--color-accent-mint, #2E7D6B);
   padding: var(--space-4, 16px);
   width: 100%;
 }
@@ -439,7 +439,7 @@
 .notFoundCard {
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--border-color-neutral, #DFE3E8);
-  border-top: 4px solid var(--color-accent-mint, #4FAE9B);
+  border-top: 4px solid var(--color-accent-mint, #2E7D6B);
   padding: var(--space-6, 24px);
   text-align: center;
 }
@@ -588,7 +588,7 @@
   height: 12px;
   background-color: var(--color-primary-teal);
   border: 2px solid var(--color-white);
-  box-shadow: 0 0 0 1px var(--color-primary-teal);
+  outline: 1px solid var(--color-primary-teal);
 }
 
 .timelineDotIcon {

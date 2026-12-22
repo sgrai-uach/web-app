@@ -21,7 +21,7 @@
 .kpiCard {
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--border-color-neutral, #DFE3E8);
-  border-left: 4px solid var(--color-primary-teal, #1B6F7D);
+  border-left: 4px solid var(--color-primary-teal, #2D5E6E);
   border-radius: var(--radius-none, 0px);
   padding: var(--space-4, 16px);
   display: flex;
@@ -46,7 +46,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -91,11 +91,11 @@
   font-size: 1.25rem;
   font-weight: 800;
   line-height: 1.2;
-  color: var(--color-charcoal-dark, #24272B);
+  color: var(--color-charcoal-dark, #24252A);
 }
 
 .statNumberTeal {
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
 }
 
 .statNumberSuccess {

@@ -16,7 +16,7 @@
   width: 100%;
   max-width: 480px;
   background-color: var(--color-white, #FFFFFF);
-  border: 1px solid var(--color-charcoal-dark, #24272B);
+  border: 1px solid var(--color-charcoal-dark, #24252A);
   border-top: 4px solid var(--color-danger, #D32F2F);
   border-radius: 0;
   padding: var(--space-5, 20px);
@@ -72,7 +72,7 @@
   margin: 0;
   padding: var(--space-3, 12px);
   background-color: var(--color-bg-light, #ECEFF3);
-  border-left: 3px solid var(--color-primary-teal, #1B6F7D);
+  border-left: 3px solid var(--color-primary-teal, #2D5E6E);
 }
 
 .formGroup {
@@ -116,12 +116,12 @@
   width: 100%;
   min-height: 96px;
   padding: var(--space-3, 12px);
-  font-family: var(--font-noto-sans), sans-serif;
-  font-size: 0.9375rem;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-md, 1rem);
   line-height: 1.4;
   color: var(--color-text-dark, #2B2B2B);
   background-color: var(--color-white, #FFFFFF);
-  border: 1px solid var(--color-charcoal, #3B3F45);
+  border: 1px solid var(--color-charcoal, #3B3C43);
   border-radius: 0;
   box-shadow: none;
   resize: vertical;
@@ -130,8 +130,8 @@
 }
 
 .textarea:focus {
-  border-color: var(--color-primary-teal, #1B6F7D);
-  outline: 2px solid var(--color-primary-teal, #1B6F7D);
+  border-color: var(--color-primary-teal, #2D5E6E);
+  outline: 2px solid var(--color-primary-teal, #2D5E6E);
   outline-offset: -1px;
 }
 

@@ -7,7 +7,7 @@
   margin: 0 auto;
   z-index: 9999;
   background-color: var(--color-white, #FFFFFF);
-  border: 3px solid var(--color-primary-teal-dark, #14505A);
+  border: 3px solid var(--color-primary-teal-dark, #1F4552);
   border-radius: 0;
   display: flex;
   flex-direction: column;
@@ -26,7 +26,7 @@
 }
 
 .header {
-  background-color: var(--color-primary-teal-dark, #14505A);
+  background-color: var(--color-primary-teal-dark, #1F4552);
   color: var(--color-text-light, #FFFFFF);
   padding: 10px 14px;
   display: flex;
@@ -42,7 +42,7 @@
 }
 
 .headerIcon {
-  color: var(--color-accent-mint, #4FAE9B);
+  color: var(--color-accent-mint, #2E7D6B);
   flex-shrink: 0;
 }
 
@@ -62,7 +62,7 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: #FFFFFF;
-  background-color: #3B3F45;
+  background-color: #3B3C43;
 }
 
 .prioridadCritica {
@@ -78,7 +78,7 @@
 }
 
 .prioridadBaja {
-  background-color: var(--color-primary-teal, #1B6F7D);
+  background-color: var(--color-primary-teal, #2D5E6E);
 }
 
 .contentBody {
@@ -101,7 +101,7 @@
 .codigoMision {
   font-size: 1.0625rem;
   font-weight: 800;
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
 }
 
 .folioIncidente {
@@ -130,7 +130,7 @@
 }
 
 .metaIcon {
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
   margin-top: 2px;
   flex-shrink: 0;
 }
@@ -151,11 +151,11 @@
   flex: 1;
   min-height: 48px;
   min-width: 48px;
-  background-color: var(--color-accent-mint, #4FAE9B);
-  color: #14505A;
+  background-color: var(--color-accent-mint, #2E7D6B);
+  color: #1F4552;
   font-weight: 700;
   font-size: 0.9375rem;
-  border: 2px solid #14505A;
+  border: 2px solid #1F4552;
   border-radius: 0;
   cursor: pointer;
   display: flex;
@@ -175,7 +175,7 @@
   min-height: 48px;
   min-width: 48px;
   background-color: #FFFFFF;
-  color: var(--color-charcoal, #3B3F45);
+  color: var(--color-charcoal, #3B3C43);
   font-weight: 600;
   font-size: 0.875rem;
   border: 2px solid var(--border-color-neutral, #DFE3E8);
@@ -199,7 +199,7 @@
   font-weight: 700;
   padding: 2px 8px;
   background-color: var(--color-info-bg, #E0F2F1);
-  color: var(--color-primary-teal-dark, #14505A);
-  border: 1px solid var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal-dark, #1F4552);
+  border: 1px solid var(--color-primary-teal, #2D5E6E);
   border-radius: var(--radius-none, 0px);
 }

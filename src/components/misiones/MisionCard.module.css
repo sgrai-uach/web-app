@@ -5,7 +5,7 @@
   padding: var(--space-4, 16px);
   background-color: var(--color-white, #FFFFFF);
   border: 1px solid var(--color-border, #CBD5E1);
-  border-left: 4px solid var(--color-primary-teal, #1B6F7D);
+  border-left: 4px solid var(--color-primary-teal, #2D5E6E);
   border-radius: 0;
   text-decoration: none !important;
   color: inherit;
@@ -48,7 +48,7 @@
   font-family: var(--font-family-heading);
   font-weight: 800;
   font-size: 0.9375rem;
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
 }
 
 .statusAndChevron {
@@ -79,7 +79,7 @@
 }
 
 .locationIcon {
-  color: var(--color-primary-teal, #1B6F7D);
+  color: var(--color-primary-teal, #2D5E6E);
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -95,7 +95,7 @@
 }
 
 .cardPrevencion {
-  border-left-color: var(--color-primary-teal-dark, #14505A);
+  border-left-color: var(--color-primary-teal-dark, #1F4552);
 }
 
 .prevencionRow {
@@ -110,6 +110,6 @@
   align-items: center;
   gap: 0.375rem;
   font-size: 0.875rem;
-  color: var(--color-primary-teal-dark, #14505A);
+  color: var(--color-primary-teal-dark, #1F4552);
   font-weight: 600;
 }

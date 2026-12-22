@@ -41,8 +41,9 @@ Ver especificaciones completas en [../docs/diseno/design-system-pwa.md](../docs/
 - **Objetivos táctiles mínimos:** `min-height: 48px` para operación a una mano o con guantes.
 - **Esquinas rectas obligatorias (`Flat UI`):** `--radius-none: 0px`, `--shadow-none: none`, sin degradados.
 - **Iconografía:** Exclusivamente **`lucide-react`**. **Prohibido el uso de emojis** en la interfaz.
-- **Barra de conectividad persistente (`<ConnectionStatusBadge />`):** `Sincronizado` (`#A9CBA4`), `Sin conexión / Trabajando offline` (`#3B3F45`), `Sincronizando (N pendientes)...` (`#4FAE9B`).
-- **Paleta institucional:** `--color-primary-teal: #1B6F7D`, `--color-primary-teal-dark: #14505A`, `--color-accent-mint: #4FAE9B`, `--color-sage: #A9CBA4`, `--color-charcoal: #3B3F45`, `--color-bg-light: #ECEFF3`, `--color-danger: #D32F2F`, `--color-success: #2E7D32`, `--color-warning: #E65100`.
+- **Barra de conectividad persistente (`<ConnectionStatusBadge />`):** `Sincronizado` (`#A0D0AD`), `Sin conexión / Trabajando offline` (`#3B3C43`), `Sincronizando (N pendientes)...` (`#2E7D6B`).
+- **Paleta institucional (Manual de Marca 2021 + WCAG AA/AAA):** `--color-primary-teal: #2D5E6E`, `--color-primary-teal-dark: #1F4552`, `--color-accent-mint: #2E7D6B`, `--color-sage: #A0D0AD`, `--color-brand-coral: #F39772`, `--color-charcoal: #3B3C43`, `--color-charcoal-dark: #24252A`, `--color-bg-light: #ECEFF3`, `--color-danger: #D32F2F`, `--color-success: #2E7D32`, `--color-warning: #E65100`.
+- **Tipografía y Marca:** **Plus Jakarta Sans** (encabezados) + **Noto Sans** (cuerpo/formularios) vía `next/font/local`; logotipo oficial vía `<MunicipalBrand />`, cabeceras `<SectionHeader />` y estados vacíos `<EmptyState />`.
 - **Chips (`<Chip />`):** Sincronizado 1:1 con `sgrai-web` (`src/components/ui/Chip.tsx`, `src/lib/utils/chipVariants.ts`), Sentence Case, tamaños `md` (`24px`) y `sm` (`20px`).
 
 ---
@@ -83,6 +84,11 @@ Ver especificaciones completas en [../docs/diseno/design-system-pwa.md](../docs/
 - **Manuales y QA Terreno:** [../docs/manuales/README.md](../docs/manuales/README.md) · [../docs/qa/matriz-pruebas-terreno.md](../docs/qa/matriz-pruebas-terreno.md) · [../docs/qa/registro-defectos-pwa.md](../docs/qa/registro-defectos-pwa.md)
 
 > Cada manual en `../docs/manuales/pwa/` (`H<numero>-<slug-corto>.md`) debe incluir obligatoriamente las secciones **Comportamiento sin conexión** y **Permisos del dispositivo** (GPS/Cámara).
+
+### Estándar de Visualización UI (Prohibido Enums Crudos y Ejemplos de RUT)
+
+- **Nunca** mostrar valores crudos de enums o códigos internos (`DISPONIBLE`, `EN_MISION`, `cuadrante.codigo`, etc.) en la interfaz, tooltips o notificaciones; usar siempre etiquetas legibles en español institucional.
+- En inputs de RUT, formatear en vivo con puntos y guion (`formatearRutEnVivo` / `formatearIdentificadorLoginEnVivo`), enviar `XXXXXXXX-Y` a la API, y usar únicamente ejemplos estándar (`12.345.678-5`, nunca `1-9`).
 
 ---
 

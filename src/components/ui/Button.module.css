@@ -72,16 +72,16 @@
 /* --- Variantes (Colores planos institucionales) --- */
 .primary {
   background-color: var(--color-accent-mint);
-  color: var(--color-charcoal-dark, #24272B);
+  color: var(--color-white, #FFFFFF);
 }
 .primary:hover:not(:disabled):not(.disabled) {
-  background-color: #429584;
-  color: var(--color-charcoal-dark, #24272B);
+  background-color: #246355;
+  color: var(--color-white, #FFFFFF);
   text-decoration: none;
 }
 .primary:active:not(:disabled):not(.disabled) {
-  background-color: #387e6f;
-  color: var(--color-charcoal-dark, #24272B);
+  background-color: #1B4D42;
+  color: var(--color-white, #FFFFFF);
 }
 
 .teal {
@@ -174,7 +174,7 @@
 
 .primary .spinner {
   border: 2px solid rgba(36, 39, 43, 0.35);
-  border-top-color: var(--color-charcoal-dark, #24272B);
+  border-top-color: var(--color-charcoal-dark, #24252A);
 }
 
 @keyframes buttonSpin {

@@ -28,7 +28,7 @@
   margin: 0;
   font-size: var(--font-size-md, 1rem);
   font-weight: var(--font-weight-bold, 700);
-  color: var(--color-charcoal, #3b3f45);
+  color: var(--color-charcoal, #3B3C43);
 }
 
 .charCount {
@@ -86,9 +86,9 @@
   gap: var(--space-2);
   padding: var(--space-3);
   background-color: var(--color-info-bg, #e0f2f1);
-  border-left: 3px solid var(--color-primary-teal, #1b6f7d);
+  border-left: 3px solid var(--color-primary-teal, #2D5E6E);
   border-radius: var(--radius-none, 0px);
   font-size: var(--font-size-sm, 0.8125rem);
-  color: var(--color-primary-teal-dark, #14505a);
+  color: var(--color-primary-teal-dark, #1F4552);
   line-height: var(--line-height-normal, 1.5);
 }

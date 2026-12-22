@@ -37,7 +37,7 @@
 }
 
 .varianteTeal {
-  border-top: 4px solid var(--color-primary-teal, #1b6f7d);
+  border-top: 4px solid var(--color-primary-teal, #2D5E6E);
 }
 
 .headerRow {
@@ -58,7 +58,7 @@
 }
 
 .iconTeal {
-  color: var(--color-primary-teal, #1b6f7d);
+  color: var(--color-primary-teal, #2D5E6E);
 }
 
 .title {
@@ -74,7 +74,7 @@
 }
 
 .titleTeal {
-  color: var(--color-primary-teal-dark, #14505a);
+  color: var(--color-primary-teal-dark, #1F4552);
 }
 
 .body {
