@@ -2494,14 +2494,18 @@ describe('misionesService — Sincronización remota y persistencia IndexedDB (O
       const adjuntos = (detalle?.datosAdicionales?.adjuntos ?? []) as Array<{
         id: string;
         errorSincronizacion?: string;
+        reporteTerrenoId?: string | null;
       }>;
 
       expect(adjuntos.map((a) => a.id)).toEqual([
         'local-err-1',
         'local-pend-1',
-        'adj-directo-1',
         'adj-rep-1',
+        'adj-directo-1',
       ]);
+      expect(adjuntos.find((a) => a.id === 'adj-rep-1')?.reporteTerrenoId).toBe(
+        'rep-99'
+      );
       expect(adjuntos.find((a) => a.id === 'local-err-1')?.errorSincronizacion).toBe(
         'Archivo inválido en servidor.'
       );
