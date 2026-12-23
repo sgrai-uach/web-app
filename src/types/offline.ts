@@ -62,6 +62,7 @@ export interface AdjuntoLocal {
   tipoMime: string;
   tamanoBytes: number;
   creadoEn: string;
+  reporteTerrenoId?: string | null;
   sincronizacionPendiente?: boolean;
   errorSincronizacion?: string;
 }

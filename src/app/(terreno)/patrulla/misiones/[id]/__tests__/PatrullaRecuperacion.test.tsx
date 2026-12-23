@@ -41,6 +41,7 @@ const authPatrullaActiva = {
     rolId: 'r-pat-1',
     rolNombre: 'Patrulla Verificadora',
     rolCodigo: 'PATRULLA_VERIFICADORA',
+    rolEsGlobal: false,
     cuadranteId: 'del-1',
     cuadranteNombre: 'Valdivia Sur',
     permisos: ['misiones:terreno:verificar', 'reportes:crear'],

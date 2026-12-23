@@ -200,7 +200,10 @@ export function CierreMisionCuadrillaCard({
   const adjuntosSincronizados = useMemo(
     () =>
       listaAdjuntos.filter(
-        (a) => !a.sincronizacionPendiente && !a.id.startsWith('local-')
+        (a) =>
+          !a.sincronizacionPendiente &&
+          !a.id.startsWith('local-') &&
+          !a.reporteTerrenoId
       ),
     [listaAdjuntos]
   );
@@ -878,7 +881,7 @@ export function CierreMisionCuadrillaCard({
                 embebida
                 misionId={misionActual.id}
                 incidenteId={misionActual.incidenteId}
-                reporteTerrenoId={reporteTerrenoIdActual}
+                reporteTerrenoId={misionActual.incidenteId ? undefined : reporteTerrenoIdActual}
                 adjuntos={listaAdjuntos}
                 soloLectura={
                   !puedeAdjuntarEvidencia || deshabilitado || guardando

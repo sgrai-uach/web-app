@@ -916,6 +916,8 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           tipoMime: adj.tipoMime,
           tamanoBytes: adj.tamanoBytes,
           creadoEn: adj.creadoEn,
+          reporteTerrenoId:
+            (adj as { reporteTerrenoId?: string | null }).reporteTerrenoId ?? null,
           sincronizacionPendiente: false,
         }))
         : [];
@@ -930,6 +932,7 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
               tipoMime: adj.tipoMime,
               tamanoBytes: adj.tamanoBytes,
               creadoEn: adj.creadoEn,
+              reporteTerrenoId: rep.id,
               sincronizacionPendiente: false,
             }))
             : []
@@ -937,7 +940,7 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
         : [];
 
       const mapaRemotos = new Map<string, AdjuntoLocal>();
-      for (const adj of [...adjuntosDirectosRemotos, ...adjuntosDeReportesRemotos]) {
+      for (const adj of [...adjuntosDeReportesRemotos, ...adjuntosDirectosRemotos]) {
         if (adj.id && !mapaRemotos.has(adj.id)) {
           mapaRemotos.set(adj.id, adj);
         }

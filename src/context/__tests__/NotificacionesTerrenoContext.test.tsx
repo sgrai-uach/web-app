@@ -81,6 +81,7 @@ describe('NotificacionesTerrenoContext (HU-35)', () => {
     rolId: 'rol-1',
     rolNombre: 'Patrulla Verificadora',
     rolCodigo: 'PATRULLA_VERIFICADORA',
+    rolEsGlobal: false,
     cuadranteId: 'del-1',
     cuadranteNombre: 'Las Ánimas',
     permisos: ['misiones:terreno:verificar'],
@@ -281,6 +282,7 @@ describe('NotificacionesTerrenoContext (HU-35)', () => {
       usuario: {
         ...usuarioPatrulla,
         rolCodigo: 'DELEGADO_CUADRILLA',
+        rolEsGlobal: false,
         rolNombre: 'Delegado de Cuadrilla',
         unidadId: 'cuadrilla-uuid-40',
         unidadNombre: 'Cuadrilla Vías 1',
@@ -457,6 +459,7 @@ describe('NotificacionesTerrenoContext (HU-35)', () => {
         rolId: 'rol-cuadrilla',
         rolNombre: 'Delegado de Cuadrilla',
         rolCodigo: 'DELEGADO_CUADRILLA',
+        rolEsGlobal: false,
         permisos: ['misiones:terreno:ejecutar'],
         unidadId: 'cuadrilla-uuid-555',
         unidadNombre: 'Cuadrilla Vías y Canales 1',
@@ -583,6 +586,7 @@ describe('NotificacionesTerrenoContext (HU-35)', () => {
       usuario: {
         ...usuarioPatrulla,
         rolCodigo: 'DELEGADO_CUADRILLA',
+        rolEsGlobal: false,
         unidadId: 'cuadrilla-inactiva-1',
         unidadActiva: false,
       },

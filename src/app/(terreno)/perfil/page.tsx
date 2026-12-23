@@ -82,7 +82,9 @@ export default function TerrenoPerfilPage() {
   const rutOperador = usuario?.rut ? formatearRutVisual(usuario.rut) : 'No informado';
   const emailOperador = usuario?.email || 'No informado';
   const rolTexto = formatRolLabel(usuario?.rolCodigo || usuario?.rolNombre);
-  const cuadranteTexto = usuario?.cuadranteNombre || 'Central Valdivia';
+  const cuadranteTexto =
+    usuario?.cuadranteNombre ||
+    (usuario?.rolEsGlobal ? 'Alcance Comunal (Global)' : 'Sin cuadrante asignado');
   const tieneUnidad = tieneUnidadAsignada || Boolean(usuario?.unidadNombre);
   const unidadTexto = tieneUnidad && usuario?.unidadNombre
     ? usuario.unidadNombre

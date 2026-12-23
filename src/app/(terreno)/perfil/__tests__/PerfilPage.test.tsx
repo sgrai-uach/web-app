@@ -32,6 +32,7 @@ describe('TerrenoPerfilPage — Perfil del Operador de Terreno', () => {
         rolId: 'rol-1',
         rolNombre: 'PATRULLA_VERIFICADORA',
         rolCodigo: 'PATRULLA_VERIFICADORA',
+        rolEsGlobal: false,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Cuadrante Costera',
         permisos: [],
@@ -79,6 +80,7 @@ describe('TerrenoPerfilPage — Perfil del Operador de Terreno', () => {
         rolId: 'rol-1',
         rolNombre: 'PATRULLA_VERIFICADORA',
         rolCodigo: 'PATRULLA_VERIFICADORA',
+        rolEsGlobal: false,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Central Valdivia',
         permisos: [],
@@ -122,6 +124,7 @@ describe('TerrenoPerfilPage — Perfil del Operador de Terreno', () => {
         rolId: 'rol-1',
         rolNombre: 'PATRULLA_VERIFICADORA',
         rolCodigo: 'PATRULLA_VERIFICADORA',
+        rolEsGlobal: false,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Central Valdivia',
         permisos: [],
@@ -169,5 +172,44 @@ describe('TerrenoPerfilPage — Perfil del Operador de Terreno', () => {
     expect(await screen.findByText('Patrulla Móvil Alfa 01')).toBeInTheDocument();
     expect(screen.getByText('Activa')).toBeInTheDocument();
     expect(screen.getByText('Desactivada')).toBeInTheDocument();
+  });
+
+  it('muestra "Sin cuadrante asignado" o "Alcance Comunal (Global)" cuando cuadranteNombre es null', () => {
+    vi.mocked(authContext.useAuth).mockReturnValue({
+      usuario: {
+        id: 'user-4',
+        rut: '17.111.222-3',
+        nombre: 'Operador Sin Cuadrante',
+        email: 'sin.cuadrante@valdivia.cl',
+        rolId: 'rol-1',
+        rolNombre: 'PATRULLA_VERIFICADORA',
+        rolCodigo: 'PATRULLA_VERIFICADORA',
+        rolEsGlobal: false,
+        cuadranteId: null,
+        cuadranteNombre: null,
+        permisos: [],
+        unidadId: null,
+        unidadNombre: null,
+        unidadActiva: false,
+      },
+      token: 'mock-token',
+      cargando: false,
+      autenticado: true,
+      esPatrulla: true,
+      esCuadrilla: false,
+      unidadActiva: false,
+      tieneUnidadAsignada: false,
+      estadoAsignacion: 'SIN_ASIGNACION',
+      tienePermiso: vi.fn(),
+      tieneAlgunPermiso: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+      recargarSesion: vi.fn(),
+    });
+
+    render(<TerrenoPerfilPage />);
+
+    expect(screen.getByText('Sin cuadrante asignado')).toBeInTheDocument();
+    expect(screen.queryByText('Central Valdivia')).not.toBeInTheDocument();
   });
 });

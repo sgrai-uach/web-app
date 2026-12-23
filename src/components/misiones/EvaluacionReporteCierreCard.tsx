@@ -920,7 +920,7 @@ export function EvaluacionReporteCierreCard({
               embebida
               misionId={misionActual.id}
               incidenteId={incidenteIdActual}
-              reporteTerrenoId={reporteTerrenoIdActual}
+              reporteTerrenoId={incidenteIdActual ? undefined : reporteTerrenoIdActual}
               adjuntos={adjuntosEvidencia}
               soloLectura={deshabilitado || guardando}
               alAdjuntarEvidencia={(adjunto) => {

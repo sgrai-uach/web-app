@@ -749,7 +749,72 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Actualizar alcance territorial de un rol personalizado
+         * @description Actualiza el atributo `esGlobal` de un rol personalizado (`esSistema = false`). Solo accesible por Administradores.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del rol a actualizar */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ActualizarRolInput"];
+                };
+            };
+            responses: {
+                /** @description Alcance territorial del rol actualizado exitosamente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActualizarRolResponse"];
+                    };
+                };
+                /** @description UUID o datos inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Solo un Administrador puede modificar el alcance, o el rol es del sistema */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Rol o cuadrante no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description El rol tiene usuarios sin cuadrante y falta cuadranteIdPorDefecto */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/api/sistema/info": {
@@ -1356,6 +1421,217 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/sistema/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar eventos de auditoría del sistema
+         * @description Consulta paginada y filtrable del registro inmutable de auditoría de cambios y seguridad. Requiere permiso 'sistema:auditoria:leer' o perfil Administrador.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Número de página (inicia en 1) */
+                    page?: number;
+                    /** @description Cantidad de elementos por página (máximo 100) */
+                    limit?: number;
+                    /** @description Módulo funcional al que pertenece el evento de auditoría */
+                    modulo?: "AUTENTICACION" | "ROLES_PERMISOS" | "CONFIGURACION" | "PERSONAL" | "RECURSOS" | "UNIDADES" | "OPERACIONES" | "REPORTES" | "SEGURIDAD";
+                    /** @description Tipo de acción registrada en el evento de auditoría */
+                    accion?: "LOGIN" | "LOGOUT" | "CREAR" | "ACTUALIZAR" | "ELIMINAR" | "DESACTIVAR" | "CAMBIAR_PERMISOS" | "BLOQUEO" | "DENEGADO" | "RESTABLECER_PASSWORD" | "EXPORTAR" | "ALERTA" | "EVENTO";
+                    /** @description Nivel de severidad del evento de auditoría */
+                    severidad?: "INFO" | "WARN" | "HIGH" | "CRITICAL";
+                    /** @description Código exacto de evento (ej. PERMISOS_ROL_ACTUALIZADOS) */
+                    evento?: string;
+                    /** @description UUID del usuario responsable del evento */
+                    usuarioId?: string;
+                    /** @description Inicio inclusivo del rango de fechas (YYYY-MM-DD, America/Santiago) */
+                    fechaDesde?: string;
+                    /** @description Fin inclusivo del rango de fechas (YYYY-MM-DD, America/Santiago) */
+                    fechaHasta?: string;
+                    /** @description Búsqueda libre sobre resumen, evento, entidad, ruta, IP o actor */
+                    busqueda?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Listado paginado de eventos de auditoría */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListarAuditoriaResponse"];
+                    };
+                };
+                /** @description Parámetros de consulta inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:auditoria:leer' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sistema/auditoria/filtros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener opciones de filtros para auditoría del sistema
+         * @description Retorna catálogos de módulos, acciones, severidades, códigos de eventos y usuarios responsables. Requiere permiso 'sistema:auditoria:leer'.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Opciones de filtros de auditoría */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FiltrosAuditoriaResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:auditoria:leer' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sistema/auditoria/exportar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar auditoría del sistema en formato CSV
+         * @description Descarga hasta 5.000 registros de auditoría filtrados en formato CSV UTF-8 protegido contra CSV Formula Injection. Requiere permiso 'sistema:auditoria:leer'.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Módulo funcional al que pertenece el evento de auditoría */
+                    modulo?: "AUTENTICACION" | "ROLES_PERMISOS" | "CONFIGURACION" | "PERSONAL" | "RECURSOS" | "UNIDADES" | "OPERACIONES" | "REPORTES" | "SEGURIDAD";
+                    /** @description Tipo de acción registrada en el evento de auditoría */
+                    accion?: "LOGIN" | "LOGOUT" | "CREAR" | "ACTUALIZAR" | "ELIMINAR" | "DESACTIVAR" | "CAMBIAR_PERMISOS" | "BLOQUEO" | "DENEGADO" | "RESTABLECER_PASSWORD" | "EXPORTAR" | "ALERTA" | "EVENTO";
+                    /** @description Nivel de severidad del evento de auditoría */
+                    severidad?: "INFO" | "WARN" | "HIGH" | "CRITICAL";
+                    /** @description Código exacto de evento (ej. PERMISOS_ROL_ACTUALIZADOS) */
+                    evento?: string;
+                    /** @description UUID del usuario responsable del evento */
+                    usuarioId?: string;
+                    /** @description Inicio inclusivo del rango de fechas (YYYY-MM-DD, America/Santiago) */
+                    fechaDesde?: string;
+                    /** @description Fin inclusivo del rango de fechas (YYYY-MM-DD, America/Santiago) */
+                    fechaHasta?: string;
+                    /** @description Búsqueda libre sobre resumen, evento, entidad, ruta, IP o actor */
+                    busqueda?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Archivo CSV de auditoría */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                /** @description Parámetros de exportación inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin permiso 'sistema:auditoria:leer' */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/seguridad/roles/{id}/permisos": {
@@ -3352,8 +3628,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         /**
-                         * @description RUT chileno del funcionario con dígito verificador
-                         * @example 12.345.678-5
+                         * @description RUT chileno del funcionario con dígito verificador (formato canónico XXXXXXXX-Y)
+                         * @example 12345678-5
                          */
                         rut: string;
                         /**
@@ -3373,7 +3649,7 @@ export interface paths {
                          */
                         email: string;
                         /**
-                         * @description Número telefónico de contacto municipal
+                         * @description Número telefónico de contacto municipal (formato E.164 +56XXXXXXXXX)
                          * @example +56912345678
                          */
                         telefono: string;
@@ -3390,10 +3666,10 @@ export interface paths {
                         rol_id: string;
                         /**
                          * Format: uuid
-                         * @description UUID de la cuadrante territorial a la que pertenece el funcionario
+                         * @description UUID del cuadrante territorial al que pertenece el funcionario (no aplica para roles globales)
                          * @example 30000000-0000-4000-8000-000000000001
                          */
-                        cuadrante_id: string;
+                        cuadrante_id?: string | null;
                         /**
                          * @description Estado de activación de la cuenta (por defecto true)
                          * @default true
@@ -3902,6 +4178,7 @@ export interface paths {
                                     id: string;
                                     codigo: string;
                                     nombre: string;
+                                    esGlobal?: boolean;
                                 }[];
                                 cuadrantes: {
                                     /** Format: uuid */
@@ -6791,7 +7068,7 @@ export interface paths {
                          */
                         contactoNombre?: string | null;
                         /**
-                         * @description Teléfono de contacto en terreno
+                         * @description Teléfono de contacto en terreno (formato E.164)
                          * @example +56912345678
                          */
                         contactoTelefono?: string | null;
@@ -8132,7 +8409,7 @@ export interface paths {
                                 contactoNombre: string | null;
                                 /** @example +56912345678 */
                                 contactoTelefono: string | null;
-                                /** @example 12.345.678-9 */
+                                /** @example 12345678-5 */
                                 contactoRut: string | null;
                                 /**
                                  * Format: uuid
@@ -8197,6 +8474,132 @@ export interface paths {
                                     nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
                                     danosEstimados?: string | null;
                                 } | null;
+                                /** @description Estructura completa de la Ficha Básica de Emergencia (FIBE) alineada al formulario oficial (Cabecera, Secciones 1–6 y Firmas) */
+                                datosFibe?: {
+                                    encabezado: {
+                                        nombreEmergencia?: string | null;
+                                        fechaEvento?: string | null;
+                                        fechaEncuestaje?: string | null;
+                                        fechaDigitacion?: string | null;
+                                    };
+                                    direccionHogar: {
+                                        region: string;
+                                        comuna: string;
+                                        ciudadLocalidad: string;
+                                        poblacionSectorVilla?: string | null;
+                                        unidadVecinal?: string | null;
+                                        calle: string;
+                                        numero: string;
+                                        departamento?: string | null;
+                                        block?: string | null;
+                                        telefono1?: string | null;
+                                        telefono2?: string | null;
+                                        utmHuso?: string | null;
+                                        utmEste?: string | null;
+                                        utmNorte?: string | null;
+                                        /** @enum {string} */
+                                        zona: "URBANA" | "RURAL";
+                                    };
+                                    composicionHogar: {
+                                        integrantes: {
+                                            id?: string;
+                                            numero: number;
+                                            documentoIdentidad: string;
+                                            nombres: string;
+                                            primerApellido: string;
+                                            segundoApellido: string;
+                                            /** @enum {string} */
+                                            nacionalidad: "CH" | "EXT";
+                                            /** @enum {string} */
+                                            genero: "F" | "M" | "OTRO";
+                                            edad: number | null;
+                                            estudia: boolean;
+                                            trabaja: boolean;
+                                            perdidaTrabajo: boolean;
+                                            rubro: string;
+                                            discapacidad: boolean;
+                                            dependencia: boolean;
+                                            parentesco: string;
+                                            clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                                        }[];
+                                        numeroEmbarazadas: number | null;
+                                        numeroEnfermosCronicos: number | null;
+                                        observaciones?: string | null;
+                                    };
+                                    necesidadesEspeciales: {
+                                        cuidadoEspecial: {
+                                            noSeRequiere: boolean;
+                                            atencionSaludGeneral: number | null;
+                                            apoyoSaludMental: number | null;
+                                            ayudaTecnicaDiscapacidad: number | null;
+                                            otroCantidad: number | null;
+                                            otroDetalle?: string | null;
+                                        };
+                                        dependencias: {
+                                            noPresenta: boolean;
+                                            electroDependencia: number | null;
+                                            oxigenoDependencia: number | null;
+                                            insulinaDependencia: number | null;
+                                            otroCantidad: number | null;
+                                            otroDetalle?: string | null;
+                                        };
+                                        necesidadesBasicasPrioritarias: {
+                                            prioridad: 1 | 2 | 3;
+                                            /** @enum {string} */
+                                            categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                                            /** @enum {string|null} */
+                                            tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                                        }[];
+                                    };
+                                    informacionVivienda: {
+                                        /** @enum {string} */
+                                        tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                                        tipoViviendaOtro?: string | null;
+                                        tieneSeguroHogar: boolean;
+                                        masDeUnaViviendaEnSitio: boolean;
+                                        /** @enum {string} */
+                                        ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                                        ocupacionSitioOtro?: string | null;
+                                        perdidaServicios: {
+                                            aguaPotable: boolean;
+                                            electricidad: boolean;
+                                            alcantarillado: boolean;
+                                            gas: boolean;
+                                        };
+                                        /** @enum {string} */
+                                        dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                                    };
+                                    apreciacionDano: {
+                                        /** @enum {string} */
+                                        afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                                        /** @enum {string} */
+                                        afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                                        danoSignificativoVivienda: boolean;
+                                        viviendaPuedeSerHabitada: boolean;
+                                    };
+                                    redesParticipacion: {
+                                        puedeRecibirAyudaCortoPlazo: boolean;
+                                        tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                                        participacionOrganizaciones: {
+                                            noHaParticipado: boolean;
+                                            juntaVecinosOTerritorial: boolean;
+                                            clubDeportivoORecreativo: boolean;
+                                            organizacionReligiosaOIglesia: boolean;
+                                            agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                                            otro: boolean;
+                                            otroDetalle?: string | null;
+                                        };
+                                    };
+                                    firmas: {
+                                        encuestadoRut: string;
+                                        encuestadoNombreCompleto: string;
+                                        encuestadoCorreo?: string | null;
+                                        encuestadoDeclaraJuramento: boolean;
+                                        encuestadorRut: string;
+                                        encuestadorNombreCompleto: string;
+                                        encuestadorFirmaConfirmada: boolean;
+                                    };
+                                } | null;
                                 /**
                                  * @description Folio oficial de la Ficha Básica de Emergencia (FIBE) registrado en terreno
                                  * @example FIBE-2026-0001
@@ -8207,7 +8610,7 @@ export interface paths {
                                  * @example MODERADO
                                  * @enum {string|null}
                                  */
-                                nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
+                                nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
                                 /**
                                  * @description Observaciones sociales registradas durante el levantamiento FIBE
                                  * @example Grupo familiar con adulto mayor postrado; requiere reposición de enseres.
@@ -8368,13 +8771,13 @@ export interface paths {
                          */
                         contactoNombre?: string | null;
                         /**
-                         * @description Teléfono de contacto preliminar
+                         * @description Teléfono de contacto preliminar en formato E.164
                          * @example +56912345678
                          */
                         contactoTelefono?: string | null;
                         /**
-                         * @description RUT preliminar del contacto o afectado
-                         * @example 12.345.678-9
+                         * @description RUT preliminar del contacto o afectado (formato canónico XXXXXXXX-Y)
+                         * @example 12345678-5
                          */
                         contactoRut?: string | null;
                         /**
@@ -8494,7 +8897,7 @@ export interface paths {
                                 contactoNombre: string | null;
                                 /** @example +56912345678 */
                                 contactoTelefono: string | null;
-                                /** @example 12.345.678-9 */
+                                /** @example 12345678-5 */
                                 contactoRut: string | null;
                                 /**
                                  * Format: uuid
@@ -8559,6 +8962,132 @@ export interface paths {
                                     nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
                                     danosEstimados?: string | null;
                                 } | null;
+                                /** @description Estructura completa de la Ficha Básica de Emergencia (FIBE) alineada al formulario oficial (Cabecera, Secciones 1–6 y Firmas) */
+                                datosFibe?: {
+                                    encabezado: {
+                                        nombreEmergencia?: string | null;
+                                        fechaEvento?: string | null;
+                                        fechaEncuestaje?: string | null;
+                                        fechaDigitacion?: string | null;
+                                    };
+                                    direccionHogar: {
+                                        region: string;
+                                        comuna: string;
+                                        ciudadLocalidad: string;
+                                        poblacionSectorVilla?: string | null;
+                                        unidadVecinal?: string | null;
+                                        calle: string;
+                                        numero: string;
+                                        departamento?: string | null;
+                                        block?: string | null;
+                                        telefono1?: string | null;
+                                        telefono2?: string | null;
+                                        utmHuso?: string | null;
+                                        utmEste?: string | null;
+                                        utmNorte?: string | null;
+                                        /** @enum {string} */
+                                        zona: "URBANA" | "RURAL";
+                                    };
+                                    composicionHogar: {
+                                        integrantes: {
+                                            id?: string;
+                                            numero: number;
+                                            documentoIdentidad: string;
+                                            nombres: string;
+                                            primerApellido: string;
+                                            segundoApellido: string;
+                                            /** @enum {string} */
+                                            nacionalidad: "CH" | "EXT";
+                                            /** @enum {string} */
+                                            genero: "F" | "M" | "OTRO";
+                                            edad: number | null;
+                                            estudia: boolean;
+                                            trabaja: boolean;
+                                            perdidaTrabajo: boolean;
+                                            rubro: string;
+                                            discapacidad: boolean;
+                                            dependencia: boolean;
+                                            parentesco: string;
+                                            clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                                        }[];
+                                        numeroEmbarazadas: number | null;
+                                        numeroEnfermosCronicos: number | null;
+                                        observaciones?: string | null;
+                                    };
+                                    necesidadesEspeciales: {
+                                        cuidadoEspecial: {
+                                            noSeRequiere: boolean;
+                                            atencionSaludGeneral: number | null;
+                                            apoyoSaludMental: number | null;
+                                            ayudaTecnicaDiscapacidad: number | null;
+                                            otroCantidad: number | null;
+                                            otroDetalle?: string | null;
+                                        };
+                                        dependencias: {
+                                            noPresenta: boolean;
+                                            electroDependencia: number | null;
+                                            oxigenoDependencia: number | null;
+                                            insulinaDependencia: number | null;
+                                            otroCantidad: number | null;
+                                            otroDetalle?: string | null;
+                                        };
+                                        necesidadesBasicasPrioritarias: {
+                                            prioridad: 1 | 2 | 3;
+                                            /** @enum {string} */
+                                            categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                                            /** @enum {string|null} */
+                                            tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                                        }[];
+                                    };
+                                    informacionVivienda: {
+                                        /** @enum {string} */
+                                        tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                                        tipoViviendaOtro?: string | null;
+                                        tieneSeguroHogar: boolean;
+                                        masDeUnaViviendaEnSitio: boolean;
+                                        /** @enum {string} */
+                                        ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                                        ocupacionSitioOtro?: string | null;
+                                        perdidaServicios: {
+                                            aguaPotable: boolean;
+                                            electricidad: boolean;
+                                            alcantarillado: boolean;
+                                            gas: boolean;
+                                        };
+                                        /** @enum {string} */
+                                        dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                                    };
+                                    apreciacionDano: {
+                                        /** @enum {string} */
+                                        afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                                        /** @enum {string} */
+                                        afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                                        danoSignificativoVivienda: boolean;
+                                        viviendaPuedeSerHabitada: boolean;
+                                    };
+                                    redesParticipacion: {
+                                        puedeRecibirAyudaCortoPlazo: boolean;
+                                        tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                                        participacionOrganizaciones: {
+                                            noHaParticipado: boolean;
+                                            juntaVecinosOTerritorial: boolean;
+                                            clubDeportivoORecreativo: boolean;
+                                            organizacionReligiosaOIglesia: boolean;
+                                            agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                                            otro: boolean;
+                                            otroDetalle?: string | null;
+                                        };
+                                    };
+                                    firmas: {
+                                        encuestadoRut: string;
+                                        encuestadoNombreCompleto: string;
+                                        encuestadoCorreo?: string | null;
+                                        encuestadoDeclaraJuramento: boolean;
+                                        encuestadorRut: string;
+                                        encuestadorNombreCompleto: string;
+                                        encuestadorFirmaConfirmada: boolean;
+                                    };
+                                } | null;
                                 /**
                                  * @description Folio oficial de la Ficha Básica de Emergencia (FIBE) registrado en terreno
                                  * @example FIBE-2026-0001
@@ -8569,7 +9098,7 @@ export interface paths {
                                  * @example MODERADO
                                  * @enum {string|null}
                                  */
-                                nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
+                                nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
                                 /**
                                  * @description Observaciones sociales registradas durante el levantamiento FIBE
                                  * @example Grupo familiar con adulto mayor postrado; requiere reposición de enseres.
@@ -8781,7 +9310,7 @@ export interface paths {
                                 contactoNombre: string | null;
                                 /** @example +56912345678 */
                                 contactoTelefono: string | null;
-                                /** @example 12.345.678-9 */
+                                /** @example 12345678-5 */
                                 contactoRut: string | null;
                                 /**
                                  * Format: uuid
@@ -8846,6 +9375,132 @@ export interface paths {
                                     nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
                                     danosEstimados?: string | null;
                                 } | null;
+                                /** @description Estructura completa de la Ficha Básica de Emergencia (FIBE) alineada al formulario oficial (Cabecera, Secciones 1–6 y Firmas) */
+                                datosFibe?: {
+                                    encabezado: {
+                                        nombreEmergencia?: string | null;
+                                        fechaEvento?: string | null;
+                                        fechaEncuestaje?: string | null;
+                                        fechaDigitacion?: string | null;
+                                    };
+                                    direccionHogar: {
+                                        region: string;
+                                        comuna: string;
+                                        ciudadLocalidad: string;
+                                        poblacionSectorVilla?: string | null;
+                                        unidadVecinal?: string | null;
+                                        calle: string;
+                                        numero: string;
+                                        departamento?: string | null;
+                                        block?: string | null;
+                                        telefono1?: string | null;
+                                        telefono2?: string | null;
+                                        utmHuso?: string | null;
+                                        utmEste?: string | null;
+                                        utmNorte?: string | null;
+                                        /** @enum {string} */
+                                        zona: "URBANA" | "RURAL";
+                                    };
+                                    composicionHogar: {
+                                        integrantes: {
+                                            id?: string;
+                                            numero: number;
+                                            documentoIdentidad: string;
+                                            nombres: string;
+                                            primerApellido: string;
+                                            segundoApellido: string;
+                                            /** @enum {string} */
+                                            nacionalidad: "CH" | "EXT";
+                                            /** @enum {string} */
+                                            genero: "F" | "M" | "OTRO";
+                                            edad: number | null;
+                                            estudia: boolean;
+                                            trabaja: boolean;
+                                            perdidaTrabajo: boolean;
+                                            rubro: string;
+                                            discapacidad: boolean;
+                                            dependencia: boolean;
+                                            parentesco: string;
+                                            clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                                        }[];
+                                        numeroEmbarazadas: number | null;
+                                        numeroEnfermosCronicos: number | null;
+                                        observaciones?: string | null;
+                                    };
+                                    necesidadesEspeciales: {
+                                        cuidadoEspecial: {
+                                            noSeRequiere: boolean;
+                                            atencionSaludGeneral: number | null;
+                                            apoyoSaludMental: number | null;
+                                            ayudaTecnicaDiscapacidad: number | null;
+                                            otroCantidad: number | null;
+                                            otroDetalle?: string | null;
+                                        };
+                                        dependencias: {
+                                            noPresenta: boolean;
+                                            electroDependencia: number | null;
+                                            oxigenoDependencia: number | null;
+                                            insulinaDependencia: number | null;
+                                            otroCantidad: number | null;
+                                            otroDetalle?: string | null;
+                                        };
+                                        necesidadesBasicasPrioritarias: {
+                                            prioridad: 1 | 2 | 3;
+                                            /** @enum {string} */
+                                            categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                                            /** @enum {string|null} */
+                                            tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                                        }[];
+                                    };
+                                    informacionVivienda: {
+                                        /** @enum {string} */
+                                        tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                                        tipoViviendaOtro?: string | null;
+                                        tieneSeguroHogar: boolean;
+                                        masDeUnaViviendaEnSitio: boolean;
+                                        /** @enum {string} */
+                                        ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                                        ocupacionSitioOtro?: string | null;
+                                        perdidaServicios: {
+                                            aguaPotable: boolean;
+                                            electricidad: boolean;
+                                            alcantarillado: boolean;
+                                            gas: boolean;
+                                        };
+                                        /** @enum {string} */
+                                        dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                                    };
+                                    apreciacionDano: {
+                                        /** @enum {string} */
+                                        afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                                        /** @enum {string} */
+                                        afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                                        danoSignificativoVivienda: boolean;
+                                        viviendaPuedeSerHabitada: boolean;
+                                    };
+                                    redesParticipacion: {
+                                        puedeRecibirAyudaCortoPlazo: boolean;
+                                        tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                                        participacionOrganizaciones: {
+                                            noHaParticipado: boolean;
+                                            juntaVecinosOTerritorial: boolean;
+                                            clubDeportivoORecreativo: boolean;
+                                            organizacionReligiosaOIglesia: boolean;
+                                            agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                                            otro: boolean;
+                                            otroDetalle?: string | null;
+                                        };
+                                    };
+                                    firmas: {
+                                        encuestadoRut: string;
+                                        encuestadoNombreCompleto: string;
+                                        encuestadoCorreo?: string | null;
+                                        encuestadoDeclaraJuramento: boolean;
+                                        encuestadorRut: string;
+                                        encuestadorNombreCompleto: string;
+                                        encuestadorFirmaConfirmada: boolean;
+                                    };
+                                } | null;
                                 /**
                                  * @description Folio oficial de la Ficha Básica de Emergencia (FIBE) registrado en terreno
                                  * @example FIBE-2026-0001
@@ -8856,7 +9511,7 @@ export interface paths {
                                  * @example MODERADO
                                  * @enum {string|null}
                                  */
-                                nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
+                                nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
                                 /**
                                  * @description Observaciones sociales registradas durante el levantamiento FIBE
                                  * @example Grupo familiar con adulto mayor postrado; requiere reposición de enseres.
@@ -8960,7 +9615,7 @@ export interface paths {
                                 contactoNombre: string | null;
                                 /** @example +56912345678 */
                                 contactoTelefono: string | null;
-                                /** @example 12.345.678-9 */
+                                /** @example 12345678-5 */
                                 contactoRut: string | null;
                                 /**
                                  * Format: uuid
@@ -9025,6 +9680,132 @@ export interface paths {
                                     nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
                                     danosEstimados?: string | null;
                                 } | null;
+                                /** @description Estructura completa de la Ficha Básica de Emergencia (FIBE) alineada al formulario oficial (Cabecera, Secciones 1–6 y Firmas) */
+                                datosFibe?: {
+                                    encabezado: {
+                                        nombreEmergencia?: string | null;
+                                        fechaEvento?: string | null;
+                                        fechaEncuestaje?: string | null;
+                                        fechaDigitacion?: string | null;
+                                    };
+                                    direccionHogar: {
+                                        region: string;
+                                        comuna: string;
+                                        ciudadLocalidad: string;
+                                        poblacionSectorVilla?: string | null;
+                                        unidadVecinal?: string | null;
+                                        calle: string;
+                                        numero: string;
+                                        departamento?: string | null;
+                                        block?: string | null;
+                                        telefono1?: string | null;
+                                        telefono2?: string | null;
+                                        utmHuso?: string | null;
+                                        utmEste?: string | null;
+                                        utmNorte?: string | null;
+                                        /** @enum {string} */
+                                        zona: "URBANA" | "RURAL";
+                                    };
+                                    composicionHogar: {
+                                        integrantes: {
+                                            id?: string;
+                                            numero: number;
+                                            documentoIdentidad: string;
+                                            nombres: string;
+                                            primerApellido: string;
+                                            segundoApellido: string;
+                                            /** @enum {string} */
+                                            nacionalidad: "CH" | "EXT";
+                                            /** @enum {string} */
+                                            genero: "F" | "M" | "OTRO";
+                                            edad: number | null;
+                                            estudia: boolean;
+                                            trabaja: boolean;
+                                            perdidaTrabajo: boolean;
+                                            rubro: string;
+                                            discapacidad: boolean;
+                                            dependencia: boolean;
+                                            parentesco: string;
+                                            clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                                        }[];
+                                        numeroEmbarazadas: number | null;
+                                        numeroEnfermosCronicos: number | null;
+                                        observaciones?: string | null;
+                                    };
+                                    necesidadesEspeciales: {
+                                        cuidadoEspecial: {
+                                            noSeRequiere: boolean;
+                                            atencionSaludGeneral: number | null;
+                                            apoyoSaludMental: number | null;
+                                            ayudaTecnicaDiscapacidad: number | null;
+                                            otroCantidad: number | null;
+                                            otroDetalle?: string | null;
+                                        };
+                                        dependencias: {
+                                            noPresenta: boolean;
+                                            electroDependencia: number | null;
+                                            oxigenoDependencia: number | null;
+                                            insulinaDependencia: number | null;
+                                            otroCantidad: number | null;
+                                            otroDetalle?: string | null;
+                                        };
+                                        necesidadesBasicasPrioritarias: {
+                                            prioridad: 1 | 2 | 3;
+                                            /** @enum {string} */
+                                            categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                                            /** @enum {string|null} */
+                                            tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                                        }[];
+                                    };
+                                    informacionVivienda: {
+                                        /** @enum {string} */
+                                        tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                                        tipoViviendaOtro?: string | null;
+                                        tieneSeguroHogar: boolean;
+                                        masDeUnaViviendaEnSitio: boolean;
+                                        /** @enum {string} */
+                                        ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                                        ocupacionSitioOtro?: string | null;
+                                        perdidaServicios: {
+                                            aguaPotable: boolean;
+                                            electricidad: boolean;
+                                            alcantarillado: boolean;
+                                            gas: boolean;
+                                        };
+                                        /** @enum {string} */
+                                        dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                                    };
+                                    apreciacionDano: {
+                                        /** @enum {string} */
+                                        afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                                        /** @enum {string} */
+                                        afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                                        danoSignificativoVivienda: boolean;
+                                        viviendaPuedeSerHabitada: boolean;
+                                    };
+                                    redesParticipacion: {
+                                        puedeRecibirAyudaCortoPlazo: boolean;
+                                        tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                                        participacionOrganizaciones: {
+                                            noHaParticipado: boolean;
+                                            juntaVecinosOTerritorial: boolean;
+                                            clubDeportivoORecreativo: boolean;
+                                            organizacionReligiosaOIglesia: boolean;
+                                            agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                                            otro: boolean;
+                                            otroDetalle?: string | null;
+                                        };
+                                    };
+                                    firmas: {
+                                        encuestadoRut: string;
+                                        encuestadoNombreCompleto: string;
+                                        encuestadoCorreo?: string | null;
+                                        encuestadoDeclaraJuramento: boolean;
+                                        encuestadorRut: string;
+                                        encuestadorNombreCompleto: string;
+                                        encuestadorFirmaConfirmada: boolean;
+                                    };
+                                } | null;
                                 /**
                                  * @description Folio oficial de la Ficha Básica de Emergencia (FIBE) registrado en terreno
                                  * @example FIBE-2026-0001
@@ -9035,7 +9816,7 @@ export interface paths {
                                  * @example MODERADO
                                  * @enum {string|null}
                                  */
-                                nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
+                                nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
                                 /**
                                  * @description Observaciones sociales registradas durante el levantamiento FIBE
                                  * @example Grupo familiar con adulto mayor postrado; requiere reposición de enseres.
@@ -9225,6 +10006,92 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/eventos-atp/asistencia-social/{id}/fibe/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Descargar Ficha Básica de Emergencia (FIBE) en PDF
+         * @description Genera y descarga en formato PDF oficial (A4 Horizontal) la Ficha Básica de Emergencia (FIBE) registrada en el caso de asistencia social.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description UUID del evento de asistencia social */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Documento PDF oficial de la Ficha Básica de Emergencia (FIBE) */
+                200: {
+                    headers: {
+                        /** @description Nombre del archivo PDF descargado */
+                        "Content-Disposition"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description Identificador de evento de asistencia social inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Acceso denegado. Se requiere permiso 'asistencia_social:leer' y estar asignado al caso si es Asistente Social */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Evento de asistencia social no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description El caso social aún no cuenta con una Ficha FIBE registrada */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error interno del servidor */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/incidentes/{id}/asistencia-social": {
@@ -17596,8 +18463,8 @@ export interface components {
         };
         RegistrarEmpleadoInput: {
             /**
-             * @description RUT chileno del funcionario con dígito verificador
-             * @example 12.345.678-5
+             * @description RUT chileno del funcionario con dígito verificador (formato canónico XXXXXXXX-Y)
+             * @example 12345678-5
              */
             rut: string;
             /**
@@ -17617,7 +18484,7 @@ export interface components {
              */
             email: string;
             /**
-             * @description Número telefónico de contacto municipal
+             * @description Número telefónico de contacto municipal (formato E.164 +56XXXXXXXXX)
              * @example +56912345678
              */
             telefono: string;
@@ -17634,10 +18501,10 @@ export interface components {
             rol_id: string;
             /**
              * Format: uuid
-             * @description UUID de la cuadrante territorial a la que pertenece el funcionario
+             * @description UUID del cuadrante territorial al que pertenece el funcionario (no aplica para roles globales)
              * @example 30000000-0000-4000-8000-000000000001
              */
-            cuadrante_id: string;
+            cuadrante_id?: string | null;
             /**
              * @description Estado de activación de la cuenta (por defecto true)
              * @default true
@@ -17839,6 +18706,7 @@ export interface components {
                     id: string;
                     codigo: string;
                     nombre: string;
+                    esGlobal?: boolean;
                 }[];
                 cuadrantes: {
                     /** Format: uuid */
@@ -19146,6 +20014,11 @@ export interface components {
              */
             esSistema: boolean;
             /**
+             * @description Indica si el rol tiene alcance global comunal (sin cuadrante asignado)
+             * @example false
+             */
+            esGlobal: boolean;
+            /**
              * @description Total de permisos actualmente asignados al rol
              * @example 9
              */
@@ -19294,12 +20167,12 @@ export interface components {
             activo: boolean;
             /**
              * Format: uuid
-             * @description UUID de la cuadrante territorial a la que pertenece (si aplica)
+             * @description UUID del cuadrante territorial al que pertenece (si aplica)
              * @example 30000000-0000-4000-8000-000000000001
              */
             cuadranteId?: string | null;
             /**
-             * @description Nombre de la cuadrante territorial adscrita
+             * @description Nombre del cuadrante territorial adscrito
              * @example Cuadrante Norte
              */
             cuadranteNombre?: string | null;
@@ -19352,6 +20225,12 @@ export interface components {
              * @example true
              */
             esAdmin: boolean;
+            /**
+             * @description Indica si el rol tiene alcance global comunal
+             * @default false
+             * @example true
+             */
+            esGlobal: boolean;
         };
         LoginRequest: {
             /**
@@ -19433,13 +20312,19 @@ export interface components {
              */
             rolCodigo: string;
             /**
+             * @description Indica si el rol del usuario tiene alcance global comunal
+             * @default false
+             * @example true
+             */
+            rolEsGlobal: boolean;
+            /**
              * Format: uuid
-             * @description UUID de la cuadrante territorial asignada (si aplica)
+             * @description UUID del cuadrante territorial asignado (si aplica)
              * @example 30000000-0000-4000-8000-000000000001
              */
             cuadranteId: string | null;
             /**
-             * @description Nombre de la cuadrante territorial asignada (si aplica)
+             * @description Nombre del cuadrante territorial asignado (si aplica)
              * @example Cuadrante Calle Calle
              */
             cuadranteNombre?: string | null;
@@ -22133,13 +23018,13 @@ export interface components {
              */
             contactoNombre?: string | null;
             /**
-             * @description Teléfono de contacto preliminar
+             * @description Teléfono de contacto preliminar en formato E.164
              * @example +56912345678
              */
             contactoTelefono?: string | null;
             /**
-             * @description RUT preliminar del contacto o afectado
-             * @example 12.345.678-9
+             * @description RUT preliminar del contacto o afectado (formato canónico XXXXXXXX-Y)
+             * @example 12345678-5
              */
             contactoRut?: string | null;
             /**
@@ -22248,7 +23133,7 @@ export interface components {
             contactoNombre: string | null;
             /** @example +56912345678 */
             contactoTelefono: string | null;
-            /** @example 12.345.678-9 */
+            /** @example 12345678-5 */
             contactoRut: string | null;
             /**
              * Format: uuid
@@ -22313,6 +23198,132 @@ export interface components {
                 nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
                 danosEstimados?: string | null;
             } | null;
+            /** @description Estructura completa de la Ficha Básica de Emergencia (FIBE) alineada al formulario oficial (Cabecera, Secciones 1–6 y Firmas) */
+            datosFibe?: {
+                encabezado: {
+                    nombreEmergencia?: string | null;
+                    fechaEvento?: string | null;
+                    fechaEncuestaje?: string | null;
+                    fechaDigitacion?: string | null;
+                };
+                direccionHogar: {
+                    region: string;
+                    comuna: string;
+                    ciudadLocalidad: string;
+                    poblacionSectorVilla?: string | null;
+                    unidadVecinal?: string | null;
+                    calle: string;
+                    numero: string;
+                    departamento?: string | null;
+                    block?: string | null;
+                    telefono1?: string | null;
+                    telefono2?: string | null;
+                    utmHuso?: string | null;
+                    utmEste?: string | null;
+                    utmNorte?: string | null;
+                    /** @enum {string} */
+                    zona: "URBANA" | "RURAL";
+                };
+                composicionHogar: {
+                    integrantes: {
+                        id?: string;
+                        numero: number;
+                        documentoIdentidad: string;
+                        nombres: string;
+                        primerApellido: string;
+                        segundoApellido: string;
+                        /** @enum {string} */
+                        nacionalidad: "CH" | "EXT";
+                        /** @enum {string} */
+                        genero: "F" | "M" | "OTRO";
+                        edad: number | null;
+                        estudia: boolean;
+                        trabaja: boolean;
+                        perdidaTrabajo: boolean;
+                        rubro: string;
+                        discapacidad: boolean;
+                        dependencia: boolean;
+                        parentesco: string;
+                        clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                    }[];
+                    numeroEmbarazadas: number | null;
+                    numeroEnfermosCronicos: number | null;
+                    observaciones?: string | null;
+                };
+                necesidadesEspeciales: {
+                    cuidadoEspecial: {
+                        noSeRequiere: boolean;
+                        atencionSaludGeneral: number | null;
+                        apoyoSaludMental: number | null;
+                        ayudaTecnicaDiscapacidad: number | null;
+                        otroCantidad: number | null;
+                        otroDetalle?: string | null;
+                    };
+                    dependencias: {
+                        noPresenta: boolean;
+                        electroDependencia: number | null;
+                        oxigenoDependencia: number | null;
+                        insulinaDependencia: number | null;
+                        otroCantidad: number | null;
+                        otroDetalle?: string | null;
+                    };
+                    necesidadesBasicasPrioritarias: {
+                        prioridad: 1 | 2 | 3;
+                        /** @enum {string} */
+                        categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                        /** @enum {string|null} */
+                        tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                    }[];
+                };
+                informacionVivienda: {
+                    /** @enum {string} */
+                    tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                    tipoViviendaOtro?: string | null;
+                    tieneSeguroHogar: boolean;
+                    masDeUnaViviendaEnSitio: boolean;
+                    /** @enum {string} */
+                    ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                    ocupacionSitioOtro?: string | null;
+                    perdidaServicios: {
+                        aguaPotable: boolean;
+                        electricidad: boolean;
+                        alcantarillado: boolean;
+                        gas: boolean;
+                    };
+                    /** @enum {string} */
+                    dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                };
+                apreciacionDano: {
+                    /** @enum {string} */
+                    afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                    /** @enum {string} */
+                    afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                    danoSignificativoVivienda: boolean;
+                    viviendaPuedeSerHabitada: boolean;
+                };
+                redesParticipacion: {
+                    puedeRecibirAyudaCortoPlazo: boolean;
+                    tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                    participacionOrganizaciones: {
+                        noHaParticipado: boolean;
+                        juntaVecinosOTerritorial: boolean;
+                        clubDeportivoORecreativo: boolean;
+                        organizacionReligiosaOIglesia: boolean;
+                        agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                        otro: boolean;
+                        otroDetalle?: string | null;
+                    };
+                };
+                firmas: {
+                    encuestadoRut: string;
+                    encuestadoNombreCompleto: string;
+                    encuestadoCorreo?: string | null;
+                    encuestadoDeclaraJuramento: boolean;
+                    encuestadorRut: string;
+                    encuestadorNombreCompleto: string;
+                    encuestadorFirmaConfirmada: boolean;
+                };
+            } | null;
             /**
              * @description Folio oficial de la Ficha Básica de Emergencia (FIBE) registrado en terreno
              * @example FIBE-2026-0001
@@ -22323,7 +23334,7 @@ export interface components {
              * @example MODERADO
              * @enum {string|null}
              */
-            nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
+            nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
             /**
              * @description Observaciones sociales registradas durante el levantamiento FIBE
              * @example Grupo familiar con adulto mayor postrado; requiere reposición de enseres.
@@ -22425,7 +23436,7 @@ export interface components {
                 contactoNombre: string | null;
                 /** @example +56912345678 */
                 contactoTelefono: string | null;
-                /** @example 12.345.678-9 */
+                /** @example 12345678-5 */
                 contactoRut: string | null;
                 /**
                  * Format: uuid
@@ -22490,6 +23501,132 @@ export interface components {
                     nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
                     danosEstimados?: string | null;
                 } | null;
+                /** @description Estructura completa de la Ficha Básica de Emergencia (FIBE) alineada al formulario oficial (Cabecera, Secciones 1–6 y Firmas) */
+                datosFibe?: {
+                    encabezado: {
+                        nombreEmergencia?: string | null;
+                        fechaEvento?: string | null;
+                        fechaEncuestaje?: string | null;
+                        fechaDigitacion?: string | null;
+                    };
+                    direccionHogar: {
+                        region: string;
+                        comuna: string;
+                        ciudadLocalidad: string;
+                        poblacionSectorVilla?: string | null;
+                        unidadVecinal?: string | null;
+                        calle: string;
+                        numero: string;
+                        departamento?: string | null;
+                        block?: string | null;
+                        telefono1?: string | null;
+                        telefono2?: string | null;
+                        utmHuso?: string | null;
+                        utmEste?: string | null;
+                        utmNorte?: string | null;
+                        /** @enum {string} */
+                        zona: "URBANA" | "RURAL";
+                    };
+                    composicionHogar: {
+                        integrantes: {
+                            id?: string;
+                            numero: number;
+                            documentoIdentidad: string;
+                            nombres: string;
+                            primerApellido: string;
+                            segundoApellido: string;
+                            /** @enum {string} */
+                            nacionalidad: "CH" | "EXT";
+                            /** @enum {string} */
+                            genero: "F" | "M" | "OTRO";
+                            edad: number | null;
+                            estudia: boolean;
+                            trabaja: boolean;
+                            perdidaTrabajo: boolean;
+                            rubro: string;
+                            discapacidad: boolean;
+                            dependencia: boolean;
+                            parentesco: string;
+                            clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                        }[];
+                        numeroEmbarazadas: number | null;
+                        numeroEnfermosCronicos: number | null;
+                        observaciones?: string | null;
+                    };
+                    necesidadesEspeciales: {
+                        cuidadoEspecial: {
+                            noSeRequiere: boolean;
+                            atencionSaludGeneral: number | null;
+                            apoyoSaludMental: number | null;
+                            ayudaTecnicaDiscapacidad: number | null;
+                            otroCantidad: number | null;
+                            otroDetalle?: string | null;
+                        };
+                        dependencias: {
+                            noPresenta: boolean;
+                            electroDependencia: number | null;
+                            oxigenoDependencia: number | null;
+                            insulinaDependencia: number | null;
+                            otroCantidad: number | null;
+                            otroDetalle?: string | null;
+                        };
+                        necesidadesBasicasPrioritarias: {
+                            prioridad: 1 | 2 | 3;
+                            /** @enum {string} */
+                            categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                            /** @enum {string|null} */
+                            tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                        }[];
+                    };
+                    informacionVivienda: {
+                        /** @enum {string} */
+                        tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                        tipoViviendaOtro?: string | null;
+                        tieneSeguroHogar: boolean;
+                        masDeUnaViviendaEnSitio: boolean;
+                        /** @enum {string} */
+                        ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                        ocupacionSitioOtro?: string | null;
+                        perdidaServicios: {
+                            aguaPotable: boolean;
+                            electricidad: boolean;
+                            alcantarillado: boolean;
+                            gas: boolean;
+                        };
+                        /** @enum {string} */
+                        dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                    };
+                    apreciacionDano: {
+                        /** @enum {string} */
+                        afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                        /** @enum {string} */
+                        afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                        danoSignificativoVivienda: boolean;
+                        viviendaPuedeSerHabitada: boolean;
+                    };
+                    redesParticipacion: {
+                        puedeRecibirAyudaCortoPlazo: boolean;
+                        tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                        participacionOrganizaciones: {
+                            noHaParticipado: boolean;
+                            juntaVecinosOTerritorial: boolean;
+                            clubDeportivoORecreativo: boolean;
+                            organizacionReligiosaOIglesia: boolean;
+                            agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                            otro: boolean;
+                            otroDetalle?: string | null;
+                        };
+                    };
+                    firmas: {
+                        encuestadoRut: string;
+                        encuestadoNombreCompleto: string;
+                        encuestadoCorreo?: string | null;
+                        encuestadoDeclaraJuramento: boolean;
+                        encuestadorRut: string;
+                        encuestadorNombreCompleto: string;
+                        encuestadorFirmaConfirmada: boolean;
+                    };
+                } | null;
                 /**
                  * @description Folio oficial de la Ficha Básica de Emergencia (FIBE) registrado en terreno
                  * @example FIBE-2026-0001
@@ -22500,7 +23637,7 @@ export interface components {
                  * @example MODERADO
                  * @enum {string|null}
                  */
-                nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
+                nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
                 /**
                  * @description Observaciones sociales registradas durante el levantamiento FIBE
                  * @example Grupo familiar con adulto mayor postrado; requiere reposición de enseres.
@@ -22621,7 +23758,7 @@ export interface components {
                 contactoNombre: string | null;
                 /** @example +56912345678 */
                 contactoTelefono: string | null;
-                /** @example 12.345.678-9 */
+                /** @example 12345678-5 */
                 contactoRut: string | null;
                 /**
                  * Format: uuid
@@ -22686,6 +23823,132 @@ export interface components {
                     nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
                     danosEstimados?: string | null;
                 } | null;
+                /** @description Estructura completa de la Ficha Básica de Emergencia (FIBE) alineada al formulario oficial (Cabecera, Secciones 1–6 y Firmas) */
+                datosFibe?: {
+                    encabezado: {
+                        nombreEmergencia?: string | null;
+                        fechaEvento?: string | null;
+                        fechaEncuestaje?: string | null;
+                        fechaDigitacion?: string | null;
+                    };
+                    direccionHogar: {
+                        region: string;
+                        comuna: string;
+                        ciudadLocalidad: string;
+                        poblacionSectorVilla?: string | null;
+                        unidadVecinal?: string | null;
+                        calle: string;
+                        numero: string;
+                        departamento?: string | null;
+                        block?: string | null;
+                        telefono1?: string | null;
+                        telefono2?: string | null;
+                        utmHuso?: string | null;
+                        utmEste?: string | null;
+                        utmNorte?: string | null;
+                        /** @enum {string} */
+                        zona: "URBANA" | "RURAL";
+                    };
+                    composicionHogar: {
+                        integrantes: {
+                            id?: string;
+                            numero: number;
+                            documentoIdentidad: string;
+                            nombres: string;
+                            primerApellido: string;
+                            segundoApellido: string;
+                            /** @enum {string} */
+                            nacionalidad: "CH" | "EXT";
+                            /** @enum {string} */
+                            genero: "F" | "M" | "OTRO";
+                            edad: number | null;
+                            estudia: boolean;
+                            trabaja: boolean;
+                            perdidaTrabajo: boolean;
+                            rubro: string;
+                            discapacidad: boolean;
+                            dependencia: boolean;
+                            parentesco: string;
+                            clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                        }[];
+                        numeroEmbarazadas: number | null;
+                        numeroEnfermosCronicos: number | null;
+                        observaciones?: string | null;
+                    };
+                    necesidadesEspeciales: {
+                        cuidadoEspecial: {
+                            noSeRequiere: boolean;
+                            atencionSaludGeneral: number | null;
+                            apoyoSaludMental: number | null;
+                            ayudaTecnicaDiscapacidad: number | null;
+                            otroCantidad: number | null;
+                            otroDetalle?: string | null;
+                        };
+                        dependencias: {
+                            noPresenta: boolean;
+                            electroDependencia: number | null;
+                            oxigenoDependencia: number | null;
+                            insulinaDependencia: number | null;
+                            otroCantidad: number | null;
+                            otroDetalle?: string | null;
+                        };
+                        necesidadesBasicasPrioritarias: {
+                            prioridad: 1 | 2 | 3;
+                            /** @enum {string} */
+                            categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                            /** @enum {string|null} */
+                            tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                        }[];
+                    };
+                    informacionVivienda: {
+                        /** @enum {string} */
+                        tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                        tipoViviendaOtro?: string | null;
+                        tieneSeguroHogar: boolean;
+                        masDeUnaViviendaEnSitio: boolean;
+                        /** @enum {string} */
+                        ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                        ocupacionSitioOtro?: string | null;
+                        perdidaServicios: {
+                            aguaPotable: boolean;
+                            electricidad: boolean;
+                            alcantarillado: boolean;
+                            gas: boolean;
+                        };
+                        /** @enum {string} */
+                        dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                    };
+                    apreciacionDano: {
+                        /** @enum {string} */
+                        afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                        /** @enum {string} */
+                        afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                        danoSignificativoVivienda: boolean;
+                        viviendaPuedeSerHabitada: boolean;
+                    };
+                    redesParticipacion: {
+                        puedeRecibirAyudaCortoPlazo: boolean;
+                        tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                        participacionOrganizaciones: {
+                            noHaParticipado: boolean;
+                            juntaVecinosOTerritorial: boolean;
+                            clubDeportivoORecreativo: boolean;
+                            organizacionReligiosaOIglesia: boolean;
+                            agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                            otro: boolean;
+                            otroDetalle?: string | null;
+                        };
+                    };
+                    firmas: {
+                        encuestadoRut: string;
+                        encuestadoNombreCompleto: string;
+                        encuestadoCorreo?: string | null;
+                        encuestadoDeclaraJuramento: boolean;
+                        encuestadorRut: string;
+                        encuestadorNombreCompleto: string;
+                        encuestadorFirmaConfirmada: boolean;
+                    };
+                } | null;
                 /**
                  * @description Folio oficial de la Ficha Básica de Emergencia (FIBE) registrado en terreno
                  * @example FIBE-2026-0001
@@ -22696,7 +23959,7 @@ export interface components {
                  * @example MODERADO
                  * @enum {string|null}
                  */
-                nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
+                nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
                 /**
                  * @description Observaciones sociales registradas durante el levantamiento FIBE
                  * @example Grupo familiar con adulto mayor postrado; requiere reposición de enseres.
@@ -22859,7 +24122,7 @@ export interface components {
                 contactoNombre: string | null;
                 /** @example +56912345678 */
                 contactoTelefono: string | null;
-                /** @example 12.345.678-9 */
+                /** @example 12345678-5 */
                 contactoRut: string | null;
                 /**
                  * Format: uuid
@@ -22924,6 +24187,132 @@ export interface components {
                     nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
                     danosEstimados?: string | null;
                 } | null;
+                /** @description Estructura completa de la Ficha Básica de Emergencia (FIBE) alineada al formulario oficial (Cabecera, Secciones 1–6 y Firmas) */
+                datosFibe?: {
+                    encabezado: {
+                        nombreEmergencia?: string | null;
+                        fechaEvento?: string | null;
+                        fechaEncuestaje?: string | null;
+                        fechaDigitacion?: string | null;
+                    };
+                    direccionHogar: {
+                        region: string;
+                        comuna: string;
+                        ciudadLocalidad: string;
+                        poblacionSectorVilla?: string | null;
+                        unidadVecinal?: string | null;
+                        calle: string;
+                        numero: string;
+                        departamento?: string | null;
+                        block?: string | null;
+                        telefono1?: string | null;
+                        telefono2?: string | null;
+                        utmHuso?: string | null;
+                        utmEste?: string | null;
+                        utmNorte?: string | null;
+                        /** @enum {string} */
+                        zona: "URBANA" | "RURAL";
+                    };
+                    composicionHogar: {
+                        integrantes: {
+                            id?: string;
+                            numero: number;
+                            documentoIdentidad: string;
+                            nombres: string;
+                            primerApellido: string;
+                            segundoApellido: string;
+                            /** @enum {string} */
+                            nacionalidad: "CH" | "EXT";
+                            /** @enum {string} */
+                            genero: "F" | "M" | "OTRO";
+                            edad: number | null;
+                            estudia: boolean;
+                            trabaja: boolean;
+                            perdidaTrabajo: boolean;
+                            rubro: string;
+                            discapacidad: boolean;
+                            dependencia: boolean;
+                            parentesco: string;
+                            clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                        }[];
+                        numeroEmbarazadas: number | null;
+                        numeroEnfermosCronicos: number | null;
+                        observaciones?: string | null;
+                    };
+                    necesidadesEspeciales: {
+                        cuidadoEspecial: {
+                            noSeRequiere: boolean;
+                            atencionSaludGeneral: number | null;
+                            apoyoSaludMental: number | null;
+                            ayudaTecnicaDiscapacidad: number | null;
+                            otroCantidad: number | null;
+                            otroDetalle?: string | null;
+                        };
+                        dependencias: {
+                            noPresenta: boolean;
+                            electroDependencia: number | null;
+                            oxigenoDependencia: number | null;
+                            insulinaDependencia: number | null;
+                            otroCantidad: number | null;
+                            otroDetalle?: string | null;
+                        };
+                        necesidadesBasicasPrioritarias: {
+                            prioridad: 1 | 2 | 3;
+                            /** @enum {string} */
+                            categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                            /** @enum {string|null} */
+                            tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                        }[];
+                    };
+                    informacionVivienda: {
+                        /** @enum {string} */
+                        tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                        tipoViviendaOtro?: string | null;
+                        tieneSeguroHogar: boolean;
+                        masDeUnaViviendaEnSitio: boolean;
+                        /** @enum {string} */
+                        ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                        ocupacionSitioOtro?: string | null;
+                        perdidaServicios: {
+                            aguaPotable: boolean;
+                            electricidad: boolean;
+                            alcantarillado: boolean;
+                            gas: boolean;
+                        };
+                        /** @enum {string} */
+                        dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                    };
+                    apreciacionDano: {
+                        /** @enum {string} */
+                        afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                        /** @enum {string} */
+                        afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                        danoSignificativoVivienda: boolean;
+                        viviendaPuedeSerHabitada: boolean;
+                    };
+                    redesParticipacion: {
+                        puedeRecibirAyudaCortoPlazo: boolean;
+                        tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                        participacionOrganizaciones: {
+                            noHaParticipado: boolean;
+                            juntaVecinosOTerritorial: boolean;
+                            clubDeportivoORecreativo: boolean;
+                            organizacionReligiosaOIglesia: boolean;
+                            agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                            otro: boolean;
+                            otroDetalle?: string | null;
+                        };
+                    };
+                    firmas: {
+                        encuestadoRut: string;
+                        encuestadoNombreCompleto: string;
+                        encuestadoCorreo?: string | null;
+                        encuestadoDeclaraJuramento: boolean;
+                        encuestadorRut: string;
+                        encuestadorNombreCompleto: string;
+                        encuestadorFirmaConfirmada: boolean;
+                    };
+                } | null;
                 /**
                  * @description Folio oficial de la Ficha Básica de Emergencia (FIBE) registrado en terreno
                  * @example FIBE-2026-0001
@@ -22934,7 +24323,7 @@ export interface components {
                  * @example MODERADO
                  * @enum {string|null}
                  */
-                nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
+                nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
                 /**
                  * @description Observaciones sociales registradas durante el levantamiento FIBE
                  * @example Grupo familiar con adulto mayor postrado; requiere reposición de enseres.
@@ -25970,7 +27359,7 @@ export interface components {
              */
             contactoNombre?: string | null;
             /**
-             * @description Teléfono de contacto en terreno
+             * @description Teléfono de contacto en terreno (formato E.164)
              * @example +56912345678
              */
             contactoTelefono?: string | null;
@@ -27207,7 +28596,7 @@ export interface components {
                 contactoNombre: string | null;
                 /** @example +56912345678 */
                 contactoTelefono: string | null;
-                /** @example 12.345.678-9 */
+                /** @example 12345678-5 */
                 contactoRut: string | null;
                 /**
                  * Format: uuid
@@ -27272,6 +28661,132 @@ export interface components {
                     nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
                     danosEstimados?: string | null;
                 } | null;
+                /** @description Estructura completa de la Ficha Básica de Emergencia (FIBE) alineada al formulario oficial (Cabecera, Secciones 1–6 y Firmas) */
+                datosFibe?: {
+                    encabezado: {
+                        nombreEmergencia?: string | null;
+                        fechaEvento?: string | null;
+                        fechaEncuestaje?: string | null;
+                        fechaDigitacion?: string | null;
+                    };
+                    direccionHogar: {
+                        region: string;
+                        comuna: string;
+                        ciudadLocalidad: string;
+                        poblacionSectorVilla?: string | null;
+                        unidadVecinal?: string | null;
+                        calle: string;
+                        numero: string;
+                        departamento?: string | null;
+                        block?: string | null;
+                        telefono1?: string | null;
+                        telefono2?: string | null;
+                        utmHuso?: string | null;
+                        utmEste?: string | null;
+                        utmNorte?: string | null;
+                        /** @enum {string} */
+                        zona: "URBANA" | "RURAL";
+                    };
+                    composicionHogar: {
+                        integrantes: {
+                            id?: string;
+                            numero: number;
+                            documentoIdentidad: string;
+                            nombres: string;
+                            primerApellido: string;
+                            segundoApellido: string;
+                            /** @enum {string} */
+                            nacionalidad: "CH" | "EXT";
+                            /** @enum {string} */
+                            genero: "F" | "M" | "OTRO";
+                            edad: number | null;
+                            estudia: boolean;
+                            trabaja: boolean;
+                            perdidaTrabajo: boolean;
+                            rubro: string;
+                            discapacidad: boolean;
+                            dependencia: boolean;
+                            parentesco: string;
+                            clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                        }[];
+                        numeroEmbarazadas: number | null;
+                        numeroEnfermosCronicos: number | null;
+                        observaciones?: string | null;
+                    };
+                    necesidadesEspeciales: {
+                        cuidadoEspecial: {
+                            noSeRequiere: boolean;
+                            atencionSaludGeneral: number | null;
+                            apoyoSaludMental: number | null;
+                            ayudaTecnicaDiscapacidad: number | null;
+                            otroCantidad: number | null;
+                            otroDetalle?: string | null;
+                        };
+                        dependencias: {
+                            noPresenta: boolean;
+                            electroDependencia: number | null;
+                            oxigenoDependencia: number | null;
+                            insulinaDependencia: number | null;
+                            otroCantidad: number | null;
+                            otroDetalle?: string | null;
+                        };
+                        necesidadesBasicasPrioritarias: {
+                            prioridad: 1 | 2 | 3;
+                            /** @enum {string} */
+                            categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                            /** @enum {string|null} */
+                            tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                        }[];
+                    };
+                    informacionVivienda: {
+                        /** @enum {string} */
+                        tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                        tipoViviendaOtro?: string | null;
+                        tieneSeguroHogar: boolean;
+                        masDeUnaViviendaEnSitio: boolean;
+                        /** @enum {string} */
+                        ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                        ocupacionSitioOtro?: string | null;
+                        perdidaServicios: {
+                            aguaPotable: boolean;
+                            electricidad: boolean;
+                            alcantarillado: boolean;
+                            gas: boolean;
+                        };
+                        /** @enum {string} */
+                        dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                    };
+                    apreciacionDano: {
+                        /** @enum {string} */
+                        afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                        /** @enum {string} */
+                        afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                        danoSignificativoVivienda: boolean;
+                        viviendaPuedeSerHabitada: boolean;
+                    };
+                    redesParticipacion: {
+                        puedeRecibirAyudaCortoPlazo: boolean;
+                        tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                        participacionOrganizaciones: {
+                            noHaParticipado: boolean;
+                            juntaVecinosOTerritorial: boolean;
+                            clubDeportivoORecreativo: boolean;
+                            organizacionReligiosaOIglesia: boolean;
+                            agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                            otro: boolean;
+                            otroDetalle?: string | null;
+                        };
+                    };
+                    firmas: {
+                        encuestadoRut: string;
+                        encuestadoNombreCompleto: string;
+                        encuestadoCorreo?: string | null;
+                        encuestadoDeclaraJuramento: boolean;
+                        encuestadorRut: string;
+                        encuestadorNombreCompleto: string;
+                        encuestadorFirmaConfirmada: boolean;
+                    };
+                } | null;
                 /**
                  * @description Folio oficial de la Ficha Básica de Emergencia (FIBE) registrado en terreno
                  * @example FIBE-2026-0001
@@ -27282,7 +28797,7 @@ export interface components {
                  * @example MODERADO
                  * @enum {string|null}
                  */
-                nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
+                nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
                 /**
                  * @description Observaciones sociales registradas durante el levantamiento FIBE
                  * @example Grupo familiar con adulto mayor postrado; requiere reposición de enseres.
@@ -30564,6 +32079,12 @@ export interface components {
              *     ]
              */
             permisoIds: string[];
+            /**
+             * @description Indica si el rol opera a nivel global comunal sin cuadrante asignado
+             * @default false
+             * @example false
+             */
+            esGlobal: boolean;
         };
         EliminarRolResponse: {
             /**
@@ -30577,6 +32098,32 @@ export interface components {
              * @example 20000000-0000-4000-8000-000000000099
              */
             id: string;
+        };
+        ActualizarRolResponse: {
+            /**
+             * @description Mensaje de confirmación de actualización
+             * @example Alcance territorial del rol actualizado exitosamente.
+             */
+            message: string;
+            data: components["schemas"]["RolItem"] & unknown;
+            /**
+             * @description Cantidad de funcionarios cuyo cuadrante fue actualizado durante la transición
+             * @example 0
+             */
+            usuariosActualizados: number;
+        };
+        ActualizarRolInput: {
+            /**
+             * @description Indica si el rol opera a nivel global comunal
+             * @example true
+             */
+            esGlobal: boolean;
+            /**
+             * Format: uuid
+             * @description Cuadrante por defecto a asignar a funcionarios existentes sin cuadrante al pasar de rol global a territorial
+             * @example 30000000-0000-4000-8000-000000000001
+             */
+            cuadranteIdPorDefecto?: string;
         };
         SistemaInfoResponse: {
             data: {
@@ -30768,6 +32315,77 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        ListarAuditoriaResponse: {
+            data: components["schemas"]["AuditoriaEventoItem"][];
+            meta: {
+                /** @description Total de registros coincidentes */
+                total: number;
+                /** @description Página actual */
+                page: number;
+                /** @description Elementos por página */
+                limit: number;
+                /** @description Total de páginas */
+                totalPages: number;
+                /** @description ¿Existe página siguiente? */
+                hasNext: boolean;
+                /** @description ¿Existe página anterior? */
+                hasPrev: boolean;
+            };
+            resumen: components["schemas"]["AuditoriaResumen"];
+        };
+        AuditoriaEventoItem: {
+            /** Format: uuid */
+            id: string;
+            evento: string;
+            modulo: string;
+            accion: string;
+            severidad: string;
+            entidadTipo: string | null;
+            entidadId: string | null;
+            entidadNombre: string | null;
+            resumen: string | null;
+            usuario: components["schemas"]["AuditoriaUsuarioItem"];
+            ip: string | null;
+            userAgent: string | null;
+            ruta: string | null;
+            metodo: string | null;
+            codigoHttp: number | null;
+            detalle: {
+                [key: string]: unknown;
+            } | null;
+            creadoEn: string;
+        };
+        AuditoriaUsuarioItem: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            email: string;
+            rolNombre: string | null;
+        } | null;
+        AuditoriaResumen: {
+            totalEventos: number;
+            eventosCriticosOAltos: number;
+            eventosAdvertencia: number;
+            eventosUltimas24h: number;
+        };
+        FiltrosAuditoriaResponse: {
+            data: {
+                modulos: {
+                    valor: string;
+                    etiqueta: string;
+                }[];
+                acciones: {
+                    valor: string;
+                    etiqueta: string;
+                }[];
+                severidades: {
+                    valor: string;
+                    etiqueta: string;
+                }[];
+                eventos: string[];
+                usuarios: components["schemas"]["AuditoriaUsuarioItem"][];
+            };
+        };
         ReportarLlegadaResponse: {
             /** @example Llegada a terreno reportada exitosamente. */
             message: string;
@@ -30873,7 +32491,7 @@ export interface components {
                 contactoNombre: string | null;
                 /** @example +56912345678 */
                 contactoTelefono: string | null;
-                /** @example 12.345.678-9 */
+                /** @example 12345678-5 */
                 contactoRut: string | null;
                 /**
                  * Format: uuid
@@ -30938,6 +32556,132 @@ export interface components {
                     nivelCompromisoVivienda?: "SIN_DANO" | "LEVE" | "MODERADO" | "GRAVE_INHABITABLE" | null;
                     danosEstimados?: string | null;
                 } | null;
+                /** @description Estructura completa de la Ficha Básica de Emergencia (FIBE) alineada al formulario oficial (Cabecera, Secciones 1–6 y Firmas) */
+                datosFibe?: {
+                    encabezado: {
+                        nombreEmergencia?: string | null;
+                        fechaEvento?: string | null;
+                        fechaEncuestaje?: string | null;
+                        fechaDigitacion?: string | null;
+                    };
+                    direccionHogar: {
+                        region: string;
+                        comuna: string;
+                        ciudadLocalidad: string;
+                        poblacionSectorVilla?: string | null;
+                        unidadVecinal?: string | null;
+                        calle: string;
+                        numero: string;
+                        departamento?: string | null;
+                        block?: string | null;
+                        telefono1?: string | null;
+                        telefono2?: string | null;
+                        utmHuso?: string | null;
+                        utmEste?: string | null;
+                        utmNorte?: string | null;
+                        /** @enum {string} */
+                        zona: "URBANA" | "RURAL";
+                    };
+                    composicionHogar: {
+                        integrantes: {
+                            id?: string;
+                            numero: number;
+                            documentoIdentidad: string;
+                            nombres: string;
+                            primerApellido: string;
+                            segundoApellido: string;
+                            /** @enum {string} */
+                            nacionalidad: "CH" | "EXT";
+                            /** @enum {string} */
+                            genero: "F" | "M" | "OTRO";
+                            edad: number | null;
+                            estudia: boolean;
+                            trabaja: boolean;
+                            perdidaTrabajo: boolean;
+                            rubro: string;
+                            discapacidad: boolean;
+                            dependencia: boolean;
+                            parentesco: string;
+                            clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                        }[];
+                        numeroEmbarazadas: number | null;
+                        numeroEnfermosCronicos: number | null;
+                        observaciones?: string | null;
+                    };
+                    necesidadesEspeciales: {
+                        cuidadoEspecial: {
+                            noSeRequiere: boolean;
+                            atencionSaludGeneral: number | null;
+                            apoyoSaludMental: number | null;
+                            ayudaTecnicaDiscapacidad: number | null;
+                            otroCantidad: number | null;
+                            otroDetalle?: string | null;
+                        };
+                        dependencias: {
+                            noPresenta: boolean;
+                            electroDependencia: number | null;
+                            oxigenoDependencia: number | null;
+                            insulinaDependencia: number | null;
+                            otroCantidad: number | null;
+                            otroDetalle?: string | null;
+                        };
+                        necesidadesBasicasPrioritarias: {
+                            prioridad: 1 | 2 | 3;
+                            /** @enum {string} */
+                            categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                            /** @enum {string|null} */
+                            tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                        }[];
+                    };
+                    informacionVivienda: {
+                        /** @enum {string} */
+                        tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                        tipoViviendaOtro?: string | null;
+                        tieneSeguroHogar: boolean;
+                        masDeUnaViviendaEnSitio: boolean;
+                        /** @enum {string} */
+                        ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                        ocupacionSitioOtro?: string | null;
+                        perdidaServicios: {
+                            aguaPotable: boolean;
+                            electricidad: boolean;
+                            alcantarillado: boolean;
+                            gas: boolean;
+                        };
+                        /** @enum {string} */
+                        dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                    };
+                    apreciacionDano: {
+                        /** @enum {string} */
+                        afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                        /** @enum {string} */
+                        afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                        danoSignificativoVivienda: boolean;
+                        viviendaPuedeSerHabitada: boolean;
+                    };
+                    redesParticipacion: {
+                        puedeRecibirAyudaCortoPlazo: boolean;
+                        tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                        participacionOrganizaciones: {
+                            noHaParticipado: boolean;
+                            juntaVecinosOTerritorial: boolean;
+                            clubDeportivoORecreativo: boolean;
+                            organizacionReligiosaOIglesia: boolean;
+                            agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                            otro: boolean;
+                            otroDetalle?: string | null;
+                        };
+                    };
+                    firmas: {
+                        encuestadoRut: string;
+                        encuestadoNombreCompleto: string;
+                        encuestadoCorreo?: string | null;
+                        encuestadoDeclaraJuramento: boolean;
+                        encuestadorRut: string;
+                        encuestadorNombreCompleto: string;
+                        encuestadorFirmaConfirmada: boolean;
+                    };
+                } | null;
                 /**
                  * @description Folio oficial de la Ficha Básica de Emergencia (FIBE) registrado en terreno
                  * @example FIBE-2026-0001
@@ -30948,7 +32692,7 @@ export interface components {
                  * @example MODERADO
                  * @enum {string|null}
                  */
-                nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
+                nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL" | null;
                 /**
                  * @description Observaciones sociales registradas durante el levantamiento FIBE
                  * @example Grupo familiar con adulto mayor postrado; requiere reposición de enseres.
@@ -31005,8 +32749,8 @@ export interface components {
         };
         RegistrarFichaFibeInput: {
             /**
-             * @description Folio oficial único de la Ficha Básica de Emergencia (FIBE) recopilada en terreno (alfanumérico y guiones)
-             * @example FIBE-2026-0001
+             * @description Folio oficial único de la Ficha Básica de Emergencia (FIBE) recopilada en terreno (alfanumérico, puntos y guiones)
+             * @example 01.05.000001
              */
             folioFibe: string;
             /**
@@ -31019,7 +32763,7 @@ export interface components {
              * @example MODERADO
              * @enum {string}
              */
-            nivelDanoVivienda?: "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL";
+            nivelDanoVivienda?: "NO_AFECTADA" | "LEVE" | "MODERADO" | "MAYOR_NO_HABITABLE" | "DESTRUCCION_TOTAL";
             /**
              * @description Observaciones sociales de la emergencia recopiladas en terreno (opcional)
              * @example Vivienda con filtración severa en techumbre; se coordina entrega de kit básico.
@@ -31029,6 +32773,132 @@ export interface components {
             integrantes?: components["schemas"]["IntegranteFamilia"][];
             /** @description Desglose por familia/hogar cuando el expediente FIBE abarca múltiples familias */
             familias?: components["schemas"]["FamiliaFibeIntegrantesInput"][];
+            /** @description Formulario FIBE completo alineado al documento oficial (Cabecera, Secciones 1–6 y Declaración/Firmas) */
+            datosFibe?: {
+                encabezado: {
+                    nombreEmergencia?: string | null;
+                    fechaEvento?: string | null;
+                    fechaEncuestaje?: string | null;
+                    fechaDigitacion?: string | null;
+                };
+                direccionHogar: {
+                    region: string;
+                    comuna: string;
+                    ciudadLocalidad: string;
+                    poblacionSectorVilla?: string | null;
+                    unidadVecinal?: string | null;
+                    calle: string;
+                    numero: string;
+                    departamento?: string | null;
+                    block?: string | null;
+                    telefono1?: string | null;
+                    telefono2?: string | null;
+                    utmHuso?: string | null;
+                    utmEste?: string | null;
+                    utmNorte?: string | null;
+                    /** @enum {string} */
+                    zona: "URBANA" | "RURAL";
+                };
+                composicionHogar: {
+                    integrantes: {
+                        id?: string;
+                        numero: number;
+                        documentoIdentidad: string;
+                        nombres: string;
+                        primerApellido: string;
+                        segundoApellido: string;
+                        /** @enum {string} */
+                        nacionalidad: "CH" | "EXT";
+                        /** @enum {string} */
+                        genero: "F" | "M" | "OTRO";
+                        edad: number | null;
+                        estudia: boolean;
+                        trabaja: boolean;
+                        perdidaTrabajo: boolean;
+                        rubro: string;
+                        discapacidad: boolean;
+                        dependencia: boolean;
+                        parentesco: string;
+                        clasificacionSenapred?: components["schemas"]["ClasificacionAfectacionPersonaSenapred"];
+                    }[];
+                    numeroEmbarazadas: number | null;
+                    numeroEnfermosCronicos: number | null;
+                    observaciones?: string | null;
+                };
+                necesidadesEspeciales: {
+                    cuidadoEspecial: {
+                        noSeRequiere: boolean;
+                        atencionSaludGeneral: number | null;
+                        apoyoSaludMental: number | null;
+                        ayudaTecnicaDiscapacidad: number | null;
+                        otroCantidad: number | null;
+                        otroDetalle?: string | null;
+                    };
+                    dependencias: {
+                        noPresenta: boolean;
+                        electroDependencia: number | null;
+                        oxigenoDependencia: number | null;
+                        insulinaDependencia: number | null;
+                        otroCantidad: number | null;
+                        otroDetalle?: string | null;
+                    };
+                    necesidadesBasicasPrioritarias: {
+                        prioridad: 1 | 2 | 3;
+                        /** @enum {string} */
+                        categoria: "ALIMENTOS" | "AGUA" | "ALIMENTACION_LACTANTES" | "COLCHONES_FRAZADAS" | "ARTICULOS_HIGIENE_PERSONAL" | "SOLUCION_HABITACIONAL_TRANSITORIA" | "PANALES" | "VESTUARIO" | "CALEFACCION" | "ARTICULOS_ASEO" | "MATERIALES_COCINA" | "MATERIALES_CONSTRUCCION";
+                        /** @enum {string|null} */
+                        tipoPanales?: "ADULTO" | "NINO" | "AMBOS" | null;
+                    }[];
+                };
+                informacionVivienda: {
+                    /** @enum {string} */
+                    tipoVivienda: "CASA" | "DEPARTAMENTO" | "MEDIAGUA" | "OTRO";
+                    tipoViviendaOtro?: string | null;
+                    tieneSeguroHogar: boolean;
+                    masDeUnaViviendaEnSitio: boolean;
+                    /** @enum {string} */
+                    ocupacionSitio: "PROPIO" | "ARRENDADO" | "CEDIDO_O_ALLEGADO" | "OCUPACION_IRREGULAR" | "OTRO";
+                    ocupacionSitioOtro?: string | null;
+                    perdidaServicios: {
+                        aguaPotable: boolean;
+                        electricidad: boolean;
+                        alcantarillado: boolean;
+                        gas: boolean;
+                    };
+                    /** @enum {string} */
+                    dondeDuermeActualmente: "DOMICILIO" | "RECINTO_TRANSITORIO" | "OTRO_DOMICILIO" | "VIA_PUBLICA";
+                };
+                apreciacionDano: {
+                    /** @enum {string} */
+                    afectacionEnseres: "NO_AFECTADOS" | "POCO_AFECTADOS" | "MEDIANAMENTE_AFECTADOS" | "MUY_AFECTADOS";
+                    /** @enum {string} */
+                    afectacionVivienda: "NO_AFECTADA" | "POCO_AFECTADA" | "MEDIANAMENTE_AFECTADA" | "MUY_AFECTADA" | "DESTRUIDA";
+                    danoSignificativoVivienda: boolean;
+                    viviendaPuedeSerHabitada: boolean;
+                };
+                redesParticipacion: {
+                    puedeRecibirAyudaCortoPlazo: boolean;
+                    tiposAyuda: ("CUIDADO_INTEGRANTE" | "RECUPERACION_ENSERES" | "REPARACION_VIVIENDA" | "AYUDA_ECONOMICA" | "USO_TECNOLOGIAS" | "EMPLEO")[];
+                    participacionOrganizaciones: {
+                        noHaParticipado: boolean;
+                        juntaVecinosOTerritorial: boolean;
+                        clubDeportivoORecreativo: boolean;
+                        organizacionReligiosaOIglesia: boolean;
+                        agrupacionJuvenilAdultoMayorOMujeres: boolean;
+                        otro: boolean;
+                        otroDetalle?: string | null;
+                    };
+                };
+                firmas: {
+                    encuestadoRut: string;
+                    encuestadoNombreCompleto: string;
+                    encuestadoCorreo?: string | null;
+                    encuestadoDeclaraJuramento: boolean;
+                    encuestadorRut: string;
+                    encuestadorNombreCompleto: string;
+                    encuestadorFirmaConfirmada: boolean;
+                };
+            } | null;
         };
         FamiliaFibeIntegrantesInput: {
             id?: string;

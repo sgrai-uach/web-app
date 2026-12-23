@@ -30,6 +30,7 @@ describe('MisionesBandejaView — Bandeja Unificada Patrulla / Cuadrilla', () =>
         rolId: 'r-cuad',
         rolNombre: 'Delegado de Cuadrilla',
         rolCodigo: 'DELEGADO_CUADRILLA',
+        rolEsGlobal: false,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Sur',
         permisos: ['misiones:terreno:ejecutar'],

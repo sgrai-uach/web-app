@@ -866,7 +866,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
               embebida
               misionId={mision.id}
               incidenteId={incidenteIdMision}
-              reporteTerrenoId={reporteTerrenoIdMision}
+              reporteTerrenoId={incidenteIdMision ? undefined : reporteTerrenoIdMision}
               adjuntos={adjuntosMision}
               soloLectura={!puedeAdjuntarEvidencia}
               alAdjuntarEvidencia={handleEvidenciaCargada}

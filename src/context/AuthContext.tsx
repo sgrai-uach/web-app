@@ -112,6 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         rolId: detalle.rol?.id || '',
         rolNombre: detalle.rol?.nombre || '',
         rolCodigo: detalle.rol?.codigo || '',
+        rolEsGlobal: Boolean(detalle.rol?.esGlobal),
         cuadranteId: detalle.cuadranteId ?? (detalle as unknown as { cuadrante?: { id?: string } })?.cuadrante?.id ?? null,
         cuadranteNombre: detalle.cuadranteNombre ?? (detalle as unknown as { cuadrante?: { nombre?: string } })?.cuadrante?.nombre ?? null,
         permisos: Array.isArray(detalle.permisos)

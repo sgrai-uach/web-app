@@ -18,6 +18,7 @@ describe('TerrenoMisionesSeccion — Componente Unificado de Inicio', () => {
       rolId: 'rol-cuad',
       rolNombre: 'Delegado de Cuadrilla',
       rolCodigo: 'DELEGADO_CUADRILLA',
+      rolEsGlobal: false,
       cuadranteId: 'del-1',
       cuadranteNombre: 'Sur',
       permisos: ['misiones:terreno:ejecutar'],

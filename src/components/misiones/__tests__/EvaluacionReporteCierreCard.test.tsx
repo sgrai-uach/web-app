@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { EvaluacionReporteCierreCard } from '../EvaluacionReporteCierreCard';
 import { VALORES_INICIALES_EVALUACION_PRIORIDAD } from '@/lib/validations/prioridad';
 import * as reporteService from '@/services/reporteVerificacionService';
+import * as evidenciaService from '@/services/evidenciaService';
 import type { MisionLocal } from '@/types/offline';
 
 describe('EvaluacionReporteCierreCard (H39)', () => {
@@ -568,5 +569,52 @@ describe('EvaluacionReporteCierreCard (H39)', () => {
 
     expect(screen.getByLabelText(/Edad integrante #1 Familia #1/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Edad integrante #4 Familia #1/i)).toBeInTheDocument();
+  });
+
+  it('no pre-vincula el adjunto al reporteTerrenoId de EVALUACION_PRIORIDAD al subir evidencia en el cierre', async () => {
+    const subirSpy = vi
+      .spyOn(evidenciaService, 'subirEvidenciaMultimedia')
+      .mockResolvedValue({
+        adjunto: {
+          id: '3a05d07b-1dcd-436d-a3d2-88f8858e6ca0',
+          nombreArchivo: 'foto.jpg',
+          url: '/uploads/evidencia/foto.webp',
+          tipoMime: 'image/webp',
+          tamanoBytes: 1024,
+          creadoEn: '2026-12-23T00:00:00Z',
+          sincronizacionPendiente: false,
+        },
+        enColaOffline: false,
+        mensaje: 'Evidencia subida.',
+      });
+
+    const misionConPrioridadYReporteId: MisionLocal = {
+      ...misionConPrioridadMock,
+      datosAdicionales: {
+        ...misionConPrioridadMock.datosAdicionales,
+        reporteTerrenoId: '644ff4b7-6026-4e7b-87ce-1c57f91e855e',
+      },
+    };
+
+    const { container } = render(
+      <EvaluacionReporteCierreCard misionActual={misionConPrioridadYReporteId} />
+    );
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(fileInput).toBeTruthy();
+
+    const file = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(subirSpy).toHaveBeenCalledTimes(1);
+    });
+
+    expect(subirSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        incidenteId: misionConPrioridadYReporteId.incidenteId,
+        reporteTerrenoId: undefined,
+      })
+    );
   });
 });

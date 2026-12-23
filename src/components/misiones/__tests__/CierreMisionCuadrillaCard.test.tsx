@@ -320,4 +320,62 @@ describe('CierreMisionCuadrillaCard (H68)', () => {
     );
     expect(obtenerRecursosDisponiblesCuadrilla).not.toHaveBeenCalled();
   });
+
+  it('no incluye en adjunto_ids evidencias ya vinculadas a otro reporte de terreno', async () => {
+    render(
+      <CierreMisionCuadrillaCard
+        misionActual={misionActiva}
+        adjuntosMision={[
+          {
+            id: '3a05d07b-1dcd-436d-a3d2-88f8858e6ca0',
+            nombreArchivo: 'patrulla.webp',
+            url: '/uploads/evidencia/patrulla.webp',
+            tipoMime: 'image/webp',
+            tamanoBytes: 128000,
+            creadoEn: '2026-12-23T00:00:00Z',
+            reporteTerrenoId: 'rep-patrulla-1',
+            sincronizacionPendiente: false,
+          },
+          {
+            id: '4b05d07b-1dcd-436d-a3d2-88f8858e6ca1',
+            nombreArchivo: 'cuadrilla.webp',
+            url: '/uploads/evidencia/cuadrilla.webp',
+            tipoMime: 'image/webp',
+            tamanoBytes: 64000,
+            creadoEn: '2026-12-23T01:00:00Z',
+            reporteTerrenoId: null,
+            sincronizacionPendiente: false,
+          },
+        ]}
+      />
+    );
+
+    const resumen = screen.getByLabelText(/Detalle Técnico de Trabajos Realizados/i);
+    fireEvent.change(resumen, {
+      target: { value: 'Despeje de calzada y restablecimiento de tránsito.' },
+    });
+
+    const btnEnviar = screen.getByRole('button', {
+      name: /Finalizar Misión e Informe Técnico/i,
+    });
+    fireEvent.click(btnEnviar);
+
+    const btnConfirmar = await screen.findByRole('button', {
+      name: /Confirmar/i,
+    });
+    fireEvent.click(btnConfirmar);
+
+    await waitFor(() => {
+      expect(cerrarMisionCuadrilla).toHaveBeenCalledTimes(1);
+    });
+
+    expect(cerrarMisionCuadrilla).toHaveBeenCalledWith(
+      misionActiva.id,
+      expect.objectContaining({
+        adjunto_ids: ['4b05d07b-1dcd-436d-a3d2-88f8858e6ca1'],
+      }),
+      misionActiva,
+      []
+    );
+  });
 });
