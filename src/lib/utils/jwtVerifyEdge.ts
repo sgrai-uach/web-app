@@ -88,6 +88,18 @@ export async function verificarTokenJwtEnProxy(
     return { valido: false, expirado: true, payload: null };
   }
 
+  if (payload.iss && payload.iss !== 'sgrai-api') {
+    return { valido: false, expirado: true, payload: null };
+  }
+  if (payload.aud !== undefined) {
+    const audValido = Array.isArray(payload.aud)
+      ? payload.aud.includes('sgrai-clients')
+      : payload.aud === 'sgrai-clients';
+    if (!audValido) {
+      return { valido: false, expirado: true, payload: null };
+    }
+  }
+
   if (payload.exp <= nowSeconds) {
     return { valido: false, expirado: true, payload };
   }

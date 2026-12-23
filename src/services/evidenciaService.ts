@@ -221,6 +221,9 @@ export async function subirEvidenciaMultimedia({
     const res = await fetch(`${resolveApiBaseUrl()}${ENDPOINT_ADJUNTOS}`, {
       method: 'POST',
       credentials: 'include',
+      headers: {
+        'X-Auth-Client': 'terreno',
+      },
       body: formData,
     });
 

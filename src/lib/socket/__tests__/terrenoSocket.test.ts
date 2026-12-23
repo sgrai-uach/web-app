@@ -42,9 +42,9 @@ describe('terrenoSocket — Gestor compartido de Socket.io (HU-70)', () => {
     expect(io).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({
-        path: '/socket.io/',
+        path: '/api/socket.io/',
         transports: ['websocket', 'polling'],
-        auth: { token: 'jwt-patrulla-1' },
+        auth: { token: 'jwt-patrulla-1', client: 'terreno' },
         autoConnect: true,
       })
     );

@@ -1,10 +1,10 @@
 /**
  * Utilidades para gestión de sesión en sgrai-pwa.
- * La cookie `sgrai_auth_token` es emitida exclusivamente por sgrai-api como HttpOnly;
+ * La cookie `sgrai_terreno_auth_token` es emitida exclusivamente por sgrai-api como HttpOnly;
  * desde JavaScript del navegador no se lee ni se escribe el JWT (PCG-01 / H-02).
  */
 
-export const AUTH_COOKIE_NAME = 'sgrai_auth_token';
+export const AUTH_COOKIE_NAME = 'sgrai_terreno_auth_token';
 
 export function setAuthCookie(_token: string, _expiraEn?: string): void {
   // No-op intencional: el backend emite la cookie HttpOnly en Set-Cookie.

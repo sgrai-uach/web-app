@@ -94,7 +94,7 @@ cp .env.example .env
 ### Scripts Disponibles
 
 ```bash
-# Iniciar servidor de desarrollo en http://localhost:3002
+# Iniciar servidor de desarrollo en http://localhost:7001
 npm run dev
 
 # Ejecutar la suite de pruebas unitarias y de componentes con Vitest
@@ -128,17 +128,17 @@ Asegúrate de haber levantado previamente `sgrai-api` (`cd ../api && docker comp
 docker compose up -d --build
 ```
 
-La aplicación queda expuesta en `http://localhost:3002/terreno`.
+La aplicación queda expuesta en `http://localhost:7001/terreno`.
 
 ### Servidor de Producción (`docker-compose.server.yml`)
 
-En el servidor (`https://sgrai.inf.uach.cl/terreno`), la imagen se descarga desde GHCR (`ghcr.io/sgrai-uach/web-app:${IMAGE_TAG:-develop}`) sin construir localmente y se conecta a la red externa `red_taller_software` sin publicar puertos al host. `sgrai-web` (`grupo1_frontend:3000`) reenvía el tráfico `/terreno*` hacia `grupo1_pwa:3002`.
+En el servidor (`https://sgrai.inf.uach.cl/terreno`), la imagen se descarga desde GHCR (`ghcr.io/sgrai-uach/web-app:${IMAGE_TAG:-develop}`) sin construir localmente y se conecta a la red externa `red_taller_software` con el puerto `127.0.0.1:7001:7001`. `sgrai-web` (`grupo1_frontend:3001`) reenvía el tráfico `/terreno*` hacia `grupo1_pwa:7001`.
 
 Archivo `.env` junto a `docker-compose.server.yml`:
 
 ```dotenv
 IMAGE_TAG=develop
-PORT=3002
+PORT=7001
 HOSTNAME=0.0.0.0
 ```
 

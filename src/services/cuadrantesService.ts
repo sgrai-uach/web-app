@@ -29,10 +29,16 @@ export async function obtenerLimitesCuadrantesPwa(
   signal?: AbortSignal
 ): Promise<CuadranteLimiteItem[]> {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || '';
+    const baseUrl =
+      typeof window !== 'undefined' && process.env.NODE_ENV !== 'test'
+        ? ''
+        : process.env.NEXT_PUBLIC_API_URL || '';
     const response = await fetch(`${baseUrl}/api/cuadrantes/limites`, {
       method: 'GET',
       credentials: 'include',
+      headers: {
+        'X-Auth-Client': 'terreno',
+      },
       signal,
     });
 

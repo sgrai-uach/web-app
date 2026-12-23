@@ -5,6 +5,10 @@ import { limpiarAlmacenamientoOffline } from '@/services/offlineQueue';
 
 let sesionExpiradaEnCurso = false;
 
+export function resetUnauthorizedSessionState(): void {
+  sesionExpiradaEnCurso = false;
+}
+
 export async function purgarAlmacenamientoSensiblePwa(): Promise<void> {
   if (typeof window === 'undefined') return;
 
@@ -64,30 +68,30 @@ export function extractUserIdFromJwt(_token: string): string | null {
 
 export function handleUnauthorizedSession() {
   if (typeof window === 'undefined' || sesionExpiradaEnCurso) return;
+
+  const pathname = window.location.pathname;
+  if (pathname.startsWith('/login') || pathname.startsWith('/terreno/login')) {
+    return;
+  }
+
   sesionExpiradaEnCurso = true;
   removeAuthCookie();
   void purgarAlmacenamientoSensiblePwa();
   void limpiarAlmacenamientoOffline();
 
-  const pathname = window.location.pathname;
-  if (
-    !pathname.startsWith('/login') &&
-    !pathname.startsWith('/terreno/login')
-  ) {
-    if (pathname !== '/' && pathname !== '/terreno') {
-      const returnUrl = encodeURIComponent(pathname + window.location.search);
-      const loginPath = pathname.startsWith('/terreno')
-        ? '/terreno/login'
-        : '/login';
-      try {
-        const loginUrl = new URL(
-          `${loginPath}?motivo=sesion_expirada&returnUrl=${returnUrl}`,
-          window.location.origin
-        ).toString();
-        window.location.assign(loginUrl);
-      } catch {
-        // Ignorar excepciones en entornos jsdom
-      }
+  if (pathname !== '/' && pathname !== '/terreno') {
+    const returnUrl = encodeURIComponent(pathname + window.location.search);
+    const loginPath = pathname.startsWith('/terreno')
+      ? '/terreno/login'
+      : '/login';
+    try {
+      const loginUrl = new URL(
+        `${loginPath}?motivo=sesion_expirada&returnUrl=${returnUrl}`,
+        window.location.origin
+      ).toString();
+      window.location.assign(loginUrl);
+    } catch {
+      // Ignorar excepciones en entornos jsdom
     }
   }
 }
@@ -113,6 +117,7 @@ apiClient.use({
     if (request.headers.get('x-user-id') !== null) {
       request.headers.delete('x-user-id');
     }
+    request.headers.set('X-Auth-Client', 'terreno');
     return request;
   },
   async onResponse({ response }) {

@@ -41,7 +41,7 @@ export function getSocket(tokenOverride?: string): Socket {
       const socketUrl = resolveSocketUrl();
 
       socketInstance = io(socketUrl, {
-        path: '/socket.io/',
+        path: '/api/socket.io/',
         transports: ['websocket', 'polling'],
         withCredentials: true,
         autoConnect: false,
@@ -49,7 +49,7 @@ export function getSocket(tokenOverride?: string): Socket {
         reconnectionAttempts: Infinity,
         reconnectionDelay: 1000,
         reconnectionDelayMax: 5000,
-        ...(token ? { auth: { token } } : {}),
+        auth: token ? { token, client: 'terreno' } : { client: 'terreno' },
       });
       establecerSocketTerreno(socketInstance, token);
     }

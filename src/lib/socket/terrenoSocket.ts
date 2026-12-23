@@ -56,10 +56,10 @@ export function conectarSocketTerreno(token?: string | null): Socket {
   }
 
   const socket: Socket = io(getSocketUrl(), {
-    path: '/socket.io/',
+    path: '/api/socket.io/',
     transports: ['websocket', 'polling'],
     withCredentials: true,
-    ...(tokenNormalizado ? { auth: { token: tokenNormalizado } } : {}),
+    auth: tokenNormalizado ? { token: tokenNormalizado, client: 'terreno' } : { client: 'terreno' },
     autoConnect: true,
   });
 

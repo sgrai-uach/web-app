@@ -6,7 +6,7 @@ Este archivo define el contexto arquitectónico, las reglas de ergonomía de ter
 
 ## 1. Rol, Alcance y Rutas del Repositorio
 
-`sgrai-pwa` (`web-app/`) opera bajo `basePath: "/terreno"` en el puerto `:3002` y cubre **exclusivamente** estos dos roles operativos en terreno:
+`sgrai-pwa` (`web-app/`) opera bajo `basePath: "/terreno"` en el puerto `:7001` y cubre **exclusivamente** estos dos roles operativos en terreno:
 
 1. **Patrulla Verificadora:** Notificación de misión (H35), aceptación/rechazo motivado (H36, H69), reclasificación tipológica en terreno (H37), evaluación/ajuste fundado de prioridad (H38), reporte de situación o dictamen `NO_ABORDABLE` (H39) y telemetría GPS (H70).
 2. **Delegado de Cuadrilla:** Aceptación/rechazo motivado de misiones pesadas (H40, H41), reporte de llegada con GPS (H42), carga de evidencia multimedia (H43), solicitud de apoyos (H44), cierre técnico final con insumos consumidos (H68) y telemetría GPS (H70).
@@ -50,12 +50,12 @@ Ver especificaciones completas en [../docs/diseno/design-system-pwa.md](../docs/
 
 ## 4. Comunicación con `sgrai-api` y Comandos Esenciales
 
-- **Autenticación:** `Authorization: Bearer <token>` inyectado por `src/lib/api/client.ts` (`openapi-fetch`).
+- **Autenticación:** Cookie `HttpOnly` aislada `sgrai_terreno_auth_token` + cabecera `X-Auth-Client: terreno` inyectada por `src/lib/api/client.ts` (`openapi-fetch`).
 - **Contratos OpenAPI:** Tipos generados en `src/types/api-generated.d.ts` mediante `npm run api:generate` (apunta a `http://localhost:4001/openapi.json`). Prohibido escribir tipos de API a mano.
 - **Validación en cola offline:** Todo payload persistido en IndexedDB debe validarse con Zod antes de encolarse.
 - **Comandos clave (ejecutar dentro de `web-app/`):**
   ```bash
-  npm run dev           # Servidor dev en :3002 (/terreno)
+  npm run dev           # Servidor dev en :7001 (/terreno)
   npm run dev:https     # Servidor dev HTTPS (necesario para GPS/cámara en móvil)
   npm run api:generate  # Regenerar src/types/api-generated.d.ts
   npm test              # Suite Vitest

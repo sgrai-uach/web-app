@@ -5,6 +5,17 @@ import { verificarTokenJwtEnProxy } from '@/lib/utils/jwtVerifyEdge';
 
 export const UNIFIED_LOGIN_PATH = process.env.NEXT_PUBLIC_LOGIN_URL || '/login';
 
+export function resolverOrigenPublico(request: NextRequest): string {
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || request.headers.get('host')?.trim();
+  if (host) {
+    const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+    const proto = forwardedProto || request.nextUrl.protocol.replace(/:$/, '') || 'http';
+    return `${proto}://${host}`;
+  }
+  return request.nextUrl.origin;
+}
+
 const ROLES_TERRENO = new Set([
   'PATRULLA_VERIFICADORA',
   'PATRULLA',
@@ -90,6 +101,8 @@ export async function proxy(request: NextRequest) {
       ? verificacion.payload.rolCodigo.trim().toUpperCase() || null
       : null;
 
+  const origenPublico = resolverOrigenPublico(request);
+
   // Permitir renderizar /terreno/login cuando no hay token, está expirado, viene por sesión expirada
   // o pertenece a un rol de oficina; solo llevar a /terreno si tiene sesión vigente de terreno.
   if (pathname === '/login') {
@@ -102,7 +115,7 @@ export async function proxy(request: NextRequest) {
     }
 
     if (token && verificacion.valido && esRolDeTerreno(rolCodigo)) {
-      return NextResponse.redirect(new URL(prefijoTerreno, request.nextUrl.origin));
+      return NextResponse.redirect(new URL(prefijoTerreno, origenPublico));
     }
 
     return NextResponse.next();
@@ -120,7 +133,7 @@ export async function proxy(request: NextRequest) {
     const motivoParam = tokenExpirado ? 'motivo=sesion_expirada&' : '';
     const loginUrl = new URL(
       `${prefijoTerreno}/login?${motivoParam}returnUrl=${returnUrl}`,
-      request.nextUrl.origin
+      origenPublico
     );
     const res = NextResponse.redirect(loginUrl);
     if (tokenExpirado) {
@@ -135,7 +148,7 @@ export async function proxy(request: NextRequest) {
     const returnUrl = encodeURIComponent(fullPath);
     const loginUrl = new URL(
       `${prefijoTerreno}/login?motivo=rol_no_terreno&returnUrl=${returnUrl}`,
-      request.nextUrl.origin
+      origenPublico
     );
     return NextResponse.redirect(loginUrl);
   }

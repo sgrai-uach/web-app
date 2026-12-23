@@ -59,8 +59,8 @@ describe('socketClient — Resolución de origen, autenticación y salas (BUG-IN
     expect(socketIoClient.io).toHaveBeenCalledWith(
       window.location.origin,
       expect.objectContaining({
-        path: '/socket.io/',
-        auth: { token: 'jwt-token-valido' },
+        path: '/api/socket.io/',
+        auth: { token: 'jwt-token-valido', client: 'terreno' },
       })
     );
     expect(socketIoClient.io).not.toHaveBeenCalledWith(
@@ -78,7 +78,8 @@ describe('socketClient — Resolución de origen, autenticación y salas (BUG-IN
     expect(socketIoClient.io).toHaveBeenCalledWith(
       'https://terreno.valdivia.cl',
       expect.objectContaining({
-        auth: { token: 'jwt-prod' },
+        path: '/api/socket.io/',
+        auth: { token: 'jwt-prod', client: 'terreno' },
       })
     );
     expect(mockSocket.connect).toHaveBeenCalledTimes(1);

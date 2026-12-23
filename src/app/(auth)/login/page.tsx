@@ -30,7 +30,7 @@ export default function LoginRedirectPage() {
 
   const esEntornoStandaloneTerreno =
     typeof window !== 'undefined' &&
-    (window.location.port === '3002' ||
+    (window.location.port === '7001' ||
       window.location.pathname.startsWith('/terreno'));
 
   const searchParams =

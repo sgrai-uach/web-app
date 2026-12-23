@@ -74,7 +74,9 @@ export function useConnectivity() {
       const adjuntosFallidosTransitorios = new Set<string>();
 
       await sincronizarColaOutbox(async (accion) => {
-        const authHeaders: Record<string, string> = {};
+        const authHeaders: Record<string, string> = {
+          'X-Auth-Client': 'terreno',
+        };
 
         let res: Response;
         if (accion.tipo === 'SUBIR_EVIDENCIA') {

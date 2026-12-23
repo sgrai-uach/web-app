@@ -16,7 +16,10 @@ import type {
   EstadoAsignacionUnidad,
 } from '@/types/seguridad';
 import { esRolTerrenoPermitido } from '@/types/seguridad';
-import { purgarAlmacenamientoSensiblePwa } from '@/lib/api/client';
+import {
+  purgarAlmacenamientoSensiblePwa,
+  resetUnauthorizedSessionState,
+} from '@/lib/api/client';
 import { limpiarAlmacenamientoOffline } from '@/services/offlineQueue';
 import { registrarPatrullaEnHistorial } from '@/services/perfilTerrenoService';
 import { desconectarSocket } from '@/lib/socket/socketClient';
@@ -169,6 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      resetUnauthorizedSessionState();
       guardarPerfilSesion(perfil);
       setToken(null);
       setUsuario(perfil);
@@ -226,6 +230,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const expiraEnMs = respuesta.expiraEn
           ? Date.parse(respuesta.expiraEn) || Date.now() + 8 * 60 * 60 * 1000
           : Date.now() + 8 * 60 * 60 * 1000;
+        resetUnauthorizedSessionState();
         guardarPerfilSesion(respuesta.usuario, expiraEnMs);
         setToken(null);
         setUsuario(respuesta.usuario);
@@ -248,6 +253,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await fetch('/api/seguridad/logout', {
           method: 'POST',
           credentials: 'include',
+          headers: {
+            'X-Auth-Client': 'terreno',
+          },
         });
       }
     } catch {

@@ -45,7 +45,7 @@ describe('Regresión Ciberseguridad web-app/ (Informe PCG 2 y Sockets HttpOnly)'
       })
     );
     const opts = vi.mocked(io).mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(opts.auth).toBeUndefined();
+    expect(opts.auth).toEqual({ client: 'terreno' });
   });
 
   it('useTerrenoSocket conecta y se suscribe a sala operativa cuando token === null (cookie HttpOnly)', () => {
