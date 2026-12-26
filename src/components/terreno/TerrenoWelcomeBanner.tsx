@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Compass, HardHat } from 'lucide-react';
+import { Car, HardHat } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Heading } from '@/components/ui/Heading';
 import { MunicipalBrand } from '@/components/common/MunicipalBrand';
@@ -28,7 +28,7 @@ export function TerrenoWelcomeBanner() {
     ? `${usuario?.unidadNombre} · ${rolTexto}`
     : rolTexto;
 
-  const UnidadIcon = esCuadrilla ? HardHat : Compass;
+  const UnidadIcon = esCuadrilla ? HardHat : Car;
 
   return (
     <section className={styles.banner} aria-label="Bienvenida del operador de terreno">

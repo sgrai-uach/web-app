@@ -152,7 +152,7 @@
   min-height: 48px;
   min-width: 48px;
   background-color: var(--color-accent-mint, #2E7D6B);
-  color: #1F4552;
+  color: var(--color-white, #FFFFFF);
   font-weight: 700;
   font-size: 0.9375rem;
   border: 2px solid #1F4552;
