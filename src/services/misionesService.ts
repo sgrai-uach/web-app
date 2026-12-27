@@ -298,7 +298,9 @@ export async function reportarLlegadaCuadrilla(
         return {
           mision: misionActualizada,
           enColaOffline: false,
-          mensaje: data.message || 'Llegada a terreno reportada exitosamente.',
+          mensaje: data.message
+            ? humanizarTextoConEnums(data.message)
+            : 'Llegada a terreno reportada exitosamente.',
         };
       }
 
@@ -1397,6 +1399,7 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
           const hExtra = h as {
             id?: string;
             codigoHito?: string;
+            etiqueta?: string;
             latitud?: number | null;
             longitud?: number | null;
             registradoPorNombre?: string | null;
@@ -1406,6 +1409,9 @@ export async function obtenerDetalleMision(id: string): Promise<MisionLocal | nu
             ...(hExtra.id ? { id: hExtra.id } : {}),
             hito: h.hito,
             ...(hExtra.codigoHito ? { codigoHito: hExtra.codigoHito } : {}),
+            ...(typeof hExtra.etiqueta === 'string' && hExtra.etiqueta.trim()
+              ? { etiqueta: hExtra.etiqueta.trim() }
+              : {}),
             ...(h.descripcion ? { descripcion: h.descripcion } : {}),
             fecha: h.fecha,
             hora: h.hora,
@@ -1580,9 +1586,9 @@ export async function aceptarMision(
         return {
           mision: misionActualizada,
           enColaOffline: false,
-          mensaje:
-            data.message ||
-            (esRespuestaCuadrilla
+          mensaje: data.message
+            ? humanizarTextoConEnums(data.message)
+            : (esRespuestaCuadrilla
               ? 'Asignación de misión aceptada exitosamente. La cuadrilla inicia el desplazamiento y asume la atención del incidente.'
               : tipoMisionEfectivo === 'RECUPERACION'
                 ? 'Misión de recuperación aceptada exitosamente. La patrulla se encuentra en trayecto al sector.'
@@ -1899,7 +1905,9 @@ export async function rechazarMision(
 
     return {
       exito: true,
-      mensaje: data?.message || 'Misión rechazada exitosamente.',
+      mensaje: data?.message
+        ? humanizarTextoConEnums(data.message)
+        : 'Misión rechazada exitosamente.',
       mision: data?.data?.mision,
     };
   } catch (err) {

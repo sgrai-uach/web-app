@@ -254,7 +254,8 @@ export function EvaluacionReporteCierreCard({
   const resumenLimpio = form.resumen_tecnico.trim();
   const motivoLimpio = form.motivo_no_abordable.trim();
 
-  const resumenValido = resumenLimpio.length >= RESUMEN_TECNICO_MIN;
+  const resumenValido =
+    esNoAbordable || resumenLimpio.length >= RESUMEN_TECNICO_MIN;
   const motivoValido = !esNoAbordable || motivoLimpio.length >= MOTIVO_NO_ABORDABLE_MIN;
   const familiasConDatos = (form.familias || []).filter(
     (fam) => !esFamiliaVaciaPlaceholder(fam)
@@ -332,12 +333,12 @@ export function EvaluacionReporteCierreCard({
     setErrorValidacion(null);
     setFeedback(null);
 
-    if (!resumenValido) {
+    if (esNoAbordable && !motivoValido) {
       setErrorValidacion(
-        `El resumen técnico del siniestro es obligatorio y debe contener al menos ${RESUMEN_TECNICO_MIN} caracteres (actual: ${resumenLimpio.length}).`
+        `Cuando el dictamen es No abordable, el motivo es obligatorio y debe contener al menos ${MOTIVO_NO_ABORDABLE_MIN} caracteres (actual: ${motivoLimpio.length}).`
       );
       if (typeof document !== 'undefined') {
-        const el = document.getElementById(resumenId);
+        const el = document.getElementById(motivoId);
         if (el) {
           el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
           el.focus?.();
@@ -346,12 +347,12 @@ export function EvaluacionReporteCierreCard({
       return;
     }
 
-    if (esNoAbordable && !motivoValido) {
+    if (!esNoAbordable && resumenLimpio.length < RESUMEN_TECNICO_MIN) {
       setErrorValidacion(
-        `Cuando el dictamen es No abordable, el motivo es obligatorio y debe contener al menos ${MOTIVO_NO_ABORDABLE_MIN} caracteres (actual: ${motivoLimpio.length}).`
+        `El resumen técnico del siniestro es obligatorio y debe contener al menos ${RESUMEN_TECNICO_MIN} caracteres (actual: ${resumenLimpio.length}).`
       );
       if (typeof document !== 'undefined') {
-        const el = document.getElementById(motivoId);
+        const el = document.getElementById(resumenId);
         if (el) {
           el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
           el.focus?.();
@@ -392,10 +393,11 @@ export function EvaluacionReporteCierreCard({
         misionActual
       );
 
-      setFeedback({
-        tipo: resultado.offline ? 'offline' : 'success',
-        texto: resultado.mensaje,
-      });
+      setFeedback(
+        resultado.offline
+          ? { tipo: 'offline', texto: resultado.mensaje }
+          : null
+      );
 
       if (onReporteEnviado) {
         onReporteEnviado(resultado);
@@ -653,8 +655,12 @@ export function EvaluacionReporteCierreCard({
             <div className={styles.fieldGroup}>
               <Textarea
                 id={resumenId}
-                label="Resumen técnico del siniestro"
-                requiredIndicator
+                label={
+                  esNoAbordable
+                    ? 'Resumen técnico del siniestro (opcional)'
+                    : 'Resumen técnico del siniestro'
+                }
+                requiredIndicator={!esNoAbordable}
                 rows={4}
                 maxLength={TEXTAREA_MAX}
                 value={form.resumen_tecnico}
@@ -665,7 +671,11 @@ export function EvaluacionReporteCierreCard({
                   }));
                   setErrorValidacion(null);
                 }}
-                placeholder="Describa el diagnóstico consolidado de la emergencia observado en terreno (mínimo 10 caracteres)"
+                placeholder={
+                  esNoAbordable
+                    ? 'Opcional: agregue antecedentes técnicos adicionales del diagnóstico observado en terreno'
+                    : 'Describa el diagnóstico consolidado de la emergencia observado en terreno (mínimo 10 caracteres)'
+                }
                 disabled={deshabilitado || guardando}
                 aria-describedby={`${resumenId}-counter`}
                 className={styles.textareaField}
@@ -673,7 +683,7 @@ export function EvaluacionReporteCierreCard({
               <ContadorCaracteresReporte
                 id={`${resumenId}-counter`}
                 actual={resumenLimpio.length}
-                minimo={RESUMEN_TECNICO_MIN}
+                minimo={esNoAbordable ? undefined : RESUMEN_TECNICO_MIN}
                 maximo={TEXTAREA_MAX}
               />
             </div>

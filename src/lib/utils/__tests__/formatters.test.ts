@@ -6,6 +6,7 @@ import {
   formatearFechaHora24h,
   ordenarMisionesPorActualizacion,
   humanizarTextoConEnums,
+  formatearHitoBitacora,
 } from '../formatters';
 
 describe('formatters — Conversión de Enums a Lenguaje Natural', () => {
@@ -106,6 +107,22 @@ describe('formatters — Conversión de Enums a Lenguaje Natural', () => {
       expect(humanizarTextoConEnums('Misión DESPACHADA para ATENCION_CUADRILLA')).toBe(
         'Misión Despachada para Faena de cuadrilla'
       );
+      expect(
+        humanizarTextoConEnums(
+          'Incidente NO_ABORDABLE con prioridad CRITICA y terreno INACCESIBLE.'
+        )
+      ).toBe('Incidente No abordable con prioridad Crítica y terreno Inaccesible.');
+    });
+  });
+
+  describe('formatearHitoBitacora', () => {
+    it('prioriza etiqueta del servidor y usa diccionario/fallback legible', () => {
+      expect(formatearHitoBitacora('DESPLIEGUE_INICIO')).toBe('Despliegue en terreno');
+      expect(formatearHitoBitacora('ACTUALIZACION_ESTADO')).toBe('Actualización de estado');
+      expect(formatearHitoBitacora('OTRO', 'Etiqueta del servidor')).toBe(
+        'Etiqueta del servidor'
+      );
+      expect(formatearHitoBitacora('NUEVO_HITO')).toBe('Nuevo hito');
     });
   });
 });

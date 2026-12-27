@@ -53,13 +53,9 @@ export const crearReporteVerificacionSchema = z
       .default(''),
     resumen_tecnico: z
       .string({
-        message: 'El resumen técnico del siniestro es obligatorio.',
+        message: 'El resumen técnico del siniestro es inválido.',
       })
       .trim()
-      .min(
-        RESUMEN_TECNICO_MIN,
-        `El resumen técnico del siniestro es obligatorio y debe contener al menos ${RESUMEN_TECNICO_MIN} caracteres.`
-      )
       .max(2000, 'El resumen técnico no puede exceder los 2000 caracteres.'),
     estado_terreno: z.enum(ESTADOS_TERRENO_VERIFICACION, {
       message: 'Seleccione un estado del terreno válido.',
@@ -97,6 +93,17 @@ export const crearReporteVerificacionSchema = z
     longitud: z.number().finite().min(-180).max(180).optional(),
   })
   .superRefine((data, ctx) => {
+    if (
+      data.dictamen !== 'NO_ABORDABLE' &&
+      data.resumen_tecnico.length < RESUMEN_TECNICO_MIN
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['resumen_tecnico'],
+        message: `El resumen técnico del siniestro es obligatorio y debe contener al menos ${RESUMEN_TECNICO_MIN} caracteres.`,
+      });
+    }
+
     if (
       data.dictamen === 'NO_ABORDABLE' &&
       (data.motivo_no_abordable?.trim().length ?? 0) < MOTIVO_NO_ABORDABLE_MIN

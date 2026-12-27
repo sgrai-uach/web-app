@@ -119,6 +119,22 @@ describe('Validaciones de informe técnico de verificación y cierre (H39)', () 
     expect(parsedValido.success).toBe(true);
   });
 
+  it('acepta NO_ABORDABLE con motivo válido aunque el resumen técnico esté vacío o sea menor a 10 caracteres', () => {
+    for (const resumen of ['', 'Ajsjsj']) {
+      const parsed = crearReporteVerificacionSchema.safeParse({
+        ...VALORES_INICIALES_REPORTE_VERIFICACION,
+        dictamen: 'NO_ABORDABLE',
+        motivo_no_abordable:
+          'Emergencia emplazada dentro de predio privado cercado sin autorización de ingreso.',
+        resumen_tecnico: resumen,
+        estado_terreno: 'INACCESIBLE',
+        personas_afectadas: 0,
+      });
+
+      expect(parsed.success).toBe(true);
+    }
+  });
+
   it('rechaza valores negativos o decimales en personas_afectadas', () => {
     const parsedNeg = crearReporteVerificacionSchema.safeParse({
       ...VALORES_INICIALES_REPORTE_VERIFICACION,

@@ -209,7 +209,7 @@ export function ResumenReporteTerreno({
 export interface ContadorCaracteresReporteProps {
   id?: string;
   actual: number;
-  minimo: number;
+  minimo?: number;
   maximo: number;
 }
 
@@ -222,13 +222,13 @@ export function ContadorCaracteresReporte({
   minimo,
   maximo,
 }: ContadorCaracteresReporteProps) {
-  const esValido = actual >= minimo;
+  const esValido = minimo === undefined || actual >= minimo;
   const claseContador =
     actual === 0 ? '' : esValido ? styles.counterValid : styles.counterInvalid;
 
   return (
     <div id={id} className={styles.counterRow}>
-      <span>Mínimo {minimo} caracteres</span>
+      <span>{minimo === undefined ? 'Opcional' : `Mínimo ${minimo} caracteres`}</span>
       <span className={claseContador}>
         {actual} / {maximo}
       </span>

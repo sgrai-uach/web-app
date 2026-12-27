@@ -27,7 +27,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: var(--color-accent-mint, #2E7D6B);
+  background-color: var(--color-sage, #A0D0AD);
   color: var(--color-charcoal-dark, #24252A);
   padding: 4px 10px;
   font-size: 0.75rem;

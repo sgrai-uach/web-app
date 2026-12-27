@@ -84,6 +84,7 @@ describe('MisionDetalleShared — Componentes compartidos de detalle', () => {
       'Incidente: Resuelto'
     );
     expect(screen.getByTestId('chip-estado-incidente-mision').className).toContain('success');
+    expect(screen.getByTestId('chip-estado-incidente-mision').className).toContain('incidentChip');
     expect(screen.getByTestId('aviso-incidente-cerrado')).toHaveTextContent(
       'El incidente asociado ya fue declarado Resuelto'
     );
@@ -247,5 +248,48 @@ describe('MisionDetalleShared — Componentes compartidos de detalle', () => {
     expect(screen.getByText('Llegada a Terreno')).toBeInTheDocument();
     expect(screen.getByText('Reportado por: Sandra Huequeman')).toBeInTheDocument();
     expect(screen.getByText('-39.81420, -73.24590')).toBeInTheDocument();
+  });
+
+  it('humaniza hitos y descripciones de bitácora sin exponer enums crudos', () => {
+    render(
+      <MisionBitacoraTimeline
+        tipoUnidad="PATRULLA"
+        bitacora={[
+          {
+            id: 'h-enum',
+            hito: 'DESPLIEGUE_INICIO',
+            descripcion: 'Inicio formal de operaciones (EN_CURSO) con prioridad ALTA.',
+            fecha: '22-11-2026',
+            hora: '13:00:00',
+          },
+          {
+            id: 'h-etiqueta',
+            hito: 'ACTUALIZACION_ESTADO',
+            etiqueta: 'Actualización de Estado',
+            descripcion: 'Estado final del terreno: INACCESIBLE.',
+            fecha: '22-11-2026',
+            hora: '13:05:00',
+          },
+          {
+            id: 'h-futuro',
+            hito: 'HITO_FUTURO',
+            descripcion: 'Evento nuevo del sistema.',
+            fecha: '22-11-2026',
+            hora: '13:10:00',
+          },
+        ]}
+      />
+    );
+
+    expect(screen.getByText('Despliegue en terreno')).toBeInTheDocument();
+    expect(screen.getByText('Actualización de Estado')).toBeInTheDocument();
+    expect(screen.getByText('Hito futuro')).toBeInTheDocument();
+    expect(
+      screen.getByText('Inicio formal de operaciones (En curso) con prioridad Alta.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Estado final del terreno: Inaccesible.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/DESPLIEGUE_INICIO|EN_CURSO|INACCESIBLE|HITO_FUTURO/)).not.toBeInTheDocument();
   });
 });

@@ -93,6 +93,7 @@ export interface MisionBitacoraHitoLocal {
   id?: string;
   hito: string;
   codigoHito?: string;
+  etiqueta?: string;
   descripcion?: string;
   fecha: string;
   hora: string;

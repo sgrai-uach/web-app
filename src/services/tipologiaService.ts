@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { humanizarTextoConEnums } from '@/lib/utils/formatters';
 import apiClient from '@/lib/api/client';
 import {
   guardarCatalogoLocal,
@@ -214,7 +215,7 @@ function extraerMensajeError(errorBody: unknown, fallback: string): string {
     'message' in errorBody &&
     typeof (errorBody as { message?: unknown }).message === 'string'
   ) {
-    return (errorBody as { message: string }).message;
+    return humanizarTextoConEnums((errorBody as { message: string }).message);
   }
   return fallback;
 }
@@ -350,8 +351,9 @@ export async function reclasificarTipologiaEnTerreno(
       return {
         ok: true,
         offline: false,
-        mensaje:
-          data.message || 'Tipología del incidente reclasificada exitosamente en terreno.',
+        mensaje: humanizarTextoConEnums(
+          data.message || 'Tipología del incidente reclasificada exitosamente en terreno.'
+        ),
         mision: misionActualizada,
         data: data.data,
       };

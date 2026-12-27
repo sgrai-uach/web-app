@@ -5,6 +5,7 @@ import {
 } from '@/services/offlineQueue';
 import { obtenerCoordenadasOpcionales } from '@/services/misionesService';
 import { normalizarRut, validarRutChileno } from '@/lib/validations/rut';
+import { humanizarTextoConEnums } from '@/lib/utils/formatters';
 import {
   normalizarTelefonoParaEnvio,
   validarTelefonoChileno,
@@ -468,7 +469,7 @@ export async function enviarReporteVerificacionTerreno(
         reporte: reporteOnline,
         mision: misionActualizada,
         data: data.data,
-        mensaje: data.message || mensajeDefecto,
+        mensaje: humanizarTextoConEnums(data.message || mensajeDefecto),
       };
     }
 
@@ -483,28 +484,36 @@ export async function enviarReporteVerificacionTerreno(
 
     if (response.status === 403) {
       throw new Error(
-        errorBody.message ||
-          'No posee los permisos requeridos (reportes:crear) o la misión pertenece a otra patrulla.'
+        humanizarTextoConEnums(
+          errorBody.message ||
+            'No posee los permisos requeridos (reportes:crear) o la misión pertenece a otra patrulla.'
+        )
       );
     }
 
     if (response.status === 404) {
       throw new Error(
-        errorBody.message ||
-          'No se encontró la misión o alguno de los adjuntos indicados.'
+        humanizarTextoConEnums(
+          errorBody.message ||
+            'No se encontró la misión o alguno de los adjuntos indicados.'
+        )
       );
     }
 
     if (response.status === 409) {
       throw new Error(
-        errorBody.message ||
-          'La misión debe estar en estado EN_CURSO para enviar el informe técnico y cerrar la tarea.'
+        humanizarTextoConEnums(
+          errorBody.message ||
+            'La misión debe estar en estado EN_CURSO para enviar el informe técnico y cerrar la tarea.'
+        )
       );
     }
 
     throw new Error(
-      errorBody.message ||
-        `Error del servidor (${response.status}) al enviar el informe técnico de verificación.`
+      humanizarTextoConEnums(
+        errorBody.message ||
+          `Error del servidor (${response.status}) al enviar el informe técnico de verificación.`
+      )
     );
   } catch (err) {
     if (

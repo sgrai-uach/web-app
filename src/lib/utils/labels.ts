@@ -97,6 +97,61 @@ export const ETIQUETAS_ESTADO_TERRENO: Record<string, string> = {
   REQUIERE_SEGUIMIENTO: 'Requiere seguimiento',
 };
 
+export const ETIQUETAS_HITO: Record<string, string> = {
+  PLANIFICACION: 'Misión planificada',
+  MISION_PLANIFICADA: 'Misión planificada',
+  CREACION: 'Misión planificada',
+  DESPACHADA: 'Misión despachada',
+  MISION_DESPACHADA: 'Misión despachada',
+  PATRULLA_DESPACHADA: 'Patrulla verificadora despachada',
+  CUADRILLA_DESPACHADA: 'Cuadrilla despachada',
+  PATRULLA_EN_TRANSITO: 'Patrulla en tránsito',
+  MISION_ACEPTADA: 'Misión aceptada',
+  ACEPTACION_MISION: 'Misión aceptada',
+  LLEGADA_TERRENO: 'Llegada a terreno',
+  LLEGADA_A_SITIO: 'Llegada a terreno',
+  EN_RUTA: 'En ruta al sitio',
+  REPORTE_PARCIAL: 'Reporte parcial',
+  REPORTE_EMITIDO: 'Reporte emitido',
+  REPORTE_TERRENO: 'Reporte técnico emitido',
+  REPORTE_TERRENO_REGISTRADO: 'Reporte de terreno registrado',
+  APOYO_SOLICITADO: 'Apoyo adicional solicitado en terreno',
+  APOYO_LOGISTICO_SOLICITADO: 'Apoyo logístico solicitado',
+  SOLICITUD_DE_APOYO: 'Solicitud de apoyo',
+  TIPOLOGIA_RECLASIFICADA: 'Tipología reclasificada en terreno',
+  TIPOLOGIA_CONFIRMADA: 'Tipología confirmada en terreno',
+  PRIORIDAD_ASIGNADA: 'Prioridad evaluada y asignada en terreno',
+  PRIORIDAD_RECTIFICADA: 'Prioridad rectificada en terreno',
+  EVALUACION_INICIADA: 'Evaluación iniciada en terreno',
+  EVALUACION_COMPLETADA: 'Evaluación completada',
+  EVALUACION_FINALIZADA: 'Evaluación finalizada',
+  VERIFICACION_COMPLETADA: 'Verificación completada',
+  VERIFICACION_FINALIZADA: 'Verificación finalizada',
+  REPORTE_VERIFICACION_CIERRE: 'Informe técnico de verificación y cierre registrado',
+  CIERRE_VERIFICACION: 'Cierre de verificación en terreno',
+  INCIDENTE_NO_ABORDABLE: 'Incidente declarado no abordable en terreno',
+  RECHAZADA: 'Misión rechazada',
+  MISION_RECHAZADA: 'Misión rechazada',
+  RECHAZO_MISION: 'Misión rechazada',
+  REASIGNACION_PATRULLA: 'Reasignación de patrulla',
+  MISION_COMPLETADA: 'Misión completada',
+  MISION_CERRADA: 'Cierre de misión',
+  CIERRE_MISION: 'Cierre de misión',
+  CIERRE_CUADRILLA: 'Cierre técnico de cuadrilla registrado',
+  REPORTE_CUADRILLA: 'Informe técnico final de cuadrilla',
+  CUADRILLA_LIBERADA: 'Cuadrilla liberada y disponible',
+  PATRULLA_LIBERADA: 'Patrulla verificadora liberada',
+  DERIVACION_ASISTENCIA_SOCIAL: 'Derivación a Asistencia Social (DGRD — Ficha FIBE)',
+  REPORTE_CIERRE_RECUPERACION: 'Reporte de cierre de recuperación',
+  OPERATIVO_CONCLUIDO: 'Operativo concluido',
+  MITIGACION_CONCLUIDA: 'Mitigación concluida',
+  MISION_CANCELADA: 'Misión cancelada',
+  CANCELADA: 'Misión cancelada',
+  ABORTADA: 'Misión abortada',
+  DESPLIEGUE_INICIO: 'Despliegue en terreno',
+  ACTUALIZACION_ESTADO: 'Actualización de estado',
+};
+
 /**
  * Convierte un código o enum a texto legible en español natural con respaldo seguro.
  * Nunca muestra valores crudos en mayúsculas ni con guiones bajos.
@@ -124,6 +179,7 @@ export function formatearEtiquetaSegura(
   if (ETIQUETAS_TIPO_MISION[normalizado]) return ETIQUETAS_TIPO_MISION[normalizado];
   if (ETIQUETAS_DICTAMEN_ATENCION[normalizado]) return ETIQUETAS_DICTAMEN_ATENCION[normalizado];
   if (ETIQUETAS_ESTADO_TERRENO[normalizado]) return ETIQUETAS_ESTADO_TERRENO[normalizado];
+  if (ETIQUETAS_HITO[normalizado]) return ETIQUETAS_HITO[normalizado];
 
   // Respaldo seguro: reemplaza guiones bajos por espacios y deja la primera letra en mayúscula
   const sinGuiones = limpio.replace(/_/g, ' ').toLowerCase();
@@ -148,4 +204,17 @@ export function limpiarTituloMision(titulo?: string | null): string {
     .replace(/^verificaci[oó]n\s*[:\-–]?\s*/i, '')
     .replace(/\s*-\s*INC-[A-Z0-9-]+$/i, '')
     .trim();
+}
+
+
+/**
+ * Obtiene la etiqueta en lenguaje natural de un código de hito de bitácora.
+ */
+export function formatearHitoBitacora(
+  codigo?: string | null,
+  etiquetaServidor?: string | null
+): string {
+  const etiquetaLimpia = typeof etiquetaServidor === 'string' ? etiquetaServidor.trim() : '';
+  if (etiquetaLimpia) return etiquetaLimpia;
+  return formatearEtiquetaSegura(codigo, ETIQUETAS_HITO) || 'Evento operativo';
 }

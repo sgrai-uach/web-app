@@ -1092,8 +1092,8 @@ describe('CuadrillaMisionDetailPage — Rechazo Motivado (H41)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('Misión rechazada')).toBeInTheDocument();
-      expect(screen.getByRole('alert')).toHaveTextContent('Misión rechazada exitosamente.');
+      // La confirmación persistente se muestra en la bandeja destino; no se duplica con un toast previo
+      expect(screen.queryByText('Misión rechazada')).not.toBeInTheDocument();
       expect(actualizarPendientesMock).toHaveBeenCalled();
       expect(mockPush).toHaveBeenCalledWith(
         '/cuadrilla/misiones?rechazo=ok&msg=Misi%C3%B3n+rechazada+exitosamente.'

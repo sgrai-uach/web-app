@@ -114,10 +114,12 @@ export function ModalConfirmacionReporteCierre({
           </ConfirmacionResumenFila>
         )}
 
-        <ConfirmacionResumenJustificacion
-          etiqueta="Resumen Técnico"
-          contenido={resumenTecnico}
-        />
+        {resumenTecnico.trim() && (
+          <ConfirmacionResumenJustificacion
+            etiqueta="Resumen Técnico"
+            contenido={resumenTecnico}
+          />
+        )}
 
         {esNoAbordable && motivoNoAbordable && (
           <ConfirmacionResumenJustificacion

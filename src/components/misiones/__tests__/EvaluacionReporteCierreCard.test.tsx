@@ -224,6 +224,73 @@ describe('EvaluacionReporteCierreCard (H39)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('permite enviar NO_ABORDABLE con motivo válido aunque el resumen técnico sea menor a 10 caracteres', async () => {
+    vi.spyOn(reporteService, 'enviarReporteVerificacionTerreno').mockResolvedValue({
+      ok: true,
+      offline: false,
+      mensaje: 'Informe técnico enviado y misión cerrada exitosamente.',
+      reporte: {
+        id: 'rep-cierre-no-abordable',
+        misionId: misionConPrioridadMock.id,
+        dictamen: 'NO_ABORDABLE',
+        motivo_no_abordable:
+          'Emergencia emplazada dentro de predio privado cercado sin autorización de ingreso.',
+        resumen_tecnico: 'Ajsjsj',
+        estado_terreno: 'INACCESIBLE',
+        personas_afectadas: 6,
+        danos_estimados: '',
+        observaciones: '',
+        requiere_asistencia_social: false,
+        adjuntoIds: [],
+        adjuntos: [],
+        creadoEn: '2026-11-16T01:00:00Z',
+        sincronizado: true,
+      },
+      mision: {
+        ...misionConPrioridadMock,
+        estado: 'COMPLETADA',
+      },
+    });
+
+    render(<EvaluacionReporteCierreCard misionActual={misionConPrioridadMock} />);
+
+    fireEvent.click(screen.getByRole('radio', { name: /No abordable/i }));
+    fireEvent.change(screen.getByLabelText(/Motivo de No Abordabilidad/i), {
+      target: {
+        value:
+          'Emergencia emplazada dentro de predio privado cercado sin autorización de ingreso.',
+      },
+    });
+    fireEvent.change(screen.getByLabelText(/Resumen técnico del siniestro/i), {
+      target: { value: 'Ajsjsj' },
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Enviar Reporte y Cerrar Tarea/i })
+    );
+
+    expect(
+      screen.getByText('Confirmar Cierre como No Abordable')
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Confirmar y Cerrar Misión/i })
+    );
+
+    await waitFor(() => {
+      expect(reporteService.enviarReporteVerificacionTerreno).toHaveBeenCalledWith(
+        misionConPrioridadMock.id,
+        expect.objectContaining({
+          dictamen: 'NO_ABORDABLE',
+          motivo_no_abordable:
+            'Emergencia emplazada dentro de predio privado cercado sin autorización de ingreso.',
+          resumen_tecnico: 'Ajsjsj',
+        }),
+        expect.anything()
+      );
+    });
+  });
+
   it('muestra mensaje de validación claro al intentar enviar con resumen técnico menor a 10 caracteres', () => {
     render(<EvaluacionReporteCierreCard misionActual={misionConPrioridadMock} />);
 

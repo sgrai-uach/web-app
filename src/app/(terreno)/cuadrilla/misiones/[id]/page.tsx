@@ -105,7 +105,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   const [reportando, setReportando] = useState<boolean>(false);
   const [errorGps, setErrorGps] = useState<string | null>(null);
   const [puedeUsarContingencia, setPuedeUsarContingencia] = useState<boolean>(false);
-  const [mensajeConfirmacion, setMensajeConfirmacion] = useState<string | null>(null);
   const [mapaAbierto, setMapaAbierto] = useState<boolean>(false);
   const [modalRechazoAbierto, setModalRechazoAbierto] = useState<boolean>(false);
   const [seccionApoyoAbierta, setSeccionApoyoAbierta] = useState<boolean>(true);
@@ -154,8 +153,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
           det.mensaje ||
           'El reporte de llegada a terreno enviado sin conexión fue rechazado por el servidor.';
         setErrorGps(msg);
-        setMensajeConfirmacion(null);
-        toastRef.current?.showError(msg, 'Error al sincronizar llegada', {
+            toastRef.current?.showError(msg, 'Error al sincronizar llegada', {
           dedupKey: `sync-error-llegada-${misionId}`,
         });
         void cargarDetalle(true);
@@ -204,7 +202,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     if (!mision || reportando) return;
     setReportando(true);
     setErrorGps(null);
-    setMensajeConfirmacion(null);
 
     try {
       const resultado = await reportarLlegadaCuadrilla(mision.id, {
@@ -212,7 +209,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
         usarUbicacionMision: usarContingencia,
       });
       setMision(resultado.mision);
-      setMensajeConfirmacion(resultado.mensaje);
       setPuedeUsarContingencia(false);
       if (toast) {
         if (resultado.enColaOffline) {
@@ -392,7 +388,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     if (!mision || aceptando) return;
     setAceptando(true);
     setErrorAceptacion(null);
-    setMensajeConfirmacion(null);
 
     try {
       const resultado = await aceptarMision(mision.id, {
@@ -400,7 +395,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
         tipoUnidad: 'cuadrilla',
       });
       setMision(resultado.mision);
-      setMensajeConfirmacion(resultado.mensaje);
       if (toast) {
         if (resultado.enColaOffline) {
           toast.showWarning(resultado.mensaje, 'Guardado sin conexión', {
@@ -461,19 +455,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
         }
         : null
     );
-    setMensajeConfirmacion(res.mensaje);
     setModalRechazoAbierto(false);
-    if (toast) {
-      if (res.modoOffline) {
-        toast.showWarning(res.mensaje, 'Guardado sin conexión', {
-          dedupKey: `rechazar-mision-offline-${mision.id}`,
-        });
-      } else {
-        toast.showSuccess(res.mensaje, 'Misión rechazada', {
-          dedupKey: `rechazar-mision-${mision.id}`,
-        });
-      }
-    }
     await actualizarPendientes();
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
@@ -518,7 +500,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
     if (resultado.mision) {
       setMision(resultado.mision);
     }
-    setMensajeConfirmacion(resultado.mensaje);
     if (toast) {
       if (resultado.offline) {
         toast.showWarning(resultado.mensaje, 'Guardado sin conexión');
@@ -578,14 +559,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {!(unidadActiva && esMisionActiva) &&
-        mensajeConfirmacion &&
-        !mision.sincronizacionPendiente && (
-          <div className={styles.SyncedBanner} role="status">
-            {mensajeConfirmacion}
-          </div>
-        )}
-
       {/* Acciones Operativas de Despacho (H40 — Aceptar / H41 — Rechazar) */}
       {(mostrarBotonAceptar || esRechazable) && (
         <MisionDespachoActionsCard
@@ -625,7 +598,6 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
           titulo="Faena en Curso"
           sincronizacionPendiente={Boolean(mision.sincronizacionPendiente)}
           mensajeOffline="Pendiente de sincronizar: La acción fue guardada en la cola local del dispositivo y se enviará automáticamente al recuperar conexión."
-          mensajeConfirmacion={mensajeConfirmacion}
           indicadorEstado={
             <TelemetryStatusBadge
               estado={estadoTelemetria}

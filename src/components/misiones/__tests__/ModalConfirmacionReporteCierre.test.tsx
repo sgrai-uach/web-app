@@ -61,4 +61,22 @@ describe('ModalConfirmacionReporteCierre (H39)', () => {
       )
     ).toBeInTheDocument();
   });
+
+  it('omite la fila de resumen técnico cuando está vacía en un cierre NO_ABORDABLE', () => {
+    render(
+      <ModalConfirmacionReporteCierre
+        abierto={true}
+        dictamen="NO_ABORDABLE"
+        motivoNoAbordable="Emergencia en predio privado cercado sin acceso autorizado."
+        resumenTecnico=""
+        personasAfectadas={0}
+        requiereAsistenciaSocial={false}
+        alConfirmar={vi.fn()}
+        alCancelar={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByText('Resumen Técnico')).not.toBeInTheDocument();
+    expect(screen.getByText('Motivo de No Abordabilidad')).toBeInTheDocument();
+  });
 });
