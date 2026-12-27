@@ -392,10 +392,11 @@ export function EvaluacionReporteCierreCard({
         misionActual
       );
 
-      setFeedback({
-        tipo: resultado.offline ? 'offline' : 'success',
-        texto: resultado.mensaje,
-      });
+      setFeedback(
+        resultado.offline
+          ? { tipo: 'offline', texto: resultado.mensaje }
+          : null
+      );
 
       if (onReporteEnviado) {
         onReporteEnviado(resultado);

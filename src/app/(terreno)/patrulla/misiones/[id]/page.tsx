@@ -3,9 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CheckCircle,
   CheckCircle2,
-  AlertCircle,
   Tag,
   Navigation,
   ClipboardCheck,
@@ -80,7 +78,6 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
   const [mision, setMision] = useState<MisionLocal | null>(null);
   const [cargando, setCargando] = useState<boolean>(true);
   const [aceptando, setAceptando] = useState<boolean>(false);
-  const [mensajeConfirmacion, setMensajeConfirmacion] = useState<string | null>(null);
   const [errorAceptacion, setErrorAceptacion] = useState<string | null>(null);
   const [mapaAbierto, setMapaAbierto] = useState<boolean>(false);
   const [seccionCategorizacionAbierta, setSeccionCategorizacionAbierta] = useState<boolean>(true);
@@ -88,10 +85,6 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
   const [prioridadMontada, setPrioridadMontada] = useState<boolean>(false);
   const [seccionReporteCierreAbierta, setSeccionReporteCierreAbierta] = useState<boolean>(false);
   const [modalRechazoAbierto, setModalRechazoAbierto] = useState<boolean>(false);
-  const [feedbackMensaje, setFeedbackMensaje] = useState<{
-    tipo: 'success' | 'offline';
-    texto: string;
-  } | null>(null);
 
   const estadoTelemetriaNormalizado = mision?.estado?.toUpperCase() || '';
   const misionActivaTelemetria = Boolean(
@@ -235,14 +228,12 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
     if (!mision || aceptando) return;
     setAceptando(true);
     setErrorAceptacion(null);
-    setMensajeConfirmacion(null);
 
     try {
       const resultado = await aceptarMisionPatrulla(mision.id, {
         misionActual: mision,
       });
       setMision(resultado.mision);
-      setMensajeConfirmacion(resultado.mensaje);
       if (toast) {
         if (resultado.enColaOffline) {
           toast.showWarning(resultado.mensaje, 'Guardado sin conexión', {
@@ -394,10 +385,6 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('sgrai:mision_actualizada'));
       }
-      setFeedbackMensaje({
-        tipo: res.modoOffline ? 'offline' : 'success',
-        texto: res.mensaje,
-      });
       if (toast) {
         if (res.modoOffline) {
           toast.showWarning(res.mensaje, 'Guardado sin conexión', {
@@ -415,10 +402,6 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
         err instanceof Error
           ? err.message
           : 'No se pudo registrar el rechazo de la misión.';
-      setFeedbackMensaje({
-        tipo: 'offline',
-        texto: errorMsg,
-      });
       if (toast) {
         toast.showError(errorMsg, 'No se pudo rechazar la misión');
       }
@@ -446,24 +429,6 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
           nombreUnidad={usuario?.unidadNombre}
         />
       ) : null}
-
-      {feedbackMensaje && (
-        <div
-          className={`${styles.feedbackBanner} ${
-            feedbackMensaje.tipo === 'offline'
-              ? styles.feedbackOffline
-              : styles.feedbackSuccess
-          }`}
-          role="status"
-        >
-          {feedbackMensaje.tipo === 'offline' ? (
-            <AlertCircle size={18} aria-hidden="true" />
-          ) : (
-            <CheckCircle size={18} aria-hidden="true" />
-          )}
-          <span>{feedbackMensaje.texto}</span>
-        </div>
-      )}
 
       {estadoNormalizado === 'RECHAZADA' && (
         <MisionRechazoBanner
@@ -557,7 +522,6 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
               ? 'Pendiente de sincronizar: El reporte de cierre de recuperación fue guardado en la cola local y se enviará automáticamente al recuperar conexión.'
               : 'Pendiente de sincronizar: Los cambios de esta misión fueron guardados en la cola local del dispositivo y se enviarán automáticamente al recuperar conexión.'
           }
-          mensajeConfirmacion={mensajeConfirmacion}
           indicadorEstado={
             <TelemetryStatusBadge
               estado={estadoTelemetria}
@@ -823,7 +787,6 @@ export default function PatrullaMisionDetailPage({ params }: PageProps) {
                             if (resultado.mision) {
                               setMision(resultado.mision);
                             }
-                            setMensajeConfirmacion(resultado.mensaje);
                             if (toast) {
                               if (resultado.offline) {
                                 toast.showWarning(

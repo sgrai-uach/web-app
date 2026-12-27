@@ -1,4 +1,5 @@
 import apiClient from '@/lib/api/client';
+import { humanizarTextoConEnums } from '@/lib/utils/formatters';
 import {
   encolarAccionOutbox,
   guardarMisionLocal,
@@ -71,7 +72,7 @@ function extraerMensajeError(errorBody: unknown, fallback: string): string {
     'message' in errorBody &&
     typeof (errorBody as { message?: unknown }).message === 'string'
   ) {
-    return (errorBody as { message: string }).message;
+    return humanizarTextoConEnums((errorBody as { message: string }).message);
   }
   return fallback;
 }
@@ -633,11 +634,12 @@ export async function asignarPrioridadEnTerreno(
         reporte: reporteOnline,
         mision: misionActualizada,
         data: data.data,
-        mensaje:
+        mensaje: humanizarTextoConEnums(
           data.message ||
           (versionConfirmada > 1
             ? `Actualización enviada al Centro de Mando (Reporte #${versionConfirmada}) y prioridad actualizada exitosamente.`
-            : 'Evaluación de terreno enviada al Centro de Mando y prioridad actualizada exitosamente.'),
+            : 'Evaluación de terreno enviada al Centro de Mando y prioridad actualizada exitosamente.')
+        ),
       };
     }
 

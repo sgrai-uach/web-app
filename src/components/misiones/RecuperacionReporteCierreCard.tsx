@@ -274,10 +274,11 @@ export function RecuperacionReporteCierreCard({
       });
 
       setModalAbierto(false);
-      setFeedback({
-        tipo: resultado.enColaOffline ? 'offline' : 'success',
-        texto: resultado.mensaje,
-      });
+      setFeedback(
+        resultado.enColaOffline
+          ? { tipo: 'offline', texto: resultado.mensaje }
+          : null
+      );
 
       if (resultado.enColaOffline) {
         toast?.showWarning(resultado.mensaje, 'Guardado sin conexión');

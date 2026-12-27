@@ -618,12 +618,12 @@ describe('PatrullaMisionDetailPage (H69 — Rechazo Motivado de Misión)', () =>
       );
     });
 
-    // Verificar que se muestre el banner de éxito y el banner de misión rechazada
+    // Verificar que se muestre el banner persistente de misión rechazada sin duplicar en aviso inline
     await waitFor(() => {
-      expect(screen.getByText(/Misión rechazada exitosamente/i)).toBeInTheDocument();
       expect(screen.getByText(/Misión Rechazada por Patrulla Verificadora/i)).toBeInTheDocument();
       expect(screen.getByText(/Desperfecto mecánico en radiador/i)).toBeInTheDocument();
     });
+    expect(screen.queryByText(/Misión rechazada exitosamente/i)).not.toBeInTheDocument();
   });
 
   it('no muestra el botón "Rechazar Misión" si la unidad está inactiva y muestra aviso de solo lectura', async () => {

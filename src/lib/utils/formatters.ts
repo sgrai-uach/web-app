@@ -12,10 +12,13 @@ import {
   ETIQUETAS_TIPO_MISION,
   ETIQUETAS_DICTAMEN_ATENCION,
   ETIQUETAS_ESTADO_TERRENO,
+  ETIQUETAS_COMPROMISO_VIVIENDA,
+  ETIQUETAS_HITO,
+  formatearHitoBitacora,
   limpiarTituloMision,
 } from './labels';
 
-export { limpiarTituloMision };
+export { limpiarTituloMision, formatearHitoBitacora };
 
 /**
  * Convierte un código o enum de estado operativo a formato de lenguaje natural.
@@ -132,9 +135,13 @@ export function ordenarMisionesPorPrioridadYFecha<T extends { prioridad?: string
 }
 
 const DICCIONARIO_HUMANIZACION_ENUMS: Record<string, string> = {
+  ...ETIQUETAS_HITO,
   ...ETIQUETAS_ESTADO,
   ...ETIQUETAS_TIPO_MISION,
   ...ETIQUETAS_PRIORIDAD,
+  ...ETIQUETAS_ESTADO_TERRENO,
+  ...ETIQUETAS_DICTAMEN_ATENCION,
+  ...ETIQUETAS_COMPROMISO_VIVIENDA,
 };
 
 /**

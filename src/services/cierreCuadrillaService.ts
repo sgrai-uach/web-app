@@ -1,4 +1,5 @@
 import apiClient, { handleUnauthorizedSession } from '@/lib/api/client';
+import { humanizarTextoConEnums } from '@/lib/utils/formatters';
 import {
   encolarAccionOutbox,
   guardarCatalogoLocal,
@@ -670,14 +671,15 @@ export async function cerrarMisionCuadrilla(
         reporte: reporteOnline,
         mision: misionActualizada,
         data: resData,
-        mensaje:
+        mensaje: humanizarTextoConEnums(
           data.message ||
-          'Informe técnico final registrado y misión completada exitosamente. Cuadrilla disponible.',
+            'Informe técnico final registrado y misión completada exitosamente. Cuadrilla disponible.'
+        ),
       };
     }
 
     const status = response?.status ?? 500;
-    const msgServidor =
+    const msgServidor = humanizarTextoConEnums(
       (error as { message?: string } | undefined)?.message ||
       (status === 401
         ? 'Sesión expirada o no autenticada.'
@@ -687,7 +689,8 @@ export async function cerrarMisionCuadrilla(
             ? 'La misión o alguno de los recursos indicados no fue encontrado.'
             : status === 409
               ? 'La misión no se encuentra en curso o el stock de materiales es insuficiente.'
-              : `Error del servidor (${status}) al finalizar la misión.`);
+              : `Error del servidor (${status}) al finalizar la misión.`)
+    );
 
     if (status === 401) {
       handleUnauthorizedSession();

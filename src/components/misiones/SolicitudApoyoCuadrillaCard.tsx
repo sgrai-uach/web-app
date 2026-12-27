@@ -163,10 +163,11 @@ export function SolicitudApoyoCuadrillaCard({
           resultado.solicitud.localId ?? null;
       }
 
-      setFeedback({
-        tipo: resultado.enColaOffline ? 'offline' : 'success',
-        texto: resultado.mensaje,
-      });
+      setFeedback(
+        resultado.enColaOffline
+          ? { tipo: 'offline', texto: resultado.mensaje }
+          : null
+      );
 
       if (toast) {
         if (resultado.enColaOffline) {

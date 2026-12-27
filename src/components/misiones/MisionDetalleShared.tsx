@@ -38,9 +38,11 @@ import {
 import {
   esMisionDePrevencion,
   formatearEstado,
+  formatearHitoBitacora,
   formatearPrioridad,
   formatearFechaHora24h,
   formatearTipologia,
+  humanizarTextoConEnums,
 } from '@/lib/utils/formatters';
 import type { MisionBitacoraHitoLocal, MisionLocal } from '@/types/offline';
 import styles from './MisionDetailLayout.module.css';
@@ -128,6 +130,7 @@ export function MisionDetalleHeaderCard({
           {estadoIncidente && (
             <Chip
               data-testid="chip-estado-incidente-mision"
+              className={styles.incidentChip}
               variant={obtenerVarianteChipEstadoIncidente(estadoIncidente)}
               size="md"
             >
@@ -595,7 +598,10 @@ function resolverConfigHitoTerreno(
   }
 
   return {
-    titulo: hito.hito || 'Evento Operativo',
+    titulo: formatearHitoBitacora(
+      hito.codigoHito || hito.hito,
+      hito.etiqueta
+    ),
     categoria: 'neutro',
     destacar: false,
     mostrarResponsableFallback: false,
@@ -718,7 +724,9 @@ export function MisionBitacoraTimeline({
                     </div>
 
                     {hito.descripcion && (
-                      <p className={styles.timelineDesc}>{hito.descripcion}</p>
+                      <p className={styles.timelineDesc}>
+                        {humanizarTextoConEnums(hito.descripcion)}
+                      </p>
                     )}
 
                     {(responsable || tieneCoordenadas) && (

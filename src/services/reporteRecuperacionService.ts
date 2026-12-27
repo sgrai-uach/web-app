@@ -9,6 +9,7 @@ import {
   obtenerCoordenadasOpcionales,
 } from '@/services/misionesService';
 import { validarReporteCierreRecuperacion } from '@/lib/validations/reporteRecuperacion';
+import { humanizarTextoConEnums } from '@/lib/utils/formatters';
 import type {
   MisionLocal,
   ReportarCierreRecuperacionPayload,
@@ -144,16 +145,18 @@ export async function reportarCierreRecuperacionTerreno(
         return {
           mision: misionActualizada,
           enColaOffline: false,
-          mensaje:
+          mensaje: humanizarTextoConEnums(
             data.message ||
-            'Reporte de cierre enviado al Centro de Mando. Pendiente de confirmación formal.',
+              'Reporte de cierre enviado al Centro de Mando. Pendiente de confirmación formal.'
+          ),
         };
       }
 
       const status = response?.status ?? 500;
-      const errMsg =
+      const errMsg = humanizarTextoConEnums(
         (error as { message?: string } | undefined)?.message ||
-        'No fue posible enviar el reporte de cierre.';
+          'No fue posible enviar el reporte de cierre.'
+      );
 
       if (status >= 400 && status < 500) {
         throw new MisionServiceError(status, errMsg);
