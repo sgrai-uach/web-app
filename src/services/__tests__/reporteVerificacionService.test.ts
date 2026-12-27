@@ -139,7 +139,7 @@ describe('reporteVerificacionService (H39)', () => {
           dictamen: 'NO_ABORDABLE',
           motivo_no_abordable:
             'Emergencia dentro de predio privado sin autorización de ingreso ni riesgo vial.',
-          resumen_tecnico: 'Se realiza inspección perimetral desde vía pública.',
+          resumen_tecnico: 'Ajsjsj',
           estado_terreno: 'INACCESIBLE',
           personas_afectadas: 0,
         },
@@ -158,6 +158,10 @@ describe('reporteVerificacionService (H39)', () => {
           tipo: 'ENVIAR_REPORTE',
           url: `/api/misiones/${misionMock.id}/reporte`,
           metodo: 'POST',
+          payload: expect.objectContaining({
+            dictamen: 'NO_ABORDABLE',
+            resumen_tecnico: 'Ajsjsj',
+          }),
         })
       );
     });
