@@ -14,13 +14,22 @@
   border-radius: var(--radius-none, 0px);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), opacity var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    opacity var(--transition-fast),
+    transform var(--motion-duration-instant, 100ms) var(--motion-ease-standard, ease);
   white-space: nowrap;
   user-select: none;
   box-sizing: border-box;
   text-align: center;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+}
+
+.button:active:not(:disabled):not(.disabled) {
+  transform: scale(0.985);
 }
 
 .button:hover,

@@ -12,6 +12,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import {
   esMimeImagen,
   esMimeVideo,
@@ -346,20 +347,30 @@ export function CargaEvidenciaCard({
 
                     <div className={styles.statusRow}>
                       {item.errorSincronizacion ? (
-                        <span className={styles.badgeError}>
-                          <AlertCircle size={12} aria-hidden="true" />
+                        <Chip
+                          variant="danger"
+                          size="sm"
+                          multiline
+                          icon={<AlertCircle size={12} aria-hidden="true" />}
+                        >
                           {item.errorSincronizacion}
-                        </span>
+                        </Chip>
                       ) : item.sincronizacionPendiente ? (
-                        <span className={styles.badgePending}>
-                          <WifiOff size={12} aria-hidden="true" />
+                        <Chip
+                          variant="warning"
+                          size="sm"
+                          icon={<WifiOff size={12} aria-hidden="true" />}
+                        >
                           Pendiente offline
-                        </span>
+                        </Chip>
                       ) : (
-                        <span className={styles.badgeSynced}>
-                          <CheckCircle2 size={12} aria-hidden="true" />
+                        <Chip
+                          variant="success"
+                          size="sm"
+                          icon={<CheckCircle2 size={12} aria-hidden="true" />}
+                        >
                           Sincronizado
-                        </span>
+                        </Chip>
                       )}
 
                       {!esImagen && !esVideo && esUrlDescargable && (

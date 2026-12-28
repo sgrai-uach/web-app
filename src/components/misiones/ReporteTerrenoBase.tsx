@@ -12,6 +12,7 @@ import {
   Info,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { formatearFechaHora24h } from '@/lib/utils/formatters';
 import type { EvaluadorReporteTerreno } from '@/types/offline';
 import styles from './ReporteTerrenoBase.module.css';
@@ -275,9 +276,9 @@ export function SwitchReporteTerreno({
         {icono}
         <span>{etiqueta}</span>
       </span>
-      <span className={styles.switchStateTag}>
+      <Chip variant={activo ? 'teal' : 'neutral'} size="sm">
         {activo ? textoActivo : textoInactivo}
-      </span>
+      </Chip>
     </button>
   );
 }

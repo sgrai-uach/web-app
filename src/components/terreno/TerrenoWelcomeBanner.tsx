@@ -4,6 +4,7 @@ import React from 'react';
 import { Car, HardHat } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Heading } from '@/components/ui/Heading';
+import { Chip } from '@/components/ui/Chip';
 import { MunicipalBrand } from '@/components/common/MunicipalBrand';
 import { formatRolLabel } from '@/lib/utils/labels';
 import styles from './TerrenoWelcomeBanner.module.css';
@@ -40,10 +41,15 @@ export function TerrenoWelcomeBanner() {
         </div>
 
         <div className={styles.metaArea}>
-          <div className={styles.roleBadge}>
-            <UnidadIcon size={15} aria-hidden="true" />
-            <span>{textoBadge}</span>
-          </div>
+          <Chip
+            variant="sage"
+            size="md"
+            multiline
+            icon={<UnidadIcon size={15} aria-hidden="true" />}
+            className={styles.roleChip}
+          >
+            {textoBadge}
+          </Chip>
         </div>
       </div>
     </section>

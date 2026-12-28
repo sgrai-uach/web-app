@@ -80,5 +80,17 @@
 .contenido {
   padding: var(--space-2, 8px) var(--space-4, 16px) var(--space-5, 20px);
   border-top: 1px solid var(--color-bg-light, #ECEFF3);
+  animation: revealDownSeccion var(--motion-duration-fast, 150ms) var(--motion-ease-enter, ease) both;
+}
+
+@keyframes revealDownSeccion {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 

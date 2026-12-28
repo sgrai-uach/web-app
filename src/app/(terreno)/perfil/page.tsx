@@ -45,6 +45,8 @@ export default function TerrenoPerfilPage() {
   });
 
   useEffect(() => {
+    if (!usuario) return;
+
     let cancelado = false;
     async function cargarDatos() {
       if (usuario && tieneUnidadAsignada) {
@@ -98,10 +100,14 @@ export default function TerrenoPerfilPage() {
       {/* 1. Cabecera Institucional del Operador (Sin Foto) */}
       <section className={styles.profileBanner} aria-label="Identificación del operador">
         <h1 className={styles.operatorName}>{nombreOperador}</h1>
-        <div className={styles.roleTag}>
-          <Shield size={14} aria-hidden="true" />
-          <span>{rolTexto}</span>
-        </div>
+        <Chip
+          variant="sage"
+          size="md"
+          multiline
+          icon={<Shield size={14} aria-hidden="true" />}
+        >
+          {rolTexto}
+        </Chip>
       </section>
 
       {/* 2. Estadísticas de Desempeño Operativo */}
@@ -208,9 +214,9 @@ export default function TerrenoPerfilPage() {
                 tieneUnidadAsignada &&
                 usuario?.unidadId === item.unidadId &&
                 unidadActiva;
-              const chipClass = esActivaActual
-                ? styles.statusChipActive
-                : styles.statusChipInactive;
+              const chipVariant = esActivaActual
+                ? 'success'
+                : 'neutral';
               const chipLabel = esActivaActual
                 ? 'Activa'
                 : item.estadoAlMomento === 'DESACTIVADA'
@@ -221,9 +227,9 @@ export default function TerrenoPerfilPage() {
                 <div key={item.unidadId} className={styles.historyCard}>
                   <div className={styles.historyHeader}>
                     <span className={styles.historyTitle}>{item.nombre}</span>
-                    <span className={`${styles.statusChip} ${chipClass}`}>
+                    <Chip variant={chipVariant} size="sm">
                       {chipLabel}
-                    </span>
+                    </Chip>
                   </div>
                   {item.cuadrante && (
                     <div className={styles.historyCuadrante}>

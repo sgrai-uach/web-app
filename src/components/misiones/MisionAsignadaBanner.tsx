@@ -2,23 +2,16 @@
 
 import React from 'react';
 import { AlertTriangle, MapPin, Clock, ArrowRight, X, BellRing, ShieldCheck, Package } from 'lucide-react';
-import { formatearPrioridad, formatearTipologia } from '@/lib/utils/formatters';
+import { Chip } from '@/components/ui/Chip';
+import { obtenerVarianteChipPrioridad } from '@/lib/utils/chipVariants';
+import { formatearPrioridad, formatearTipologia, formatearFechaHora24h } from '@/lib/utils/formatters';
 import type { MisionAsignadaAlerta } from '@/types/notificaciones';
-import { formatearFechaHora24h } from '@/lib/utils/formatters';
 import styles from './MisionAsignadaBanner.module.css';
 
 export interface MisionAsignadaBannerProps {
   alerta: MisionAsignadaAlerta | null;
   onVerMision: (alerta: MisionAsignadaAlerta) => void;
   onCerrar: () => void;
-}
-
-function obtenerClasePrioridad(prioridad?: string): string {
-  const p = (prioridad || '').toUpperCase();
-  if (p === 'CRITICA') return styles.prioridadCritica;
-  if (p === 'ALTA') return styles.prioridadAlta;
-  if (p === 'MEDIA') return styles.prioridadMedia;
-  return styles.prioridadBaja;
 }
 
 export const MisionAsignadaBanner: React.FC<MisionAsignadaBannerProps> = ({
@@ -30,7 +23,6 @@ export const MisionAsignadaBanner: React.FC<MisionAsignadaBannerProps> = ({
     return null;
   }
 
-  const clasePrioridad = obtenerClasePrioridad(alerta.prioridad);
   const esPrevencion = alerta.tipoMision?.toUpperCase() === 'PREVENCION';
   const totalRecursos = alerta.recursosAsignados?.length ?? 0;
 
@@ -52,13 +44,14 @@ export const MisionAsignadaBanner: React.FC<MisionAsignadaBannerProps> = ({
             {esPrevencion ? 'Misión Preventiva Asignada' : 'Misión Asignada en Terreno'}
           </h2>
         </div>
-        <span
-          className={`${styles.badgePrioridad} ${clasePrioridad}`}
+        <Chip
+          variant={obtenerVarianteChipPrioridad(alerta.prioridad || 'ALTA')}
+          size="md"
+          icon={<AlertTriangle size={12} aria-hidden="true" />}
           data-testid="badge-prioridad-banner"
         >
-          <AlertTriangle size={12} aria-hidden="true" style={{ marginRight: '4px', verticalAlign: 'middle' }} />
-          <span>{formatearPrioridad(alerta.prioridad || 'ALTA')}</span>
-        </span>
+          {formatearPrioridad(alerta.prioridad || 'ALTA')}
+        </Chip>
       </div>
 
       <div className={styles.contentBody}>

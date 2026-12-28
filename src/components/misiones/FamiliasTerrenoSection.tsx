@@ -234,7 +234,9 @@ export function FamiliasTerrenoSection({
               <div key={fam.id} className={styles.familiaCard}>
                 <div className={styles.familiaHeader}>
                   <div className={styles.familiaTitleGroup}>
-                    <span className={styles.familiaBadge}>Familia #{fIndex + 1}</span>
+                    <Chip variant="solid-teal" size="sm">
+                      Familia #{fIndex + 1}
+                    </Chip>
                     <input
                       type="text"
                       className={styles.familiaRefInput}

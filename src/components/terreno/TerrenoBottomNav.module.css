@@ -46,7 +46,10 @@
   letter-spacing: 0.2px;
   cursor: pointer;
   position: relative;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color var(--transition-fast, 150ms ease),
+    color var(--transition-fast, 150ms ease),
+    border-top-color var(--transition-fast, 150ms ease);
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }

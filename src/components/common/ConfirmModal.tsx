@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { AlertCircle } from 'lucide-react';
+import { Modal } from '@/components/common/modal';
 import { Button, type ButtonVariant } from '@/components/ui/Button';
 import styles from './ConfirmModal.module.css';
 
@@ -49,63 +50,26 @@ export function ConfirmModal({
   alConfirmar,
   alCancelar,
 }: ConfirmModalProps) {
-  useEffect(() => {
-    if (!abierto) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !cargando) {
-        alCancelar();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [abierto, cargando, alCancelar]);
-
-  if (!abierto) return null;
-
   const esTeal = variante === 'teal';
   const botonConfirmarVariante: ButtonVariant =
     variantConfirmar ?? (esTeal ? 'primary' : 'destructive');
   const iconoRenderizado = icono ?? (
-    <AlertCircle size={22} aria-hidden="true" />
+    <AlertCircle size={20} aria-hidden="true" />
   );
 
   return (
-    <div
-      className={styles.overlay}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-    >
-      <div
-        className={`${styles.modal} ${
-          tamano === 'md' ? styles.tamanoMd : styles.tamanoSm
-        } ${esTeal ? styles.varianteTeal : styles.varianteDanger}`}
-      >
-        <div className={styles.headerRow}>
-          <div
-            className={`${styles.iconContainer} ${
-              esTeal ? styles.iconTeal : styles.iconDanger
-            }`}
-            aria-hidden="true"
-          >
-            {iconoRenderizado}
-          </div>
-          <h2
-            id={titleId}
-            className={`${styles.title} ${
-              esTeal ? styles.titleTeal : styles.titleDanger
-            }`}
-          >
-            {titulo}
-          </h2>
-        </div>
-
-        <div className={styles.body}>
-          <p className={styles.message}>{mensaje}</p>
-          {children}
-        </div>
-
-        <div className={styles.actionRow}>
+    <Modal
+      isOpen={abierto}
+      onClose={alCancelar}
+      size={tamano}
+      tone={esTeal ? 'institutional' : 'danger'}
+      icon={iconoRenderizado}
+      title={titulo}
+      titleId={titleId}
+      busy={cargando}
+      closeButtonLabel="Cerrar confirmación"
+      footerActions={
+        <>
           <Button
             type="button"
             variant="outline"
@@ -127,9 +91,14 @@ export function ConfirmModal({
           >
             {cargando ? (textoCargando ?? textoConfirmar) : textoConfirmar}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <div className={styles.body}>
+        <p className={styles.message}>{mensaje}</p>
+        {children}
       </div>
-    </div>
+    </Modal>
   );
 }
 

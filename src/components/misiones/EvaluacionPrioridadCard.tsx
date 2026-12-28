@@ -633,9 +633,9 @@ export function EvaluacionPrioridadCard({
                     className={`${styles.switchBtn} ${activo ? claseActiva : ''}`}
                   >
                     <span>{sw.etiqueta}</span>
-                    <span className={styles.switchStateTag}>
+                    <Chip variant={activo ? 'teal' : 'neutral'} size="sm">
                       {activo ? 'Sí' : 'No'}
-                    </span>
+                    </Chip>
                   </button>
                 );
               })}
@@ -699,9 +699,9 @@ export function EvaluacionPrioridadCard({
                   >
                     <span>{formatearPrioridad(nivel)}</span>
                     {esSugerida && (
-                      <span className={styles.prioritySuggestedTag}>
+                      <Chip variant="info" size="sm">
                         Sugerida
-                      </span>
+                      </Chip>
                     )}
                   </button>
                 );
