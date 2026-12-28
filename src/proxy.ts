@@ -16,16 +16,9 @@ export function resolverOrigenPublico(request: NextRequest): string {
   return request.nextUrl.origin;
 }
 
-const ROLES_TERRENO = new Set([
-  'PATRULLA_VERIFICADORA',
-  'PATRULLA',
-  'DELEGADO_CUADRILLA',
-  'CUADRILLA',
-]);
-
 export function decodificarPayloadJwt(
   token?: string
-): { rolCodigo?: unknown; exp?: unknown } | null {
+): { rolCodigo?: unknown; puedeAccederTerreno?: unknown; soloTerreno?: unknown; exp?: unknown } | null {
   if (!token) return null;
   try {
     const partes = token.split('.');
@@ -37,7 +30,12 @@ export function decodificarPayloadJwt(
     const jsonPayload = atob(padded);
     const parsed = JSON.parse(jsonPayload);
     if (!parsed || typeof parsed !== 'object') return null;
-    return parsed as { rolCodigo?: unknown; exp?: unknown };
+    return parsed as {
+      rolCodigo?: unknown;
+      puedeAccederTerreno?: unknown;
+      soloTerreno?: unknown;
+      exp?: unknown;
+    };
   } catch {
     return null;
   }
@@ -53,18 +51,6 @@ export function esTokenExpirado(
   const payload = decodificarPayloadJwt(token);
   if (!payload || typeof payload.exp !== 'number') return true;
   return payload.exp <= nowSeconds;
-}
-
-export function obtenerRolDesdeToken(token?: string): string | null {
-  const payload = decodificarPayloadJwt(token);
-  if (!payload || typeof payload.rolCodigo !== 'string') return null;
-  const trimmed = payload.rolCodigo.trim().toUpperCase();
-  return trimmed || null;
-}
-
-export function esRolDeTerreno(rolCodigo: string | null): boolean {
-  if (!rolCodigo) return false;
-  return ROLES_TERRENO.has(rolCodigo);
 }
 
 function esRutaPublica(pathname: string): boolean {
@@ -96,15 +82,13 @@ export async function proxy(request: NextRequest) {
     ? await verificarTokenJwtEnProxy(token)
     : { valido: false, expirado: false, payload: null };
   const tokenExpirado = Boolean(token && (!verificacion.valido || verificacion.expirado));
-  const rolCodigo =
-    verificacion.valido && typeof verificacion.payload?.rolCodigo === 'string'
-      ? verificacion.payload.rolCodigo.trim().toUpperCase() || null
-      : null;
+  const puedeAccederTerreno =
+    verificacion.valido && verificacion.payload?.puedeAccederTerreno === true;
 
   const origenPublico = resolverOrigenPublico(request);
 
   // Permitir renderizar /terreno/login cuando no hay token, está expirado, viene por sesión expirada
-  // o pertenece a un rol de oficina; solo llevar a /terreno si tiene sesión vigente de terreno.
+  // o no posee permiso de acceso a terreno; solo llevar a /terreno si tiene sesión vigente autorizada.
   if (pathname === '/login') {
     if (searchParams.get('motivo') === 'sesion_expirada' || tokenExpirado) {
       const res = NextResponse.next();
@@ -114,7 +98,7 @@ export async function proxy(request: NextRequest) {
       return res;
     }
 
-    if (token && verificacion.valido && esRolDeTerreno(rolCodigo)) {
+    if (token && puedeAccederTerreno) {
       return NextResponse.redirect(new URL(prefijoTerreno, origenPublico));
     }
 
@@ -142,12 +126,12 @@ export async function proxy(request: NextRequest) {
     return res;
   }
 
-  // Si la sesión vigente pertenece a un rol de oficina, llevar a /terreno/login sin borrar su cookie de sgrai-web
-  if (rolCodigo !== null && !esRolDeTerreno(rolCodigo)) {
+  // Si la sesión vigente no posee permiso de acceso a terreno, llevar a /terreno/login sin borrar su cookie de sgrai-web
+  if (!puedeAccederTerreno) {
     const fullPath = `${prefijoTerreno}${pathname === '/' ? '' : pathname}${search}`;
     const returnUrl = encodeURIComponent(fullPath);
     const loginUrl = new URL(
-      `${prefijoTerreno}/login?motivo=rol_no_terreno&returnUrl=${returnUrl}`,
+      `${prefijoTerreno}/login?motivo=sin_permiso_terreno&returnUrl=${returnUrl}`,
       origenPublico
     );
     return NextResponse.redirect(loginUrl);

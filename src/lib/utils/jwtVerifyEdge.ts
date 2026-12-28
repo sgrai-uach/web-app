@@ -1,6 +1,8 @@
 export interface VerifiedJwtPayload {
   sub?: string;
   rolCodigo?: string;
+  puedeAccederTerreno?: boolean;
+  soloTerreno?: boolean;
   exp?: number;
   [key: string]: unknown;
 }

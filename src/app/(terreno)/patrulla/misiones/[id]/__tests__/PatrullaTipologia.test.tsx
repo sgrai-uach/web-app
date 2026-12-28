@@ -59,6 +59,8 @@ function configurarAuth(unidadActiva = true, permisoVerificar = true) {
       rolNombre: 'Patrulla Verificadora',
       rolCodigo: 'PATRULLA_VERIFICADORA',
       rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
       cuadranteId: 'del-1',
       cuadranteNombre: 'Valdivia Norte',
       permisos: permisoVerificar ? ['misiones:terreno:verificar'] : [],

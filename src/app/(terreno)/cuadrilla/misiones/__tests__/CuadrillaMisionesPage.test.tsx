@@ -58,6 +58,8 @@ describe('CuadrillaMisionesPage — Modo Histórico Cuadrilla Desactivada (H82)'
         rolNombre: 'Delegado de Cuadrilla',
         rolCodigo: 'DELEGADO_CUADRILLA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Las Ánimas',
         permisos: [],
@@ -90,7 +92,7 @@ describe('CuadrillaMisionesPage — Modo Histórico Cuadrilla Desactivada (H82)'
     });
   });
 
-  it('muestra el banner SinUnidadBanner cuando el funcionario no tiene cuadrilla asignada (SIN_ASIGNACION)', async () => {
+  it('no muestra el banner superior SinUnidadBanner cuando el funcionario no tiene cuadrilla asignada (SIN_ASIGNACION)', async () => {
     vi.mocked(AuthContextModule.useAuth).mockReturnValue({
       usuario: {
         id: 'u-cuad-2',
@@ -101,6 +103,8 @@ describe('CuadrillaMisionesPage — Modo Histórico Cuadrilla Desactivada (H82)'
         rolNombre: 'Delegado de Cuadrilla',
         rolCodigo: 'DELEGADO_CUADRILLA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Las Ánimas',
         permisos: [],
@@ -124,7 +128,7 @@ describe('CuadrillaMisionesPage — Modo Histórico Cuadrilla Desactivada (H82)'
 
     render(<CuadrillaMisionesPage />);
 
-    expect(screen.getByText(/Sin Cuadrilla Asignada — Pedro Delegado/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Sin Cuadrilla Asignada/i)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^misiones$/i })).toBeInTheDocument();
 
     await waitFor(() => {
@@ -150,6 +154,8 @@ describe('CuadrillaMisionesPage — Modo Histórico Cuadrilla Desactivada (H82)'
         rolNombre: 'Delegado de Cuadrilla',
         rolCodigo: 'DELEGADO_CUADRILLA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Las Ánimas',
         permisos: ['misiones:terreno:ejecutar'],
@@ -208,6 +214,8 @@ describe('CuadrillaMisionesPage — Modo Histórico Cuadrilla Desactivada (H82)'
         rolNombre: 'Delegado de Cuadrilla',
         rolCodigo: 'DELEGADO_CUADRILLA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Las Ánimas',
         permisos: [],

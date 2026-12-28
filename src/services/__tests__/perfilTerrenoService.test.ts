@@ -69,6 +69,8 @@ describe('perfilTerrenoService — Estadísticas y especialidad del operador', (
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'd-1',
         cuadranteNombre: 'Centro',
         permisos: [],
@@ -110,6 +112,8 @@ describe('perfilTerrenoService — Estadísticas y especialidad del operador', (
         unidadNombre: 'Patrulla Móvil 01',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         unidadActiva: true,
       };
 
@@ -146,6 +150,8 @@ describe('perfilTerrenoService — Estadísticas y especialidad del operador', (
         unidadNombre: 'Patrulla Móvil 01',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         unidadActiva: false,
       };
 

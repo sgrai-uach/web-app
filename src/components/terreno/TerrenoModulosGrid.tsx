@@ -24,7 +24,7 @@ export interface ModuloTerrenoConfig {
   descripcion: string;
   href: string;
   icon: ComponentType<LucideProps>;
-  rolesPermitidos: Array<'PATRULLA_VERIFICADORA' | 'DELEGADO_CUADRILLA'>;
+  unidadRequerida: 'PATRULLA' | 'CUADRILLA';
   requiredPermissions: string[];
   accionPrimaria: string;
   soloLecturaEnInactividad?: boolean;
@@ -39,8 +39,8 @@ const MODULOS_TERRENO: ModuloTerrenoConfig[] = [
       'Recepción de despachos de verificación en tiempo real, aceptación o rechazo motivado y consulta de ubicación del incidente.',
     href: '/patrulla/misiones',
     icon: Compass,
-    rolesPermitidos: ['PATRULLA_VERIFICADORA'],
-    requiredPermissions: ['patrulla:misiones:leer', 'misiones:aceptar'],
+    unidadRequerida: 'PATRULLA',
+    requiredPermissions: ['terreno:patrulla:asignable', 'misiones:terreno:verificar', 'misiones:leer'],
     accionPrimaria: 'Ver Misiones de Patrulla',
     soloLecturaEnInactividad: true,
   },
@@ -51,8 +51,8 @@ const MODULOS_TERRENO: ModuloTerrenoConfig[] = [
       'Evaluación en sitio desde catálogo oficial, ajuste fundado de prioridad e informe técnico de situación o dictamen de no abordabilidad.',
     href: '/patrulla/misiones',
     icon: CheckSquare,
-    rolesPermitidos: ['PATRULLA_VERIFICADORA'],
-    requiredPermissions: ['patrulla:triage:evaluar', 'incidentes:tipologia:actualizar'],
+    unidadRequerida: 'PATRULLA',
+    requiredPermissions: ['misiones:terreno:verificar', 'incidentes:tipologia:actualizar'],
     accionPrimaria: 'Evaluar Incidente en Curso',
     soloLecturaEnInactividad: true,
   },
@@ -63,22 +63,22 @@ const MODULOS_TERRENO: ModuloTerrenoConfig[] = [
       'Consulta de verificaciones efectuadas previamente por la patrulla, incluyendo registros almacenados localmente sin conexión.',
     href: '/patrulla/misiones',
     icon: Archive,
-    rolesPermitidos: ['PATRULLA_VERIFICADORA'],
-    requiredPermissions: ['patrulla:historial:leer'],
+    unidadRequerida: 'PATRULLA',
+    requiredPermissions: ['terreno:patrulla:asignable', 'misiones:leer'],
     accionPrimaria: 'Consultar Historial de Patrulla',
     soloLecturaEnInactividad: true,
   },
 
-  // --- Módulos de Delegado de Cuadrilla ---
+  // --- Módulos de Cuadrilla Operativa ---
   {
     id: 'cuadrilla-misiones',
     titulo: 'Bandeja de Faenas de Cuadrilla',
     descripcion:
-      'Aceptación o rechazo justificado de misiones pesadas asignadas por el Centro de Mando y reporte de arribo a terreno con GPS.',
+      'Consulta y seguimiento de faenas de cuadrilla asignadas por el Centro de Mando, y gestión de arribo para delegados.',
     href: '/cuadrilla/misiones',
     icon: HardHat,
-    rolesPermitidos: ['DELEGADO_CUADRILLA'],
-    requiredPermissions: ['cuadrilla:misiones:leer', 'misiones:aceptar'],
+    unidadRequerida: 'CUADRILLA',
+    requiredPermissions: ['terreno:cuadrilla:asignable', 'misiones:terreno:ejecutar', 'misiones:leer'],
     accionPrimaria: 'Ver Faenas de Cuadrilla',
     soloLecturaEnInactividad: true,
   },
@@ -89,8 +89,8 @@ const MODULOS_TERRENO: ModuloTerrenoConfig[] = [
       'Captura fotográfica, video y documentos técnicos en terreno, solicitud estructurada de apoyos e informe final de faena.',
     href: '/cuadrilla/misiones',
     icon: Camera,
-    rolesPermitidos: ['DELEGADO_CUADRILLA'],
-    requiredPermissions: ['reportes:crear', 'misiones:terreno:ejecutar', 'cuadrilla:faena:ejecutar'],
+    unidadRequerida: 'CUADRILLA',
+    requiredPermissions: ['reportes:crear', 'misiones:terreno:ejecutar'],
     accionPrimaria: 'Gestionar Faena Activa',
     soloLecturaEnInactividad: true,
   },
@@ -101,24 +101,22 @@ const MODULOS_TERRENO: ModuloTerrenoConfig[] = [
       'Registro histórico de intervenciones ejecutadas por la cuadrilla con soporte de consulta offline e historial previo a desactivación.',
     href: '/cuadrilla/misiones',
     icon: Archive,
-    rolesPermitidos: ['DELEGADO_CUADRILLA'],
-    requiredPermissions: ['cuadrilla:historial:leer'],
+    unidadRequerida: 'CUADRILLA',
+    requiredPermissions: ['terreno:cuadrilla:asignable', 'misiones:leer'],
     accionPrimaria: 'Consultar Historial de Faenas',
     soloLecturaEnInactividad: true,
   },
 ];
 
 export function TerrenoModulosGrid() {
-  const { usuario, unidadActiva, tieneAlgunPermiso } = useAuth();
-  const rolActual = (usuario?.rolCodigo?.toUpperCase() || '') as
-    | 'PATRULLA_VERIFICADORA'
-    | 'DELEGADO_CUADRILLA';
+  const { esPatrulla, esCuadrilla, unidadActiva, tieneAlgunPermiso } = useAuth();
 
-  const modulosAutorizados = MODULOS_TERRENO.filter(
-    (mod) =>
-      mod.rolesPermitidos.includes(rolActual) &&
-      tieneAlgunPermiso(mod.requiredPermissions)
-  );
+  const modulosAutorizados = MODULOS_TERRENO.filter((mod) => {
+    const unidadHabilitada =
+      (mod.unidadRequerida === 'PATRULLA' && esPatrulla) ||
+      (mod.unidadRequerida === 'CUADRILLA' && esCuadrilla);
+    return unidadHabilitada && tieneAlgunPermiso(mod.requiredPermissions);
+  });
 
   return (
     <section

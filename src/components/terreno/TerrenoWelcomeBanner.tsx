@@ -12,11 +12,10 @@ export function TerrenoWelcomeBanner() {
   const { usuario, esCuadrilla } = useAuth();
 
   const nombreOperador = usuario?.nombre || 'Operador de Terreno';
-  const rolTexto = formatRolLabel(
-    usuario?.rolCodigo ||
+  const rolTexto =
     usuario?.rolNombre ||
-    (esCuadrilla ? 'DELEGADO_CUADRILLA' : 'PATRULLA_VERIFICADORA')
-  );
+    formatRolLabel(usuario?.rolCodigo) ||
+    (esCuadrilla ? 'Operador de Cuadrilla' : 'Operador de Patrulla');
 
   // Si existe unidad asignada diferente al rol (ej: "Patrulla Móvil Alfa 01"), se muestra con separador.
   // Si no hay unidad asignada o es idéntica al rol, se muestra únicamente el rol para evitar duplicación.

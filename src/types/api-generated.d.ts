@@ -82,6 +82,10 @@ export interface paths {
                     clase?: string;
                     /** @description Parámetro indicador de modo solo lectura para perfiles como Supervisor (HU-50) */
                     soloLectura?: boolean | null;
+                    /** @description Campo de ordenamiento del inventario de recursos */
+                    ordenarPor?: "nombre" | "tipo" | "cantidadDisponible" | "estado" | "creadoEn";
+                    /** @description Dirección de ordenamiento ('asc' | 'desc') */
+                    orden?: "asc" | "desc";
                 };
                 header?: never;
                 path?: never;
@@ -1457,6 +1461,10 @@ export interface paths {
                     fechaHasta?: string;
                     /** @description Búsqueda libre sobre resumen, evento, entidad, ruta, IP o actor */
                     busqueda?: string;
+                    /** @description Campo de ordenamiento del registro de auditoría */
+                    ordenarPor?: "creadoEn" | "severidad" | "modulo" | "evento";
+                    /** @description Dirección de ordenamiento ('asc' | 'desc') */
+                    orden?: "asc" | "desc";
                 };
                 header?: never;
                 path?: never;
@@ -1799,6 +1807,10 @@ export interface paths {
                     q?: string;
                     /** @description Canal por el cual ingresó el reporte */
                     origen?: "WEB" | "CHATBOT" | "LLAMADA_TELEFONICA";
+                    /** @description Campo de ordenamiento de la bandeja de avisos */
+                    ordenarPor?: "creadoEn" | "origenReporte" | "estado";
+                    /** @description Dirección de ordenamiento ('asc' | 'desc') */
+                    orden?: "asc" | "desc";
                 };
                 header: {
                     /** @description Token Bearer JWT de sesión */
@@ -2668,6 +2680,10 @@ export interface paths {
                     fechaDesde?: string;
                     /** @description Fin inclusivo del rango de fechas de creación en zona America/Santiago (YYYY-MM-DD). Máximo 366 días respecto a fechaDesde. */
                     fechaHasta?: string;
+                    /** @description Campo de ordenamiento explícito del listado de incidentes */
+                    ordenarPor?: "codigo" | "prioridad" | "estado" | "creadoEn";
+                    /** @description Dirección de ordenamiento ('asc' | 'desc') */
+                    orden?: "asc" | "desc";
                 };
                 header?: never;
                 path?: never;
@@ -3464,6 +3480,8 @@ export interface paths {
                     /** @description Filtrar por código de rol canónico (ej. ASISTENTE_SOCIAL) */
                     rolCodigo?: string;
                     rol_codigo?: string;
+                    /** @description Filtrar por uno o más códigos de permiso RBAC separados por coma (ej. terreno:patrulla:asignable) */
+                    permiso?: string;
                     /** @description Filtrar por estado operativo (disponibilidad actual) del funcionario */
                     estadoOperativo?: "disponible" | "en_mision" | "en_patrulla" | "descanso" | "licencia" | "inactivo";
                     estado_operativo?: "disponible" | "en_mision" | "en_patrulla" | "descanso" | "licencia" | "inactivo";
@@ -3494,8 +3512,8 @@ export interface paths {
                     /** @description Filtrar por estado activo/inactivo/todos de usuario */
                     estado?: "activo" | "inactivo" | "todos";
                     /** @description Campo de ordenamiento */
-                    ordenarPor?: "apellidos" | "nombres" | "rut";
-                    ordenar_por?: "apellidos" | "nombres" | "rut";
+                    ordenarPor?: "apellidos" | "nombres" | "rut" | "estadoOperativo";
+                    ordenar_por?: "apellidos" | "nombres" | "rut" | "estadoOperativo";
                     /** @description Dirección del ordenamiento */
                     orden?: "asc" | "desc";
                 };
@@ -4179,6 +4197,8 @@ export interface paths {
                                     codigo: string;
                                     nombre: string;
                                     esGlobal?: boolean;
+                                    esTerreno?: boolean;
+                                    puedeAccederTerreno?: boolean;
                                 }[];
                                 cuadrantes: {
                                     /** Format: uuid */
@@ -5580,6 +5600,11 @@ export interface paths {
                                          * @example 1048576
                                          */
                                         tamanoBytes: number;
+                                        /**
+                                         * Format: uuid
+                                         * @description UUID del reporte de terreno al que ya está vinculado el adjunto (si aplica)
+                                         */
+                                        reporteTerrenoId?: string | null;
                                         /** @description Fecha y hora de carga del archivo en formato ISO 8601 */
                                         creadoEn: string;
                                     }[];
@@ -5615,6 +5640,11 @@ export interface paths {
                                      * @example 1048576
                                      */
                                     tamanoBytes: number;
+                                    /**
+                                     * Format: uuid
+                                     * @description UUID del reporte de terreno al que ya está vinculado el adjunto (si aplica)
+                                     */
+                                    reporteTerrenoId?: string | null;
                                     /** @description Fecha y hora de carga del archivo en formato ISO 8601 */
                                     creadoEn: string;
                                 }[];
@@ -6042,6 +6072,10 @@ export interface paths {
                     prioridad?: "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
                     /** @description Búsqueda textual insensible a mayúsculas por código, nombre, tipo de riesgo o descripción */
                     busqueda?: string;
+                    /** @description Campo de ordenamiento del listado de puntos críticos */
+                    ordenarPor?: "codigo" | "nombre" | "tipoRiesgo" | "prioridad" | "estado" | "creadoEn";
+                    /** @description Dirección de ordenamiento ('asc' | 'desc') */
+                    orden?: "asc" | "desc";
                 };
                 header?: never;
                 path?: never;
@@ -8348,6 +8382,10 @@ export interface paths {
                     asistenteSocialId?: string;
                     /** @description Filtrar casos vinculados a un Evento ATP específico (H60) */
                     eventoAtpId?: string;
+                    /** @description Campo de ordenamiento del listado de asistencia social */
+                    ordenarPor?: "codigo" | "prioridad" | "personasAfectadas" | "estado" | "creadoEn";
+                    /** @description Dirección de ordenamiento ('asc' | 'desc') */
+                    orden?: "asc" | "desc";
                 };
                 header?: never;
                 path?: never;
@@ -10223,6 +10261,10 @@ export interface paths {
                     eventoAtpId?: string;
                     /** @description Filtrar eventos marcados como compromiso COGRID */
                     esCompromisoCogrid?: boolean | null;
+                    /** @description Campo de ordenamiento de eventos preventivos */
+                    ordenarPor?: "codigo" | "prioridad" | "estado" | "creadoEn";
+                    /** @description Dirección de ordenamiento ('asc' | 'desc') */
+                    orden?: "asc" | "desc";
                 };
                 header?: never;
                 path?: never;
@@ -13176,6 +13218,10 @@ export interface paths {
                     cuadranteId?: string;
                     /** @description Filtro por estado operativo (DISPONIBLE, EN_MISION, NO_DISPONIBLE) o vistas especiales (INACTIVAS, TODAS) */
                     estado?: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE" | "INACTIVAS" | "TODAS";
+                    /** @description Campo de ordenamiento del listado de cuadrillas */
+                    ordenarPor?: "nombre" | "estado" | "creadoEn";
+                    /** @description Dirección de ordenamiento ('asc' | 'desc') */
+                    orden?: "asc" | "desc";
                     /** @description Filtro de vigencia: true (activas), false (inactivas) o all (todas) */
                     activo?: boolean | ("true" | "false" | "all");
                     /** @description Incluye cuadrillas con baja lógica en el listado */
@@ -14184,7 +14230,7 @@ export interface paths {
                                 /** @example 3 */
                                 trabajadoresDesvinculados: number;
                                 /** @example true */
-                                delegadoRevertido: boolean;
+                                delegadoLiberado: boolean;
                                 eliminadoEn: string;
                                 /** Format: uuid */
                                 eliminadoPorId?: string | null;
@@ -14843,6 +14889,10 @@ export interface paths {
                     cuadranteId?: string;
                     /** @description Búsqueda textual por código o nombre del evento */
                     busqueda?: string;
+                    /** @description Campo de ordenamiento del listado de Eventos ATP */
+                    ordenarPor?: "codigo" | "nombre" | "nivelAlerta" | "fechaInicio" | "estado" | "creadoEn";
+                    /** @description Dirección de ordenamiento ('asc' | 'desc') */
+                    orden?: "asc" | "desc";
                 };
                 header?: never;
                 path?: never;
@@ -18707,6 +18757,8 @@ export interface components {
                     codigo: string;
                     nombre: string;
                     esGlobal?: boolean;
+                    esTerreno?: boolean;
+                    puedeAccederTerreno?: boolean;
                 }[];
                 cuadrantes: {
                     /** Format: uuid */
@@ -19675,6 +19727,18 @@ export interface components {
              * @enum {string}
              */
             estado?: "DISPONIBLE" | "EN_MISION" | "NO_DISPONIBLE" | "INACTIVAS" | "TODAS";
+            /**
+             * @description Campo de ordenamiento del listado de cuadrillas
+             * @example nombre
+             * @enum {string}
+             */
+            ordenarPor?: "nombre" | "estado" | "creadoEn";
+            /**
+             * @description Dirección de ordenamiento ('asc' | 'desc')
+             * @example asc
+             * @enum {string}
+             */
+            orden?: "asc" | "desc";
             /** @example true */
             activo?: boolean | ("true" | "false" | "all");
             /** @example false */
@@ -20105,6 +20169,16 @@ export interface components {
              * @example Recursos y Personal
              */
             modulo: string;
+            /**
+             * @description UUIDs de los subpermisos entregados automáticamente por implicación transitiva
+             * @default []
+             */
+            subpermisosIds: string[];
+            /**
+             * @description Códigos de los subpermisos entregados automáticamente por implicación transitiva
+             * @default []
+             */
+            subpermisosCodigos: string[];
         };
         ListarPermisosResponse: {
             /** @description Colección completa de permisos clasificados por módulo funcional */
@@ -20186,6 +20260,18 @@ export interface components {
              */
             permisos: string[];
             /**
+             * @description Indica si el usuario tiene acceso a la aplicación de terreno (terreno:app:acceder)
+             * @default false
+             * @example false
+             */
+            puedeAccederTerreno: boolean;
+            /**
+             * @description Indica si el usuario opera exclusivamente en la aplicación de terreno (sin acceso web de gestión)
+             * @default false
+             * @example false
+             */
+            soloTerreno: boolean;
+            /**
              * Format: uuid
              * @description UUID de la unidad táctica u operativa asignada (patrulla o cuadrilla)
              * @example 40000000-0000-4000-8000-000000000001
@@ -20197,10 +20283,21 @@ export interface components {
              */
             unidadNombre?: string | null;
             /**
+             * @description Tipo de unidad operativa asignada al usuario en terreno
+             * @example PATRULLA
+             * @enum {string|null}
+             */
+            unidadTipo?: "PATRULLA" | "CUADRILLA" | null;
+            /**
              * @description Indica si la unidad operativa se encuentra activa (false si fue dada de baja mediante baja lógica)
              * @example true
              */
             unidadActiva?: boolean;
+            /**
+             * @description Indica si el usuario es líder o delegado titular de la unidad operativa asignada
+             * @example true
+             */
+            esLiderUnidad?: boolean;
         };
         /** @description Información del rol institucional asignado */
         UsuarioActivoRol: {
@@ -20337,6 +20434,18 @@ export interface components {
              */
             permisos: string[];
             /**
+             * @description Indica si el usuario tiene acceso a la aplicación de terreno (terreno:app:acceder)
+             * @default false
+             * @example false
+             */
+            puedeAccederTerreno: boolean;
+            /**
+             * @description Indica si el usuario opera exclusivamente en la aplicación de terreno (sin acceso web de gestión)
+             * @default false
+             * @example false
+             */
+            soloTerreno: boolean;
+            /**
              * Format: uuid
              * @description UUID de la unidad táctica u operativa asignada (patrulla o cuadrilla)
              * @example 40000000-0000-4000-8000-000000000001
@@ -20348,10 +20457,21 @@ export interface components {
              */
             unidadNombre?: string | null;
             /**
+             * @description Tipo de unidad operativa asignada al usuario en terreno
+             * @example PATRULLA
+             * @enum {string|null}
+             */
+            unidadTipo?: "PATRULLA" | "CUADRILLA" | null;
+            /**
              * @description Indica si la unidad operativa se encuentra activa (false si fue dada de baja mediante baja lógica)
              * @example true
              */
             unidadActiva?: boolean;
+            /**
+             * @description Indica si el usuario es líder o delegado titular de la unidad operativa asignada
+             * @example true
+             */
+            esLiderUnidad?: boolean;
         };
         AvisosPaginadosResponse: {
             /** @example Avisos obtenidos exitosamente */
@@ -22175,6 +22295,11 @@ export interface components {
                          * @example 1048576
                          */
                         tamanoBytes: number;
+                        /**
+                         * Format: uuid
+                         * @description UUID del reporte de terreno al que ya está vinculado el adjunto (si aplica)
+                         */
+                        reporteTerrenoId?: string | null;
                         /** @description Fecha y hora de carga del archivo en formato ISO 8601 */
                         creadoEn: string;
                     }[];
@@ -22498,6 +22623,11 @@ export interface components {
                          * @example 1048576
                          */
                         tamanoBytes: number;
+                        /**
+                         * Format: uuid
+                         * @description UUID del reporte de terreno al que ya está vinculado el adjunto (si aplica)
+                         */
+                        reporteTerrenoId?: string | null;
                         /** @description Fecha y hora de carga del archivo en formato ISO 8601 */
                         creadoEn: string;
                     }[];
@@ -26562,6 +26692,11 @@ export interface components {
                      * @example 1048576
                      */
                     tamanoBytes: number;
+                    /**
+                     * Format: uuid
+                     * @description UUID del reporte de terreno al que ya está vinculado el adjunto (si aplica)
+                     */
+                    reporteTerrenoId?: string | null;
                     /** @description Fecha y hora de carga del archivo en formato ISO 8601 */
                     creadoEn: string;
                 }[];
@@ -26597,6 +26732,11 @@ export interface components {
                  * @example 1048576
                  */
                 tamanoBytes: number;
+                /**
+                 * Format: uuid
+                 * @description UUID del reporte de terreno al que ya está vinculado el adjunto (si aplica)
+                 */
+                reporteTerrenoId?: string | null;
                 /** @description Fecha y hora de carga del archivo en formato ISO 8601 */
                 creadoEn: string;
             }[];
@@ -27093,6 +27233,11 @@ export interface components {
                          * @example 1048576
                          */
                         tamanoBytes: number;
+                        /**
+                         * Format: uuid
+                         * @description UUID del reporte de terreno al que ya está vinculado el adjunto (si aplica)
+                         */
+                        reporteTerrenoId?: string | null;
                         /** @description Fecha y hora de carga del archivo en formato ISO 8601 */
                         creadoEn: string;
                     }[];
@@ -27128,6 +27273,11 @@ export interface components {
                      * @example 1048576
                      */
                     tamanoBytes: number;
+                    /**
+                     * Format: uuid
+                     * @description UUID del reporte de terreno al que ya está vinculado el adjunto (si aplica)
+                     */
+                    reporteTerrenoId?: string | null;
                     /** @description Fecha y hora de carga del archivo en formato ISO 8601 */
                     creadoEn: string;
                 }[];
@@ -29111,6 +29261,18 @@ export interface components {
             eventoAtpId?: string;
             /** @description Filtrar eventos marcados como compromiso COGRID */
             esCompromisoCogrid?: boolean | null;
+            /**
+             * @description Campo de ordenamiento de eventos preventivos
+             * @example creadoEn
+             * @enum {string}
+             */
+            ordenarPor?: "codigo" | "prioridad" | "estado" | "creadoEn";
+            /**
+             * @description Dirección de ordenamiento ('asc' | 'desc')
+             * @example desc
+             * @enum {string}
+             */
+            orden?: "asc" | "desc";
         };
         ListarEventosPrevencionResponse: {
             /** @example Eventos de prevención obtenidos exitosamente. */

@@ -24,6 +24,8 @@ describe('TerrenoMisionesPendientes — Sección Destacada de Despachos Pendient
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Central',
         permisos: [],
@@ -69,6 +71,8 @@ describe('TerrenoMisionesPendientes — Sección Destacada de Despachos Pendient
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Central',
         permisos: [],
@@ -143,6 +147,8 @@ describe('TerrenoMisionesPendientes — Sección Destacada de Despachos Pendient
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Central',
         permisos: [],
@@ -195,6 +201,8 @@ describe('TerrenoMisionesPendientes — Sección Destacada de Despachos Pendient
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Central',
         permisos: [],
@@ -246,6 +254,99 @@ describe('TerrenoMisionesPendientes — Sección Destacada de Despachos Pendient
       cuadrillaId: undefined,
     });
     expect(llamada).not.toHaveProperty('tipoMision');
+  });
+
+  it('muestra mensaje de sin asignación operativa cuando estadoAsignacion es SIN_ASIGNACION', async () => {
+    vi.spyOn(authContext, 'useAuth').mockReturnValue({
+      usuario: {
+        id: 'usr-sin-unidad',
+        rut: '12.345.678-9',
+        nombre: 'Operador Sin Unidad',
+        email: 'sinunidad@valdivia.cl',
+        rolId: 'rol-1',
+        rolNombre: 'Patrulla Verificadora',
+        rolCodigo: 'PATRULLA_VERIFICADORA',
+        rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
+        cuadranteId: 'del-1',
+        cuadranteNombre: 'Central',
+        permisos: [],
+        unidadId: null,
+        unidadNombre: null,
+        unidadActiva: false,
+      },
+      token: 'jwt',
+      cargando: false,
+      autenticado: true,
+      esPatrulla: true,
+      esCuadrilla: false,
+      unidadActiva: false,
+      tieneUnidadAsignada: false,
+      estadoAsignacion: 'SIN_ASIGNACION',
+      tienePermiso: vi.fn().mockReturnValue(true),
+      tieneAlgunPermiso: vi.fn().mockReturnValue(true),
+      login: vi.fn(),
+      logout: vi.fn(),
+      recargarSesion: vi.fn(),
+    });
+
+    render(<TerrenoMisionesPendientes />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Sin asignación operativa\. Comunícate con el Centro de Mando\./i)
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByText(/Unidad inactiva en modo de solo lectura\./i)
+    ).not.toBeInTheDocument();
+  });
+
+  it('muestra mensaje de unidad inactiva cuando estadoAsignacion es DESACTIVADA', async () => {
+    vi.spyOn(authContext, 'useAuth').mockReturnValue({
+      usuario: {
+        id: 'usr-desactivada',
+        rut: '12.345.678-9',
+        nombre: 'Operador Inactivo',
+        email: 'inactivo@valdivia.cl',
+        rolId: 'rol-1',
+        rolNombre: 'Patrulla Verificadora',
+        rolCodigo: 'PATRULLA_VERIFICADORA',
+        rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
+        cuadranteId: 'del-1',
+        cuadranteNombre: 'Central',
+        permisos: [],
+        unidadId: 'pat-old',
+        unidadNombre: 'Móvil Retirado',
+        unidadActiva: false,
+      },
+      token: 'jwt',
+      cargando: false,
+      autenticado: true,
+      esPatrulla: true,
+      esCuadrilla: false,
+      unidadActiva: false,
+      tieneUnidadAsignada: true,
+      estadoAsignacion: 'DESACTIVADA',
+      tienePermiso: vi.fn().mockReturnValue(true),
+      tieneAlgunPermiso: vi.fn().mockReturnValue(true),
+      login: vi.fn(),
+      logout: vi.fn(),
+      recargarSesion: vi.fn(),
+    });
+
+    vi.spyOn(misionesService, 'sincronizarMisiones').mockResolvedValue([]);
+
+    render(<TerrenoMisionesPendientes />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Unidad inactiva en modo de solo lectura\./i)
+      ).toBeInTheDocument();
+    });
   });
 });
 

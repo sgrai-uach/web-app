@@ -4,16 +4,16 @@
 
 import type { components } from './api-generated';
 
-export const ROLES_TERRENO_PERMITIDOS = [
-  'PATRULLA_VERIFICADORA',
-  'DELEGADO_CUADRILLA',
-] as const;
+export const PERMISO_TERRENO_APP_ACCEDER = 'terreno:app:acceder';
 
-export type RolTerreno = (typeof ROLES_TERRENO_PERMITIDOS)[number];
-
-export function esRolTerrenoPermitido(rolCodigo?: string | null): boolean {
-  if (!rolCodigo) return false;
-  return ROLES_TERRENO_PERMITIDOS.includes(rolCodigo.toUpperCase() as RolTerreno);
+export function tieneAccesoAppTerreno(
+  usuario?: { puedeAccederTerreno?: boolean; permisos?: string[] } | null
+): boolean {
+  if (!usuario) return false;
+  return (
+    Boolean(usuario.puedeAccederTerreno) ||
+    (Array.isArray(usuario.permisos) && usuario.permisos.includes(PERMISO_TERRENO_APP_ACCEDER))
+  );
 }
 
 export type LoginRequest = components['schemas']['LoginRequest'];

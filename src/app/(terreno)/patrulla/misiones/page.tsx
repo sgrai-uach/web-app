@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/context/AuthContext';
 import { sincronizarMisiones } from '@/services/misionesService';
 import { UnidadInactivaBanner } from '@/components/common/UnidadInactivaBanner';
-import { SinUnidadBanner } from '@/components/common/SinUnidadBanner';
 import { ordenarMisionesPorActualizacion } from '@/lib/utils/formatters';
 import {
   MisionFiltrosChips,
@@ -157,12 +156,7 @@ function PatrullaMisionesContenido() {
         />
       )}
 
-      {!tieneUnidadAsignada ? (
-        <SinUnidadBanner
-          tipoUnidad="patrulla"
-          nombreOperador={usuario?.nombre}
-        />
-      ) : !unidadActiva ? (
+      {tieneUnidadAsignada && !unidadActiva ? (
         <UnidadInactivaBanner
           tipoUnidad="patrulla"
           nombreUnidad={usuario?.unidadNombre}

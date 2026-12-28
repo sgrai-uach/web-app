@@ -18,6 +18,29 @@ import { UNIFIED_LOGIN_PATH } from '@/proxy';
 import { esReturnUrlSeguro } from '@/lib/utils/jwtVerifyEdge';
 import styles from './LoginPage.module.css';
 
+function resolverRutaDestinoTerreno(urlRetorno: string | null | undefined): string {
+  if (!urlRetorno) return '/';
+  const esRaizTerreno =
+    urlRetorno === '/terreno' || urlRetorno.startsWith('/terreno?');
+  const esSubrutaTerreno = esReturnUrlSeguro(urlRetorno, '/terreno/');
+
+  if (
+    (esRaizTerreno && esReturnUrlSeguro(urlRetorno, '/terreno')) ||
+    (esSubrutaTerreno && !urlRetorno.startsWith('/terreno/login'))
+  ) {
+    const sinPrefijo = urlRetorno.replace(/^\/terreno/, '');
+    if (sinPrefijo.startsWith('//')) {
+      return '/';
+    }
+    if (!sinPrefijo || sinPrefijo.startsWith('?')) {
+      return `/${sinPrefijo}`;
+    }
+    return sinPrefijo;
+  }
+
+  return '/';
+}
+
 export default function LoginRedirectPage() {
   const router = useRouter();
   const { autenticado, usuario, cargando, login } = useAuth();
@@ -44,21 +67,15 @@ export default function LoginRedirectPage() {
     if (cargando) return;
 
     if (autenticado && usuario) {
-      if (usuario.rolCodigo === 'PATRULLA_VERIFICADORA') {
-        router.push('/patrulla/misiones');
-        return;
-      }
-      if (usuario.rolCodigo === 'DELEGADO_CUADRILLA') {
-        router.push('/cuadrilla/misiones');
-        return;
-      }
+      router.push(resolverRutaDestinoTerreno(returnUrl));
+      return;
     }
 
     if (!esEntornoStandaloneTerreno) {
       const destino = `${UNIFIED_LOGIN_PATH}?returnUrl=${encodeURIComponent('/terreno')}`;
       router.push(destino);
     }
-  }, [autenticado, usuario, cargando, router, esEntornoStandaloneTerreno]);
+  }, [autenticado, usuario, cargando, router, esEntornoStandaloneTerreno, returnUrl]);
 
   const handleIdentificadorBlur = () => {
     const trimmed = identificador.trim();
@@ -96,21 +113,8 @@ export default function LoginRedirectPage() {
 
     setProcesando(true);
     try {
-      const perfil = await login({ identificador: identificadorFinal, password });
-      if (
-        returnUrl &&
-        esReturnUrlSeguro(returnUrl, '/terreno/') &&
-        !returnUrl.startsWith('/terreno/login')
-      ) {
-        const rutaInterna = returnUrl.replace(/^\/terreno/, '') || '/';
-        router.push(rutaInterna);
-      } else if (perfil.rolCodigo === 'PATRULLA_VERIFICADORA') {
-        router.push('/patrulla/misiones');
-      } else if (perfil.rolCodigo === 'DELEGADO_CUADRILLA') {
-        router.push('/cuadrilla/misiones');
-      } else {
-        router.push('/');
-      }
+      await login({ identificador: identificadorFinal, password });
+      router.push(resolverRutaDestinoTerreno(returnUrl));
     } catch (err: unknown) {
       const msg =
         err instanceof Error
