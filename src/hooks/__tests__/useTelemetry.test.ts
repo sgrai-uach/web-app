@@ -54,6 +54,8 @@ describe('useTelemetry Hook (HU-70)', () => {
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: null,
         cuadranteNombre: null,
         permisos: [],

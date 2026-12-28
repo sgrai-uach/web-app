@@ -29,7 +29,13 @@ export async function registrarPatrullaEnHistorial(
   }
 
   const clave = `${HISTORIAL_CATALOGO_PREFIJO}${usuario.id}`;
-  const esCuadrilla = usuario.rolCodigo?.toUpperCase() === 'DELEGADO_CUADRILLA';
+  const permisos = usuario.permisos || [];
+  const esCuadrilla =
+    usuario.unidadTipo === 'CUADRILLA' ||
+    (usuario.unidadTipo !== 'PATRULLA' &&
+      permisos.some((p) =>
+        ['misiones:terreno:ejecutar', 'terreno:cuadrilla:asignable', 'terreno:cuadrilla:delegable'].includes(p)
+      ));
   const tipoUnidad = esCuadrilla ? 'CUADRILLA' : 'PATRULLA';
   const ahora = new Date().toISOString();
 

@@ -18,21 +18,26 @@ import { UNIFIED_LOGIN_PATH } from '@/proxy';
 import { esReturnUrlSeguro } from '@/lib/utils/jwtVerifyEdge';
 import styles from './LoginPage.module.css';
 
-const ROLES_TERRENO_LOGIN = new Set([
-  'PATRULLA_VERIFICADORA',
-  'PATRULLA',
-  'DELEGADO_CUADRILLA',
-  'CUADRILLA',
-]);
+function resolverRutaDestinoTerreno(urlRetorno: string | null | undefined): string {
+  if (!urlRetorno) return '/';
+  const esRaizTerreno =
+    urlRetorno === '/terreno' || urlRetorno.startsWith('/terreno?');
+  const esSubrutaTerreno = esReturnUrlSeguro(urlRetorno, '/terreno/');
 
-function resolverRutaDestinoTerreno(returnUrl?: string | null): string {
   if (
-    returnUrl &&
-    !returnUrl.startsWith('/terreno/login') &&
-    (returnUrl === '/terreno' || esReturnUrlSeguro(returnUrl, '/terreno/'))
+    (esRaizTerreno && esReturnUrlSeguro(urlRetorno, '/terreno')) ||
+    (esSubrutaTerreno && !urlRetorno.startsWith('/terreno/login'))
   ) {
-    return returnUrl.replace(/^\/terreno/, '') || '/';
+    const sinPrefijo = urlRetorno.replace(/^\/terreno/, '');
+    if (sinPrefijo.startsWith('//')) {
+      return '/';
+    }
+    if (!sinPrefijo || sinPrefijo.startsWith('?')) {
+      return `/${sinPrefijo}`;
+    }
+    return sinPrefijo;
   }
+
   return '/';
 }
 
@@ -62,11 +67,8 @@ export default function LoginRedirectPage() {
     if (cargando) return;
 
     if (autenticado && usuario) {
-      const rol = (usuario.rolCodigo || '').trim().toUpperCase();
-      if (ROLES_TERRENO_LOGIN.has(rol)) {
-        router.push(resolverRutaDestinoTerreno(returnUrl));
-        return;
-      }
+      router.push(resolverRutaDestinoTerreno(returnUrl));
+      return;
     }
 
     if (!esEntornoStandaloneTerreno) {

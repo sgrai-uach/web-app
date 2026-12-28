@@ -36,6 +36,8 @@ describe('PatrullaMisionesPage — Modo Histórico y Filtro por Patrulla (H85 / 
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Valdivia Sur',
         permisos: [],
@@ -84,6 +86,8 @@ describe('PatrullaMisionesPage — Modo Histórico y Filtro por Patrulla (H85 / 
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Valdivia Sur',
         permisos: ['misiones:terreno:verificar'],
@@ -129,6 +133,8 @@ describe('PatrullaMisionesPage — Modo Histórico y Filtro por Patrulla (H85 / 
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Valdivia Sur',
         permisos: ['misiones:terreno:verificar'],
@@ -199,7 +205,7 @@ describe('PatrullaMisionesPage — Modo Histórico y Filtro por Patrulla (H85 / 
     });
   });
 
-  it('muestra el banner SinUnidadBanner cuando el funcionario no tiene patrulla asignada (SIN_ASIGNACION)', async () => {
+  it('no muestra el banner superior SinUnidadBanner cuando el funcionario no tiene patrulla asignada (SIN_ASIGNACION)', async () => {
     vi.mocked(AuthContextModule.useAuth).mockReturnValue({
       usuario: {
         id: 'u-pat-2',
@@ -210,6 +216,8 @@ describe('PatrullaMisionesPage — Modo Histórico y Filtro por Patrulla (H85 / 
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Valdivia Sur',
         permisos: [],
@@ -233,8 +241,14 @@ describe('PatrullaMisionesPage — Modo Histórico y Filtro por Patrulla (H85 / 
 
     render(<PatrullaMisionesPage />);
 
-    expect(screen.getByText(/Sin Patrulla Asignada — Mario Patrullero/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Sin Patrulla Asignada/i)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^misiones$/i })).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/El funcionario no posee una patrulla asignada\. Solicite su asignación en el Centro de Mando\./i)
+      ).toBeInTheDocument();
+    });
   });
 
   it('sincroniza misiones sin renderizar el banner obsoleto NuevaMisionBanner (H35)', async () => {
@@ -248,6 +262,8 @@ describe('PatrullaMisionesPage — Modo Histórico y Filtro por Patrulla (H85 / 
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Valdivia Sur',
         permisos: [],
@@ -309,6 +325,8 @@ describe('PatrullaMisionesPage — Modo Histórico y Filtro por Patrulla (H85 / 
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-1',
         cuadranteNombre: 'Valdivia Sur',
         permisos: ['misiones:terreno:verificar'],

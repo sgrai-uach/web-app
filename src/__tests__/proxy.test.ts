@@ -76,10 +76,12 @@ describe('proxy middleware (sgrai-pwa)', () => {
     expect(res.cookies.get(AUTH_COOKIE_NAME)?.value).toBe('');
   });
 
-  it('redirige a /terreno/login?motivo=rol_no_terreno sin borrar cookie cuando accede un rol de oficina a /terreno', async () => {
+  it('redirige a /terreno/login?motivo=sin_permiso_terreno sin borrar cookie cuando accede un usuario sin permiso a /terreno', async () => {
     const adminToken = crearJwtMock({
       sub: 'u-adm',
       rolCodigo: 'ADMIN',
+      puedeAccederTerreno: false,
+      soloTerreno: false,
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
     const req = new NextRequest('https://sgrai.inf.uach.cl/terreno', {
@@ -89,18 +91,20 @@ describe('proxy middleware (sgrai-pwa)', () => {
     const res = await proxy(req);
     expect(res.status).toBe(307);
     expect(res.headers.get('location')).toBe(
-      'https://sgrai.inf.uach.cl/terreno/login?motivo=rol_no_terreno&returnUrl=%2Fterreno'
+      'https://sgrai.inf.uach.cl/terreno/login?motivo=sin_permiso_terreno&returnUrl=%2Fterreno'
     );
     expect(res.headers.get('set-cookie')).toBeNull();
   });
 
-  it('permite renderizar /terreno/login (200) sin borrar cookie cuando hay sesión vigente de rol de oficina', async () => {
+  it('permite renderizar /terreno/login (200) sin borrar cookie cuando hay sesión vigente sin permiso de terreno', async () => {
     const adminToken = crearJwtMock({
       sub: 'u-adm',
       rolCodigo: 'ADMIN',
+      puedeAccederTerreno: false,
+      soloTerreno: false,
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
-    const req = new NextRequest('https://sgrai.inf.uach.cl/terreno/login?motivo=rol_no_terreno', {
+    const req = new NextRequest('https://sgrai.inf.uach.cl/terreno/login?motivo=sin_permiso_terreno', {
       headers: { cookie: `${AUTH_COOKIE_NAME}=${adminToken}` },
     });
 
@@ -109,10 +113,12 @@ describe('proxy middleware (sgrai-pwa)', () => {
     expect(res.headers.get('set-cookie')).toBeNull();
   });
 
-  it('permite acceso (200) a /terreno y redirige /terreno/login -> /terreno con JWT vigente de PATRULLA_VERIFICADORA', async () => {
+  it('permite acceso (200) a /terreno y redirige /terreno/login -> /terreno con JWT vigente autorizado (patrulla o brigadista/custom)', async () => {
     const patrullaToken = crearJwtMock({
       sub: 'u-pat',
-      rolCodigo: 'PATRULLA_VERIFICADORA',
+      rolCodigo: 'BRIGADISTA',
+      puedeAccederTerreno: true,
+      soloTerreno: true,
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
 

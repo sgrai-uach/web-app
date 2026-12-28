@@ -116,6 +116,8 @@ describe('PatrullaMisionDetailPage — Informe Técnico de Verificación y Cierr
         rolNombre: 'Patrulla Verificadora',
         rolCodigo: 'PATRULLA_VERIFICADORA',
         rolEsGlobal: false,
+        puedeAccederTerreno: true,
+        soloTerreno: true,
         cuadranteId: 'del-01',
         cuadranteNombre: 'Centro',
         unidadId: 'f1000000-0000-4000-8000-000000000001',

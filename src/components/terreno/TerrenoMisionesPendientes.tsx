@@ -17,7 +17,7 @@ import type { MisionLocal } from '@/types/offline';
 import styles from './TerrenoMisionesPendientes.module.css';
 
 export function TerrenoMisionesPendientes() {
-  const { usuario, esCuadrilla, unidadActiva, tieneUnidadAsignada } = useAuth();
+  const { usuario, esCuadrilla, unidadActiva, tieneUnidadAsignada, estadoAsignacion } = useAuth();
   const [misionesPendientes, setMisionesPendientes] = useState<MisionLocal[]>([]);
   const [cargando, setCargando] = useState<boolean>(true);
 
@@ -98,9 +98,11 @@ export function TerrenoMisionesPendientes() {
         <div className={styles.emptyCard}>
           <CheckCircle size={18} color="var(--color-success, #2E7D32)" aria-hidden="true" />
           <span>
-            {!unidadActiva
-              ? 'Unidad inactiva en modo de solo lectura.'
-              : 'Sin despachos pendientes por confirmar.'}
+            {!tieneUnidadAsignada || estadoAsignacion === 'SIN_ASIGNACION'
+              ? 'Sin asignación operativa. Comunícate con el Centro de Mando.'
+              : estadoAsignacion === 'DESACTIVADA' || !unidadActiva
+                ? 'Unidad inactiva en modo de solo lectura.'
+                : 'Sin despachos pendientes por confirmar.'}
           </span>
         </div>
       </div>

@@ -91,6 +91,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   const {
     usuario,
     esCuadrilla,
+    esLiderUnidad,
     unidadActiva,
     tieneUnidadAsignada,
     estadoAsignacion,
@@ -300,6 +301,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   const mostrarBotonLlegada = Boolean(
     unidadActiva &&
       esCuadrilla &&
+      esLiderUnidad !== false &&
       tienePermisoEjecutar &&
       esEnCurso &&
       !tieneLlegadaRegistrada &&
@@ -344,6 +346,7 @@ export default function CuadrillaMisionDetailPage({ params }: PageProps) {
   const puedeEjecutarCierre = Boolean(
     unidadActiva &&
       esCuadrilla &&
+      esLiderUnidad !== false &&
       tienePermisoEjecutar &&
       esMisionActiva &&
       !esIncidenteCerrado

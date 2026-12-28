@@ -9,13 +9,13 @@ import {
 import {
   removeAuthCookie,
 } from '@/lib/utils/cookieUtils';
-import type {
-  LoginRequest,
-  UsuarioPerfilSesion,
-  UsuarioActivoDetalle,
-  EstadoAsignacionUnidad,
+import {
+  tieneAccesoAppTerreno,
+  type LoginRequest,
+  type UsuarioPerfilSesion,
+  type UsuarioActivoDetalle,
+  type EstadoAsignacionUnidad,
 } from '@/types/seguridad';
-import { esRolTerrenoPermitido } from '@/types/seguridad';
 import {
   purgarAlmacenamientoSensiblePwa,
   resetUnauthorizedSessionState,
@@ -75,6 +75,7 @@ export interface AuthContextValue {
   autenticado: boolean;
   esPatrulla: boolean;
   esCuadrilla: boolean;
+  esLiderUnidad?: boolean;
   unidadActiva: boolean;
   tieneUnidadAsignada: boolean;
   estadoAsignacion: EstadoAsignacionUnidad;
@@ -118,8 +119,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         permisos: Array.isArray(detalle.permisos)
           ? detalle.permisos
           : (detalle.rol as unknown as { permisos?: string[] } | undefined)?.permisos || [],
+        puedeAccederTerreno: Boolean(detalle.puedeAccederTerreno),
+        soloTerreno: Boolean(detalle.soloTerreno),
+        unidadTipo: detalle.unidadTipo ?? null,
         unidadId: detalle.unidadId ?? null,
         unidadNombre: detalle.unidadNombre ?? null,
+        esLiderUnidad: detalle.esLiderUnidad,
         unidadActiva:
           detalle.unidadActiva !== undefined
             ? detalle.unidadActiva
@@ -148,7 +153,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      if (!esRolTerrenoPermitido(perfil.rolCodigo)) {
+      if (!tieneAccesoAppTerreno(perfil)) {
         // No eliminar la cookie sgrai_auth_token para preservar la sesión activa en sgrai-web (/gestion)
         setUsuario(null);
         setToken(null);
@@ -161,7 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 pathnameActual.startsWith('/terreno') ? pathnameActual : '/terreno'
               );
               const loginUrl = new URL(
-                `/terreno/login?motivo=rol_no_terreno&returnUrl=${returnUrl}`,
+                `/terreno/login?motivo=sin_permiso_terreno&returnUrl=${returnUrl}`,
                 window.location.origin
               ).toString();
               window.location.assign(loginUrl);
@@ -192,7 +197,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(null);
       } else {
         const perfilRespaldo = leerPerfilGuardado();
-        if (perfilRespaldo && esRolTerrenoPermitido(perfilRespaldo.rolCodigo)) {
+        if (perfilRespaldo && tieneAccesoAppTerreno(perfilRespaldo)) {
           setToken(null);
           setUsuario(perfilRespaldo);
         } else {
@@ -220,11 +225,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const respuesta = await loginUsuario(credenciales);
 
-        // Validación estricta de perfil de terreno
-        if (!esRolTerrenoPermitido(respuesta.usuario.rolCodigo)) {
+        // Validación estricta por permiso de acceso a terreno
+        if (!tieneAccesoAppTerreno(respuesta.usuario)) {
           throw new SeguridadServiceError(
             403,
-            'Acceso restringido: Esta aplicación móvil está reservada exclusivamente para Patrulla Verificadora y Delegado de Cuadrilla. Para otros roles, acceda a través del portal web institucional.'
+            'Acceso restringido: Su rol no posee el permiso requerido para ingresar a la aplicación móvil de terreno.'
           );
         }
 
@@ -283,9 +288,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const rolCodigoActual = usuario?.rolCodigo?.toUpperCase() || '';
-  const esPatrulla = rolCodigoActual === 'PATRULLA_VERIFICADORA';
-  const esCuadrilla = rolCodigoActual === 'DELEGADO_CUADRILLA';
+  const permisosActuales = usuario?.permisos || [];
+  const esPatrulla =
+    usuario?.unidadTipo === 'PATRULLA' ||
+    (usuario?.unidadTipo !== 'CUADRILLA' &&
+      (permisosActuales.includes('misiones:terreno:verificar') ||
+        permisosActuales.includes('terreno:patrulla:asignable')));
+  const esCuadrilla =
+    usuario?.unidadTipo === 'CUADRILLA' ||
+    (usuario?.unidadTipo !== 'PATRULLA' &&
+      (permisosActuales.includes('misiones:terreno:ejecutar') ||
+        permisosActuales.includes('terreno:cuadrilla:asignable') ||
+        permisosActuales.includes('terreno:cuadrilla:delegable')));
   const tieneUnidadAsignada = Boolean(usuario?.unidadId || usuario?.unidadNombre);
   const unidadActiva = tieneUnidadAsignada && usuario?.unidadActiva === true;
   const estadoAsignacion: EstadoAsignacionUnidad = !tieneUnidadAsignada
@@ -299,19 +313,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (permiso: string): boolean => {
       if (!usuario) return false;
       const listaPermisos = usuario.permisos || [];
-      if (listaPermisos.includes('*') || listaPermisos.includes(permiso)) {
-        return true;
-      }
-      // Fallback por rol canónico de terreno solo para prefijos de ruta propios
-      if (esPatrulla && permiso.startsWith('patrulla:')) {
-        return true;
-      }
-      if (esCuadrilla && permiso.startsWith('cuadrilla:')) {
-        return true;
-      }
-      return false;
+      return listaPermisos.includes('*') || listaPermisos.includes(permiso);
     },
-    [usuario, esPatrulla, esCuadrilla]
+    [usuario]
   );
 
   const tieneAlgunPermiso = useCallback(
@@ -355,6 +359,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         autenticado,
         esPatrulla,
         esCuadrilla,
+        esLiderUnidad: usuario?.esLiderUnidad,
         unidadActiva,
         tieneUnidadAsignada,
         estadoAsignacion,
