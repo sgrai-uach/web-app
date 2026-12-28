@@ -19,6 +19,7 @@ import {
 import {
   purgarAlmacenamientoSensiblePwa,
   resetUnauthorizedSessionState,
+  suppressUnauthorizedSession,
 } from '@/lib/api/client';
 import { limpiarAlmacenamientoOffline } from '@/services/offlineQueue';
 import { registrarPatrullaEnHistorial } from '@/services/perfilTerrenoService';
@@ -252,6 +253,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    suppressUnauthorizedSession();
     desconectarSocket();
     desconectarSocketTerreno();
     try {

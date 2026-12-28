@@ -6,6 +6,7 @@ import * as seguridadService from '@/services/seguridadService';
 import * as cookieUtils from '@/lib/utils/cookieUtils';
 import * as socketClient from '@/lib/socket/socketClient';
 import * as terrenoSocket from '@/lib/socket/terrenoSocket';
+import * as apiClientModule from '@/lib/api/client';
 
 vi.mock('@/services/seguridadService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/seguridadService')>();
@@ -424,12 +425,16 @@ describe('AuthContext (Control de Sesión y RBAC de Terreno)', () => {
       await result.current.recargarSesion();
     });
 
+    const suppressSpy = vi.spyOn(apiClientModule, 'suppressUnauthorizedSession');
+
     await act(async () => {
       await result.current.logout();
     });
 
+    expect(suppressSpy).toHaveBeenCalledTimes(1);
     expect(socketClient.desconectarSocket).toHaveBeenCalledTimes(1);
     expect(terrenoSocket.desconectarSocketTerreno).toHaveBeenCalledTimes(1);
     expect(cookieUtils.removeAuthCookie).toHaveBeenCalled();
+    suppressSpy.mockRestore();
   });
 });
