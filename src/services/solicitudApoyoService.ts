@@ -195,7 +195,7 @@ function extraerMensajeErrorApi(errObj: unknown, status: number): string {
     return 'La misión solicitada no fue encontrada en el servidor.';
   }
   if (status === 409) {
-    return 'La misión debe estar en estado EN_CURSO para solicitar apoyo adicional.';
+    return 'La misión debe estar en estado En curso para solicitar apoyo adicional.';
   }
   return 'No fue posible enviar la solicitud de apoyo adicional.';
 }

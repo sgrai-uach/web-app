@@ -372,5 +372,42 @@ describe('Validaciones y cálculo de prioridad en terreno (H38)', () => {
       ]);
     });
   });
+
+  it('no expone enums en mayúsculas en factores gatillantes ni mensajes de validación', () => {
+    const resCritica = calcularPrioridadSugerida({
+      ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+      familias: [
+        {
+          ...(VALORES_INICIALES_EVALUACION_PRIORIDAD.familias?.[0] ?? {
+            id: 'fam-1',
+            referencia: 'Familia 1',
+            cantidadNinos: 0,
+            cantidadAdultosMayores: 0,
+            personasDiscapacitadas: 0,
+            mascotasAfectadas: 0,
+            integrantes: [],
+          }),
+          nucleoFamiliarTotal: 2,
+          personasElectrodependientes: 1,
+          nivelCompromisoVivienda: 'GRAVE_INHABITABLE',
+        },
+      ],
+    });
+    const textoFactores = resCritica.factoresGatillantes.join(' | ');
+    expect(textoFactores).toContain('Prioridad Crítica directa');
+    expect(textoFactores).toContain('Compromiso de vivienda Grave / Inhabitable');
+    expect(textoFactores).not.toMatch(/\b(CRÍTICA|GRAVE|INHABITABLE|MODERADO|LEVE)\b/);
+
+    const parseInvalido = asignarPrioridadSchema.safeParse({
+      ...VALORES_INICIALES_EVALUACION_PRIORIDAD,
+      prioridad: 'INVALIDA',
+      prioridadSugerida: 'BAJA',
+    });
+    expect(parseInvalido.success).toBe(false);
+    if (!parseInvalido.success) {
+      const msg = parseInvalido.error.issues.map((i) => i.message).join(' ');
+      expect(msg).not.toMatch(/\b(BAJA|MEDIA|ALTA|CRITICA)\b/);
+    }
+  });
 });
 
