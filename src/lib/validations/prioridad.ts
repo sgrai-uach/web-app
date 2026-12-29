@@ -655,7 +655,7 @@ export const evaluacionTerrenoSchema = evaluacionTerrenoBaseSchema.superRefine(
 export const asignarPrioridadSchema = evaluacionTerrenoBaseSchema
   .extend({
     prioridad: z.enum(PRIORIDADES_CANONICAS, {
-      message: 'Seleccione un nivel de prioridad canónico válido (BAJA, MEDIA, ALTA o CRITICA).',
+      message: 'Seleccione un nivel de prioridad canónico válido (Baja, Media, Alta o Crítica).',
     }),
     prioridadSugerida: z.enum(PRIORIDADES_CANONICAS, {
       message: 'La prioridad sugerida debe ser un nivel canónico válido.',
@@ -805,7 +805,7 @@ export function calcularPrioridadSugerida(
     puntajeTotal += ptsElectro;
     forzarCritica = true;
     factoresGatillantes.push(
-      `Pacientes electrodependientes en riesgo vital: ${evaluacion.personasElectrodependientes} (+${ptsElectro} pts — Prioridad CRÍTICA directa)`
+      `Pacientes electrodependientes en riesgo vital: ${evaluacion.personasElectrodependientes} (+${ptsElectro} pts — Prioridad Crítica directa)`
     );
   }
 
@@ -827,13 +827,13 @@ export function calcularPrioridadSugerida(
   // 7. Nivel de compromiso habitacional y cantidad de viviendas
   if (evaluacion.nivelCompromisoVivienda === 'GRAVE_INHABITABLE') {
     puntajeTotal += 45;
-    factoresGatillantes.push('Compromiso de vivienda GRAVE / INHABITABLE (+45 pts)');
+    factoresGatillantes.push('Compromiso de vivienda Grave / Inhabitable (+45 pts)');
   } else if (evaluacion.nivelCompromisoVivienda === 'MODERADO') {
     puntajeTotal += 22;
-    factoresGatillantes.push('Compromiso de vivienda MODERADO (+22 pts)');
+    factoresGatillantes.push('Compromiso de vivienda Moderado (+22 pts)');
   } else if (evaluacion.nivelCompromisoVivienda === 'LEVE') {
     puntajeTotal += 8;
-    factoresGatillantes.push('Compromiso de vivienda LEVE (+8 pts)');
+    factoresGatillantes.push('Compromiso de vivienda Leve (+8 pts)');
   }
 
   if (evaluacion.viviendasAfectadas >= 6) {

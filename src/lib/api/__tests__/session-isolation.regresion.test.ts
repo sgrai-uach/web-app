@@ -7,6 +7,7 @@ import { proxy } from '@/proxy';
 import {
   handleUnauthorizedSession,
   resetUnauthorizedSessionState,
+  suppressUnauthorizedSession,
 } from '@/lib/api/client';
 
 const TEST_JWT_SECRET = 'secreto-prueba-pwa-minimo-32-caracteres-123456';
@@ -127,5 +128,31 @@ describe('Regresión Aislamiento de Cookies, Proxy y JWT en sgrai-pwa', () => {
     resetUnauthorizedSessionState();
     handleUnauthorizedSession();
     expect(assignSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('suppressUnauthorizedSession impide redirección a sesion_expirada ante 401 durante logout intencional', () => {
+    resetUnauthorizedSessionState();
+    const assignSpy = vi.fn();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        ...window.location,
+        pathname: '/terreno/perfil',
+        search: '',
+        origin: 'http://localhost:3000',
+        assign: assignSpy,
+      },
+    });
+
+    suppressUnauthorizedSession();
+    handleUnauthorizedSession();
+    expect(assignSpy).not.toHaveBeenCalled();
+
+    resetUnauthorizedSessionState();
+    handleUnauthorizedSession();
+    expect(assignSpy).toHaveBeenCalledTimes(1);
+    expect(assignSpy).toHaveBeenCalledWith(
+      expect.stringContaining('motivo=sesion_expirada')
+    );
   });
 });

@@ -329,7 +329,7 @@ describe('useTelemetry Hook (HU-70)', () => {
     );
 
     expect(result.current.estado).toBe('ERROR_GPS');
-    expect(result.current.error).toContain('WGS84');
+    expect(result.current.error).toContain('fuera de rango');
     expect(mockSocket.emit).not.toHaveBeenCalled();
 
     // Segunda lectura válida en WGS84 pero con heading/accuracy/speed inválidos del sensor móvil

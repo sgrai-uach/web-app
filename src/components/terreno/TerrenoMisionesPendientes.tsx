@@ -6,6 +6,7 @@ import { ChevronRight, CheckCircle, Clock } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { sincronizarMisiones } from '@/services/misionesService';
 import { Chip } from '@/components/ui/Chip';
+import { obtenerVarianteChipPrioridad } from '@/lib/utils/chipVariants';
 import {
   esMisionDePrevencion,
   formatearPrioridad,
@@ -122,14 +123,6 @@ export function TerrenoMisionesPendientes() {
 
       <div className={styles.misionesList}>
         {misionesPendientes.map((mision) => {
-          const normPrioridad = mision.prioridad?.toUpperCase() || '';
-          let prioridadClase = styles.priorityNeutro;
-          if (normPrioridad === 'CRITICA') {
-            prioridadClase = styles.priorityCritica;
-          } else if (normPrioridad === 'ALTA') {
-            prioridadClase = styles.priorityAlta;
-          }
-
           return (
             <Link
               key={mision.id}
@@ -140,9 +133,12 @@ export function TerrenoMisionesPendientes() {
               <div className={styles.cardMainInfo}>
                 <div className={styles.metaRow}>
                   <span className={styles.code}>{mision.codigoIncidente}</span>
-                  <span className={`${styles.priorityChip} ${prioridadClase}`}>
+                  <Chip
+                    variant={obtenerVarianteChipPrioridad(mision.prioridad)}
+                    size="sm"
+                  >
                     {formatearPrioridad(mision.prioridad)}
-                  </span>
+                  </Chip>
                   {esMisionDePrevencion(mision) && (
                     <Chip variant="teal" size="sm">
                       Prevención

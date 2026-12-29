@@ -181,4 +181,22 @@ describe('Validaciones de informe técnico de verificación y cierre (H39)', () 
 
     expect(sinEstado.success).toBe(false);
   });
+
+  it('no expone enums crudos en el mensaje de validación de dictamen', () => {
+    const parsed = crearReporteVerificacionSchema.safeParse({
+      ...VALORES_INICIALES_REPORTE_VERIFICACION,
+      dictamen: 'INVALIDO',
+      resumen_tecnico: 'Diagnóstico técnico válido de terreno.',
+      estado_terreno: 'ESTABLE',
+      personas_afectadas: 0,
+    });
+
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      const msg = parsed.error.issues.map((i) => i.message).join(' ');
+      expect(msg).toContain('Requiere cuadrilla o No abordable');
+      expect(msg).not.toContain('REQUIERE_CUADRILLA');
+      expect(msg).not.toContain('NO_ABORDABLE');
+    }
+  });
 });

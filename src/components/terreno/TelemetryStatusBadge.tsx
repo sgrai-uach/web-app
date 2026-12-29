@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AlertTriangle, AlertCircle, LocateFixed, LocateOff } from 'lucide-react';
+import { Chip, type ChipVariant } from '@/components/ui/Chip';
 import type { TelemetriaEstado } from '@/types/telemetria';
 import styles from './TelemetryStatusBadge.module.css';
 
@@ -15,7 +16,7 @@ export interface TelemetryStatusBadgeProps {
 
 /**
  * Indicador visual sutil no intrusivo del estado de transmisión de telemetría GPS (HU-70).
- * Diseñado bajo Flat UI, esquinas rectas institucionales y ergonomía táctil mínima de 48px.
+ * Construido sobre <Chip size="md" /> para mantener altura idéntica con los chips vecinos.
  */
 export function TelemetryStatusBadge({
   estado,
@@ -29,23 +30,23 @@ export function TelemetryStatusBadge({
   }
 
   let label = 'GPS inactivo';
-  let statusClass = styles.inactivo;
+  let variant: ChipVariant = 'neutral';
   let Icon = LocateOff;
   let tooltip = 'Telemetría GPS inactiva.';
 
   if (estado === 'TRANSMITIENDO') {
     label = 'GPS activo';
-    statusClass = styles.transmitiendo;
+    variant = 'success';
     Icon = LocateFixed;
     tooltip = 'Transmitiendo coordenadas en tiempo real al Centro de Mando.';
   } else if (estado === 'SIN_PERMISO') {
     label = 'GPS sin permiso';
-    statusClass = styles.sinPermiso;
+    variant = 'warning';
     Icon = AlertTriangle;
     tooltip = 'Permiso de ubicación denegado en el navegador. Pulse para reintentar.';
   } else if (estado === 'ERROR_GPS') {
     label = 'Sin señal GPS';
-    statusClass = styles.errorGps;
+    variant = 'warning';
     Icon = AlertCircle;
     tooltip = 'Buscando señal satelital GPS... Pulse para reintentar.';
   }
@@ -54,33 +55,38 @@ export function TelemetryStatusBadge({
 
   if (esClickeable) {
     return (
-      <button
-        type="button"
-        className={`${styles.badge} ${statusClass} ${styles.clickable} ${className}`.trim()}
+      <Chip
+        variant={variant}
+        size="md"
+        dot
+        icon={<Icon size={13} aria-hidden="true" />}
+        onClick={onRetry}
+        touchTarget
         title={tooltip}
         aria-label={`${label}. ${tooltip}`}
-        onClick={onRetry}
+        className={className}
         style={style}
       >
-        <span className={styles.dot} aria-hidden="true" />
-        <Icon size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
-        <span className={styles.label}>{label}</span>
-      </button>
+        {label}
+      </Chip>
     );
   }
 
   return (
-    <div
-      className={`${styles.badge} ${statusClass} ${className}`.trim()}
+    <Chip
+      variant={variant}
+      size="md"
+      dot
+      dotPulse={estado === 'TRANSMITIENDO'}
+      icon={<Icon size={13} aria-hidden="true" />}
       title={tooltip}
       role="status"
       aria-live="polite"
+      className={className}
       style={style}
     >
-      <span className={styles.dot} aria-hidden="true" />
-      <Icon size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
-      <span className={styles.label}>{label}</span>
-    </div>
+      {label}
+    </Chip>
   );
 }
 

@@ -4,9 +4,15 @@ import { removeAuthCookie } from '@/lib/utils/cookieUtils';
 import { limpiarAlmacenamientoOffline } from '@/services/offlineQueue';
 
 let sesionExpiradaEnCurso = false;
+let cierreSesionIntencional = false;
+
+export function suppressUnauthorizedSession(): void {
+  cierreSesionIntencional = true;
+}
 
 export function resetUnauthorizedSessionState(): void {
   sesionExpiradaEnCurso = false;
+  cierreSesionIntencional = false;
 }
 
 export async function purgarAlmacenamientoSensiblePwa(): Promise<void> {
@@ -67,7 +73,13 @@ export function extractUserIdFromJwt(_token: string): string | null {
 }
 
 export function handleUnauthorizedSession() {
-  if (typeof window === 'undefined' || sesionExpiradaEnCurso) return;
+  if (
+    typeof window === 'undefined' ||
+    sesionExpiradaEnCurso ||
+    cierreSesionIntencional
+  ) {
+    return;
+  }
 
   const pathname = window.location.pathname;
   if (pathname.startsWith('/login') || pathname.startsWith('/terreno/login')) {

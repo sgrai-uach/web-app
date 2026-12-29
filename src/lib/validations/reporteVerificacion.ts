@@ -43,7 +43,7 @@ export const adjuntoReporteSchema = z.object({
 export const crearReporteVerificacionSchema = z
   .object({
     dictamen: z.enum(DICTAMENES_ATENCION, {
-      message: "Seleccione un dictamen válido ('REQUIERE_CUADRILLA' o 'NO_ABORDABLE').",
+      message: 'Seleccione un dictamen válido (Requiere cuadrilla o No abordable).',
     }),
     motivo_no_abordable: z
       .string()

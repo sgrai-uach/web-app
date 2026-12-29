@@ -4,65 +4,52 @@ import React from 'react';
 import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
 import Button from './Button';
 import type { ToastMessage } from './Toast';
+import styles from './ToastItem.module.css';
 
 interface ToastItemProps {
   toast: ToastMessage;
   onRemove: (id: string) => void;
 }
 
-const TYPE_BORDER_MAP: Record<string, string> = {
-  success: 'var(--color-accent-mint, #4FAE9B)',
-  error: 'var(--color-danger, #D32F2F)',
-  warning: 'var(--color-warning, #E65100)',
-  info: 'var(--color-primary-teal, #1B6F7D)',
+const TONE_CLASS_MAP: Record<string, string> = {
+  success: styles.toneSuccess,
+  error: styles.toneError,
+  warning: styles.toneWarning,
+  info: styles.toneInfo,
 };
 
 export default function ToastItem({ toast, onRemove }: ToastItemProps) {
-  const borderColor = TYPE_BORDER_MAP[toast.type] || 'var(--color-primary-teal, #1B6F7D)';
+  const toneClass = TONE_CLASS_MAP[toast.type] || styles.toneInfo;
 
   const renderIcon = () => {
     switch (toast.type) {
       case 'success':
-        return <CheckCircle2 size={20} color="var(--color-accent-mint, #4FAE9B)" />;
+        return <CheckCircle2 size={20} />;
       case 'error':
-        return <AlertCircle size={20} color="var(--color-danger, #D32F2F)" />;
+        return <AlertCircle size={20} />;
       case 'warning':
-        return <AlertTriangle size={20} color="var(--color-warning, #E65100)" />;
+        return <AlertTriangle size={20} />;
       case 'info':
       default:
-        return <Info size={20} color="var(--color-primary-teal, #1B6F7D)" />;
+        return <Info size={20} />;
     }
   };
 
   return (
     <div
       role="alert"
-      style={{
-        pointerEvents: 'auto',
-        backgroundColor: 'var(--color-white, #FFFFFF)',
-        color: 'var(--color-text-dark, #2B2B2B)',
-        borderLeft: `6px solid ${borderColor}`,
-        borderTop: '1px solid var(--border-color-neutral, #DFE3E8)',
-        borderRight: '1px solid var(--border-color-neutral, #DFE3E8)',
-        borderBottom: '1px solid var(--border-color-neutral, #DFE3E8)',
-        borderRadius: 0,
-        padding: '0.875rem 1rem',
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: '0.75rem',
-        boxShadow: 'var(--shadow-md)',
-      }}
+      className={`${styles.toast} ${toneClass}`}
     >
-      <div style={{ flexShrink: 0, marginTop: '2px' }}>
+      <div className={styles.icon}>
         {renderIcon()}
       </div>
-      <div style={{ flex: 1 }}>
+      <div className={styles.content}>
         {toast.title && (
-          <div style={{ fontWeight: 700, fontSize: '0.875rem', color: borderColor, marginBottom: '0.2rem' }}>
+          <div className={styles.title}>
             {toast.title}
           </div>
         )}
-        <div style={{ fontSize: '0.8125rem', lineHeight: '1.4', color: 'var(--color-text-dark, #2B2B2B)' }}>
+        <div className={styles.message}>
           {toast.message}
         </div>
       </div>
@@ -70,13 +57,9 @@ export default function ToastItem({ toast, onRemove }: ToastItemProps) {
         type="button"
         variant="ghost"
         size="sm"
+        className={styles.closeBtn}
         onClick={() => onRemove(toast.id)}
         aria-label="Cerrar notificación"
-        style={{
-          color: 'var(--color-charcoal, #3B3F45)',
-          minHeight: 'auto',
-          padding: '4px',
-        }}
       >
         <X size={18} />
       </Button>

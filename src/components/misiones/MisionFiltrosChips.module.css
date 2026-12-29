@@ -62,11 +62,22 @@
   font-size: 0.75rem;
   font-weight: 700;
   border-radius: 0;
-  background-color: var(--color-bg-light, #ECEFF3);
-  color: var(--color-text-dark, #2B2B2B);
+  background-color: var(--border-color-neutral, #DFE3E8);
+  color: var(--color-charcoal-dark, #24252A);
+  border: 1px solid var(--border-color-neutral-dark, #CCD2D9);
+  box-sizing: border-box;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.chip:hover:not(.chipActive) .badgeCount,
+.chip:active:not(.chipActive) .badgeCount {
+  background-color: var(--color-white, #FFFFFF);
+  border-color: var(--border-color-neutral-dark, #CCD2D9);
+  color: var(--color-primary-teal-dark, #1F4552);
 }
 
 .chipActive .badgeCount {
-  background-color: rgba(255, 255, 255, 0.25);
+  background-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.35);
   color: var(--color-white, #FFFFFF);
 }

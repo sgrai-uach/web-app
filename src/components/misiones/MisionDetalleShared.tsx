@@ -263,7 +263,7 @@ export function MisionEstadoActivoCard({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           {badgeExtra}
           {indicadorEstado}
-          <Chip variant="success" size="sm">
+          <Chip variant="success" size="md">
             Misión activa
           </Chip>
         </div>

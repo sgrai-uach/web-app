@@ -504,7 +504,7 @@ export async function enviarReporteVerificacionTerreno(
       throw new Error(
         humanizarTextoConEnums(
           errorBody.message ||
-            'La misión debe estar en estado EN_CURSO para enviar el informe técnico y cerrar la tarea.'
+            'La misión debe estar en estado En curso para enviar el informe técnico y cerrar la tarea.'
         )
       );
     }

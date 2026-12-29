@@ -128,10 +128,21 @@
   --z-toast: 9999;
 
   /* ==========================================================================
-     8. TRANSICIONES Y FOCO
+     8. MOVIMIENTO, TRANSICIONES Y FOCO (Motion System SGRAI)
      ========================================================================== */
-  --transition-fast: 150ms ease-in-out;
-  --transition-normal: 250ms ease-in-out;
+  --motion-duration-instant: 100ms;
+  --motion-duration-fast: 150ms;
+  --motion-duration-base: 200ms;
+  --motion-duration-panel: 240ms;
+  --motion-duration-pulse: 2000ms;
+  --motion-duration-shimmer: 1400ms;
+
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --transition-fast: var(--motion-duration-fast) var(--motion-ease-standard);
+  --transition-normal: var(--motion-duration-base) var(--motion-ease-standard);
   --focus-ring: 2px solid var(--color-primary-teal);
   --focus-ring-offset: 2px;
 

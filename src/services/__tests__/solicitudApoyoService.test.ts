@@ -306,4 +306,26 @@ describe('solicitudApoyoService (HU-44)', () => {
 
     expect(offlineQueue.encolarAccionOutbox).toHaveBeenCalledTimes(2);
   });
+
+  it('no expone el enum crudo EN_CURSO en error 409 por defecto', async () => {
+    vi.mocked(apiClient.POST).mockResolvedValueOnce({
+      data: undefined,
+      error: undefined,
+      response: new Response(null, { status: 409 }),
+    } as never);
+
+    await expect(
+      solicitarApoyoAdicional(
+        misionBase.id,
+        {
+          requiereApoyoAdicional: true,
+          requiereCuadrillaAdicional: false,
+          detalleApoyoRequerido: 'Se requiere generador eléctrico de respaldo.',
+          resumenTecnico: 'Corte de suministro en sector afectado.',
+          observaciones: '',
+        },
+        { misionActual: misionBase }
+      )
+    ).rejects.toThrow('La misión debe estar en estado En curso para solicitar apoyo adicional.');
+  });
 });

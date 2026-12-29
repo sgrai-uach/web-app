@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { sincronizarMisiones } from '@/services/misionesService';
 import { EstadoBadge } from '@/components/misiones/EstadoBadge';
 import { Chip } from '@/components/ui/Chip';
+import { obtenerVarianteChipPrioridad } from '@/lib/utils/chipVariants';
 import {
   formatearPrioridad,
   formatearFechaHora24h,
@@ -120,14 +121,6 @@ export function TerrenoSiguienteMision() {
 
       <div className={styles.misionesList}>
         {misionesActivas.map((mision) => {
-          const normPrioridad = mision.prioridad?.toUpperCase() || '';
-          let prioridadClase = styles.priorityNeutro;
-          if (normPrioridad === 'CRITICA') {
-            prioridadClase = styles.priorityCritica;
-          } else if (normPrioridad === 'ALTA') {
-            prioridadClase = styles.priorityAlta;
-          }
-
           return (
             <Link
               key={mision.id}
@@ -138,15 +131,18 @@ export function TerrenoSiguienteMision() {
               <div className={styles.cardMainInfo}>
                 <div className={styles.metaRow}>
                   <span className={styles.code}>{mision.codigoIncidente}</span>
-                  <span className={`${styles.priorityChip} ${prioridadClase}`}>
+                  <Chip
+                    variant={obtenerVarianteChipPrioridad(mision.prioridad)}
+                    size="sm"
+                  >
                     {formatearPrioridad(mision.prioridad)}
-                  </span>
+                  </Chip>
                   {esMisionDePrevencion(mision) && (
                     <Chip variant="teal" size="sm">
                       Prevención
                     </Chip>
                   )}
-                  <EstadoBadge estado={mision.estado} />
+                  <EstadoBadge estado={mision.estado} size="sm" />
                 </div>
                 <div className={styles.typology}>{formatearTipologia(mision.tipologia)}</div>
                 <div className={styles.timestampRow}>

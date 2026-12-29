@@ -138,7 +138,7 @@ export function useTelemetry({
 
           if (!esCoordenadaWGS84Valida(latitude, longitude)) {
             setEstado('ERROR_GPS');
-            setError('Coordenadas GPS fuera de rango WGS84.');
+            setError('Coordenadas GPS fuera de rango válido.');
             return;
           }
 

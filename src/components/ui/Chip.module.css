@@ -2,7 +2,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
+  gap: 0.35rem;
+  width: fit-content;
   font-family: inherit;
   font-weight: 700;
   line-height: 1;
@@ -19,7 +20,10 @@
 
 .interactive {
   cursor: pointer;
-  transition: filter 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  transition:
+    filter var(--motion-duration-fast, 150ms) var(--motion-ease-standard, ease),
+    background-color var(--motion-duration-fast, 150ms) var(--motion-ease-standard, ease),
+    border-color var(--motion-duration-fast, 150ms) var(--motion-ease-standard, ease);
 }
 
 .interactive:hover {
@@ -31,16 +35,71 @@
   outline-offset: 1px;
 }
 
+.touchTarget {
+  position: relative;
+}
+
+.touchTarget::after {
+  content: '';
+  position: absolute;
+  inset: -11px -4px;
+}
+
 .sm {
-  height: 20px;
-  padding: 0 8px;
+  min-height: 20px;
+  padding: 2px 8px;
   font-size: 0.6875rem; /* 11px */
 }
 
 .md {
-  height: 24px;
-  padding: 0 10px;
+  min-height: 26px;
+  padding: 3px 10px;
   font-size: 0.75rem; /* 12px */
+}
+
+.multiline {
+  height: auto;
+  white-space: normal;
+  line-height: 1.25;
+  text-align: left;
+  justify-content: flex-start;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  flex-shrink: 1;
+  max-width: 100%;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-round, 9999px);
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.dotPulse {
+  animation: chipDotPulse var(--motion-duration-pulse, 2000ms) infinite ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dotPulse {
+    animation: none;
+  }
+}
+
+@keyframes chipDotPulse {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
 }
 
 .icon {
@@ -48,6 +107,16 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  line-height: 0;
+}
+
+.icon > svg {
+  flex-shrink: 0;
+  display: block;
+}
+
+.chip > span:last-child {
+  min-width: 0;
 }
 
 /* Variantes semánticas unificadas (web y web-app) */
@@ -93,3 +162,14 @@
   border-color: var(--color-primary-teal-dark, #1F4552);
 }
 
+.sage {
+  background-color: var(--color-brand-green, #A0D0AD);
+  color: var(--color-charcoal-dark, #24252A);
+  border-color: #7DB88E;
+}
+
+.inverse {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: var(--color-white, #FFFFFF);
+  border-color: rgba(255, 255, 255, 0.32);
+}

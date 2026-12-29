@@ -419,4 +419,28 @@ describe('reporteVerificacionService (H39)', () => {
       ]);
     });
   });
+
+  it('no expone el enum crudo EN_CURSO en error 409 por defecto', async () => {
+    vi.spyOn(apiClient, 'POST').mockResolvedValueOnce({
+      data: undefined,
+      error: {},
+      response: { status: 409 } as Response,
+    } as never);
+
+    await expect(
+      enviarReporteVerificacionTerreno(
+        misionMock.id,
+        {
+          ...VALORES_INICIALES_REPORTE_VERIFICACION,
+          dictamen: 'REQUIERE_CUADRILLA',
+          resumen_tecnico: 'Se requiere cuadrilla para despeje inmediato de vía.',
+          estado_terreno: 'CRITICO',
+          personas_afectadas: 2,
+        },
+        misionMock
+      )
+    ).rejects.toThrow(
+      'La misión debe estar en estado En curso para enviar el informe técnico y cerrar la tarea.'
+    );
+  });
 });
