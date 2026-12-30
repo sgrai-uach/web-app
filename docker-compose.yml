@@ -1,0 +1,30 @@
+services:
+  grupo1_pwa:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:4001}
+        - NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL:-http://localhost:4001}
+        - INTERNAL_API_URL=http://grupo1_backend:4001
+    container_name: grupo1_pwa
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "7001:7001"
+    environment:
+      - NODE_ENV=production
+      - PORT=7001
+      - HOSTNAME=0.0.0.0
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET obligatorio en .env (debe coincidir con sgrai-api)}
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:4001}
+      - NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL:-http://localhost:4001}
+      - INTERNAL_API_URL=http://grupo1_backend:4001
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - red_taller_software
+
+networks:
+  red_taller_software:
+    external: true

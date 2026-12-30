@@ -1,0 +1,60 @@
+.brandRoot {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.brandLink {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+}
+
+.logoImage {
+  display: block;
+  width: auto;
+  height: var(--brand-logo-height, 36px);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.sizeXs {
+  --brand-logo-height: 30px;
+}
+
+.sizeSm {
+  --brand-logo-height: 38px;
+}
+
+.sizeMd {
+  --brand-logo-height: 46px;
+}
+
+.directionBlock {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 10px;
+  border-left: 2px solid var(--color-brand-green, #A0D0AD);
+  min-height: calc(var(--brand-logo-height, 36px) * 0.72);
+}
+
+.directionText {
+  font-family: var(--font-family-heading);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold, 600);
+  line-height: 1.25;
+  max-width: 190px;
+}
+
+.toneLight {
+  color: var(--color-white, #FFFFFF);
+}
+
+.toneDark {
+  color: var(--color-charcoal, #3B3C43);
+  border-left-color: var(--color-charcoal, #3B3C43);
+}

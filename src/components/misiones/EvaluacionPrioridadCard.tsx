@@ -1,0 +1,830 @@
+'use client';
+
+import React, { useState, useEffect, useId, useMemo, useRef } from 'react';
+import {
+  CheckCircle,
+  AlertTriangle,
+  CheckCircle2,
+  ShieldAlert,
+  History,
+} from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
+import { Textarea } from '@/components/ui/Textarea';
+import { obtenerVarianteChipPrioridad } from '@/lib/utils/chipVariants';
+import { ModalConfirmacionPrioridad } from './ModalConfirmacionPrioridad';
+import { FamiliasTerrenoSection } from './FamiliasTerrenoSection';
+import {
+  AlertaFeedbackReporte,
+  CampoResumenReporte,
+  ResumenReporteTerreno,
+  formatearAutorReporte,
+  type FeedbackReporteState,
+} from './ReporteTerrenoBase';
+import {
+  VALORES_INICIALES_EVALUACION_PRIORIDAD,
+  PRIORIDADES_CANONICAS,
+  calcularPrioridadSugerida,
+  consolidarEvaluacionFamilias,
+  hidratarFamiliaConIntegrantes,
+  validarCoherenciaFamiliaTerreno,
+} from '@/lib/validations/prioridad';
+import {
+  asignarPrioridadEnTerreno,
+  obtenerUltimoReportePrioridad,
+  solicitarCalculoPrioridad,
+  type ResultadoAsignacionPrioridad,
+} from '@/services/prioridadService';
+import { formatearPrioridad } from '@/lib/utils/formatters';
+import { ETIQUETAS_COMPROMISO_VIVIENDA } from '@/lib/utils/labels';
+import type {
+  EvaluacionTerrenoPrioridadForm,
+  MisionLocal,
+  PrioridadIncidente,
+} from '@/types/offline';
+import styles from './EvaluacionPrioridadCard.module.css';
+
+const JUSTIFICACION_MIN = 5;
+const JUSTIFICACION_MAX = 1000;
+const DETALLES_MAX = 1000;
+
+export interface EvaluacionPrioridadCardProps {
+  incidenteId: string;
+  misionActual: MisionLocal;
+  usuarioActualId?: string;
+  onPrioridadActualizada?: (resultado: ResultadoAsignacionPrioridad) => void;
+  deshabilitado?: boolean;
+}
+
+
+interface SwitchPeligroConfig {
+  campo: keyof Pick<
+    EvaluacionTerrenoPrioridadForm,
+    | 'riesgoElectrico'
+    | 'riesgoEstructural'
+    | 'riesgoQuimicoSanitario'
+    | 'aislamientoVial'
+    | 'requiereEvacuacion'
+  >;
+  etiqueta: string;
+  esCritico?: boolean;
+}
+
+const SWITCHES_PELIGRO: SwitchPeligroConfig[] = [
+  {
+    campo: 'riesgoElectrico',
+    etiqueta: 'Riesgo eléctrico activo',
+    esCritico: true,
+  },
+  {
+    campo: 'riesgoEstructural',
+    etiqueta: 'Riesgo estructural / derrumbe',
+    esCritico: true,
+  },
+  {
+    campo: 'riesgoQuimicoSanitario',
+    etiqueta: 'Riesgo químico o sanitario',
+    esCritico: true,
+  },
+  {
+    campo: 'requiereEvacuacion',
+    etiqueta: 'Requiere evacuación inmediata',
+    esCritico: true,
+  },
+  {
+    campo: 'aislamientoVial',
+    etiqueta: 'Aislamiento vial / corte de ruta',
+  },
+];
+
+function obtenerClaseBotonPrioridadSeleccionada(
+  prioridad: PrioridadIncidente
+): string {
+  switch (prioridad) {
+    case 'CRITICA':
+      return styles.priorityOptionSelectedCritica;
+    case 'ALTA':
+      return styles.priorityOptionSelectedAlta;
+    case 'MEDIA':
+      return styles.priorityOptionSelectedMedia;
+    default:
+      return styles.priorityOptionSelectedBaja;
+  }
+}
+
+export function EvaluacionPrioridadCard({
+  incidenteId,
+  misionActual,
+  onPrioridadActualizada,
+  deshabilitado = false,
+}: EvaluacionPrioridadCardProps) {
+  const justificacionId = useId();
+  const detallesId = useId();
+
+  const ultimoReporte = useMemo(
+    () => obtenerUltimoReportePrioridad(misionActual),
+    [misionActual]
+  );
+
+  const yaEvaluada =
+    Boolean(misionActual?.datosAdicionales?.prioridadEvaluada) ||
+    Boolean(ultimoReporte);
+
+  const [modoEdicion, setModoEdicion] = useState<boolean>(false);
+  const [evaluacion, setEvaluacion] = useState<EvaluacionTerrenoPrioridadForm>(
+    () => {
+      if (ultimoReporte?.evaluacion) {
+        const evalBase = { ...ultimoReporte.evaluacion };
+        if (!evalBase.familias || evalBase.familias.length === 0) {
+          evalBase.familias = [
+            hidratarFamiliaConIntegrantes({
+              id: 'fam-1',
+              referencia: '',
+              nucleoFamiliarTotal: evalBase.nucleoFamiliarTotal,
+              cantidadNinos: evalBase.cantidadNinos,
+              cantidadAdultosMayores: evalBase.cantidadAdultosMayores,
+              personasDiscapacitadas: evalBase.personasDiscapacitadas,
+              personasElectrodependientes: evalBase.personasElectrodependientes,
+              mascotasAfectadas: evalBase.mascotasAfectadas,
+              nivelCompromisoVivienda: evalBase.nivelCompromisoVivienda,
+            }),
+          ];
+        }
+        return evalBase;
+      }
+      return { ...VALORES_INICIALES_EVALUACION_PRIORIDAD };
+    }
+  );
+
+  // Calcula la prioridad sugerida de manera reactiva e inmediata en cliente
+  const calculoLocal = useMemo(
+    () => calcularPrioridadSugerida(evaluacion),
+    [evaluacion]
+  );
+
+  const [prioridadSugeridaRemota, setPrioridadSugeridaRemota] =
+    useState<PrioridadIncidente | null>(null);
+  const [factoresRemotos, setFactoresRemotos] = useState<string[] | null>(null);
+
+  const prioridadSugerida: PrioridadIncidente =
+    prioridadSugeridaRemota || calculoLocal.prioridadSugerida;
+  const factoresGatillantes: string[] =
+    factoresRemotos && factoresRemotos.length > 0
+      ? factoresRemotos
+      : calculoLocal.factoresGatillantes;
+
+  // Controla si el patrullero eligió manualmente una prioridad distinta de la sugerida
+  const [prioridadManual, setPrioridadManual] =
+    useState<PrioridadIncidente | null>(() => {
+      if (
+        ultimoReporte &&
+        ultimoReporte.prioridadAsignada !== ultimoReporte.prioridadSugerida
+      ) {
+        return ultimoReporte.prioridadAsignada;
+      }
+      return null;
+    });
+
+  const prioridadSeleccionada: PrioridadIncidente =
+    prioridadManual ?? prioridadSugerida;
+
+  const [justificacionPrioridad, setJustificacionPrioridad] = useState<string>(
+    () =>
+      ultimoReporte &&
+      ultimoReporte.prioridadAsignada !== ultimoReporte.prioridadSugerida
+        ? ultimoReporte.justificacionPrioridad
+        : ''
+  );
+
+  const [guardando, setGuardando] = useState<boolean>(false);
+  const [errorValidacion, setErrorValidacion] = useState<string | null>(null);
+  const [modalConfirmacionAbierto, setModalConfirmacionAbierto] =
+    useState<boolean>(false);
+  const [feedback, setFeedback] = useState<FeedbackReporteState | null>(null);
+
+  // Sincronizar formulario si llega un último reporte nuevo desde misionActual
+  useEffect(() => {
+    if (ultimoReporte) {
+      const evalBase = { ...ultimoReporte.evaluacion };
+      if (!evalBase.familias || evalBase.familias.length === 0) {
+        evalBase.familias = [
+          hidratarFamiliaConIntegrantes({
+            id: 'fam-1',
+            referencia: '',
+            nucleoFamiliarTotal: evalBase.nucleoFamiliarTotal,
+            cantidadNinos: evalBase.cantidadNinos,
+            cantidadAdultosMayores: evalBase.cantidadAdultosMayores,
+            personasDiscapacitadas: evalBase.personasDiscapacitadas,
+            personasElectrodependientes: evalBase.personasElectrodependientes,
+            mascotasAfectadas: evalBase.mascotasAfectadas,
+            nivelCompromisoVivienda: evalBase.nivelCompromisoVivienda,
+          }),
+        ];
+      }
+      setEvaluacion(evalBase);
+      if (ultimoReporte.prioridadAsignada !== ultimoReporte.prioridadSugerida) {
+        setPrioridadManual(ultimoReporte.prioridadAsignada);
+        setJustificacionPrioridad(ultimoReporte.justificacionPrioridad || '');
+      } else {
+        setPrioridadManual(null);
+        setJustificacionPrioridad('');
+      }
+    }
+  }, [ultimoReporte]);
+
+  const evaluacionCalculoRef = useRef(evaluacion);
+  useEffect(() => {
+    evaluacionCalculoRef.current = evaluacion;
+  }, [evaluacion]);
+
+  const claveCalculo = useMemo(
+    () =>
+      JSON.stringify({
+        nucleoFamiliarTotal: evaluacion.nucleoFamiliarTotal,
+        cantidadNinos: evaluacion.cantidadNinos,
+        cantidadAdultosMayores: evaluacion.cantidadAdultosMayores,
+        personasDiscapacitadas: evaluacion.personasDiscapacitadas,
+        personasElectrodependientes: evaluacion.personasElectrodependientes,
+        mascotasAfectadas: evaluacion.mascotasAfectadas,
+        viviendasAfectadas: evaluacion.viviendasAfectadas,
+        nivelCompromisoVivienda: evaluacion.nivelCompromisoVivienda,
+        riesgoElectrico: evaluacion.riesgoElectrico,
+        riesgoEstructural: evaluacion.riesgoEstructural,
+        riesgoQuimicoSanitario: evaluacion.riesgoQuimicoSanitario,
+        aislamientoVial: evaluacion.aislamientoVial,
+        requiereEvacuacion: evaluacion.requiereEvacuacion,
+        requiereApoyoAdicional: evaluacion.requiereApoyoAdicional,
+        familias: (evaluacion.familias || []).map((fam) => ({
+          id: fam.id,
+          nucleoFamiliarTotal: fam.nucleoFamiliarTotal,
+          cantidadNinos: fam.cantidadNinos,
+          cantidadAdultosMayores: fam.cantidadAdultosMayores,
+          personasDiscapacitadas: fam.personasDiscapacitadas,
+          personasElectrodependientes: fam.personasElectrodependientes,
+          mascotasAfectadas: fam.mascotasAfectadas,
+          nivelCompromisoVivienda: fam.nivelCompromisoVivienda,
+        })),
+      }),
+    [evaluacion]
+  );
+
+  // Consulta no bloqueante con debounce al endpoint de cálculo (excluyendo textos libres)
+  useEffect(() => {
+    let cancelado = false;
+    setPrioridadSugeridaRemota(null);
+    setFactoresRemotos(null);
+
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await solicitarCalculoPrioridad(
+            incidenteId,
+            evaluacionCalculoRef.current
+          );
+          if (!cancelado) {
+            setPrioridadSugeridaRemota(res.prioridadSugerida);
+            setFactoresRemotos(res.factoresGatillantes);
+          }
+        } catch {
+          // Fallback local ya está activo en calculoLocal
+        }
+      })();
+    }, 350);
+
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+  }, [incidenteId, claveCalculo]);
+
+  const mostrarResumen = yaEvaluada && !modoEdicion;
+  const siguienteVersionReporte = (ultimoReporte?.versionReporte || 0) + 1;
+
+  const esDiscrepancia = prioridadSeleccionada !== prioridadSugerida;
+  const justificacionLimpia = justificacionPrioridad.trim();
+  const longitudJustificacion = justificacionLimpia.length;
+  const esJustificacionValida =
+    !esDiscrepancia ||
+    (longitudJustificacion >= JUSTIFICACION_MIN &&
+      longitudJustificacion <= JUSTIFICACION_MAX);
+
+  const alternarSwitch = (campo: SwitchPeligroConfig['campo']) => {
+    setEvaluacion((prev) => ({
+      ...prev,
+      [campo]: !prev[campo],
+    }));
+    setErrorValidacion(null);
+  };
+
+  const handleSeleccionarPrioridad = (nivel: PrioridadIncidente) => {
+    if (nivel === prioridadSugerida) {
+      setPrioridadManual(null);
+    } else {
+      setPrioridadManual(nivel);
+    }
+    setErrorValidacion(null);
+  };
+
+  const peligrosActivosCount = useMemo(
+    () =>
+      SWITCHES_PELIGRO.reduce(
+        (acc, item) => acc + (evaluacion[item.campo] ? 1 : 0),
+        0
+      ),
+    [evaluacion]
+  );
+
+  const handlePreConfirmar = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorValidacion(null);
+    setFeedback(null);
+
+    if (esDiscrepancia && !esJustificacionValida) {
+      setErrorValidacion(
+        'La justificación técnica es obligatoria y debe contener al menos 5 caracteres al modificar la prioridad sugerida.'
+      );
+      return;
+    }
+
+    for (let idx = 0; idx < evaluacion.familias.length; idx++) {
+      const fam = evaluacion.familias[idx];
+      const erroresFam = validarCoherenciaFamiliaTerreno(fam, false);
+      const primerCampo = Object.keys(erroresFam)[0];
+      if (primerCampo) {
+        setErrorValidacion(`Familia #${idx + 1}: ${erroresFam[primerCampo]}`);
+        const mapaFieldId: Record<string, string> = {
+          contactoNombre: `fam-contacto-nombre-${fam.id}`,
+          contactoTelefono: `fam-contacto-telefono-${fam.id}`,
+          contactoRut: `fam-contacto-rut-${fam.id}`,
+        };
+        const fieldId = mapaFieldId[primerCampo];
+        const el = fieldId ? document.getElementById(fieldId) : null;
+        if (el) {
+          el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          el.focus?.();
+        }
+        return;
+      }
+    }
+
+    const totalElectrodependientes =
+      evaluacion.familias.length > 0
+        ? evaluacion.familias.reduce(
+            (acc, fam) => acc + fam.personasElectrodependientes,
+            0
+          )
+        : evaluacion.personasElectrodependientes;
+    if (totalElectrodependientes > 500) {
+      setErrorValidacion(
+        'La cantidad total de personas electrodependientes no puede superar 500.'
+      );
+      return;
+    }
+
+    setModalConfirmacionAbierto(true);
+  };
+
+  const handleEjecutarGuardado = async () => {
+    setModalConfirmacionAbierto(false);
+    setGuardando(true);
+    setErrorValidacion(null);
+
+    try {
+      const resultado = await asignarPrioridadEnTerreno(
+        incidenteId,
+        {
+          ...evaluacion,
+          prioridad: prioridadSeleccionada,
+          prioridadSugerida,
+          justificacionPrioridad: esDiscrepancia ? justificacionLimpia : '',
+          factoresGatillantes,
+          misionId: misionActual.id,
+          versionReporte: siguienteVersionReporte,
+        },
+        misionActual
+      );
+
+      setFeedback({
+        tipo: resultado.offline ? 'offline' : 'success',
+        texto: resultado.mensaje,
+      });
+      setModoEdicion(false);
+
+      if (onPrioridadActualizada) {
+        onPrioridadActualizada(resultado);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Error al enviar el reporte de prioridad del incidente.';
+      setFeedback({
+        tipo: 'error',
+        texto: msg,
+      });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const contadorClase =
+    longitudJustificacion === 0
+      ? ''
+      : esJustificacionValida
+        ? styles.counterValid
+        : styles.counterInvalid;
+
+  return (
+    <div
+      className={styles.container}
+      role="group"
+      aria-label="Evaluación en terreno y prioridad"
+    >
+      {!mostrarResumen && (
+        <div className={styles.infoRow}>
+          <div className={styles.infoCol}>
+            <span className={styles.infoLabel}>Prioridad vigente del incidente</span>
+            <span className={styles.infoValue}>
+              {formatearPrioridad(misionActual.prioridad)}
+            </span>
+          </div>
+          {ultimoReporte && (
+            <Chip variant="teal" size="sm">
+              Reporte #{ultimoReporte.versionReporte}
+            </Chip>
+          )}
+        </div>
+      )}
+
+      <AlertaFeedbackReporte
+        feedback={feedback}
+        errorValidacion={errorValidacion}
+      />
+
+      {/* Vista Resumen cuando ya existe una evaluación y no está en modo edición */}
+      {mostrarResumen && ultimoReporte ? (
+        <ResumenReporteTerreno
+          testId="resumen-prioridad"
+          titulo="Resumen de Evaluación y Prioridad"
+          chip={
+            <Chip variant="teal" size="sm">
+              Reporte #{ultimoReporte.versionReporte}
+            </Chip>
+          }
+          registradoPor={formatearAutorReporte(
+            ultimoReporte.evaluador,
+            ultimoReporte.creadoEn,
+            'Operador de Patrulla'
+          )}
+          textoModificar="Modificar y reenviar reporte"
+          deshabilitado={deshabilitado}
+          onModificar={() => {
+            const evalBase = { ...ultimoReporte.evaluacion };
+            if (!evalBase.familias || evalBase.familias.length === 0) {
+              evalBase.familias = [
+                hidratarFamiliaConIntegrantes({
+                  id: 'fam-1',
+                  referencia: '',
+                  nucleoFamiliarTotal: evalBase.nucleoFamiliarTotal,
+                  cantidadNinos: evalBase.cantidadNinos,
+                  cantidadAdultosMayores: evalBase.cantidadAdultosMayores,
+                  personasDiscapacitadas: evalBase.personasDiscapacitadas,
+                  personasElectrodependientes: evalBase.personasElectrodependientes,
+                  mascotasAfectadas: evalBase.mascotasAfectadas,
+                  nivelCompromisoVivienda: evalBase.nivelCompromisoVivienda,
+                }),
+              ];
+            }
+            setEvaluacion(evalBase);
+            if (
+              ultimoReporte.prioridadAsignada !==
+              ultimoReporte.prioridadSugerida
+            ) {
+              setPrioridadManual(ultimoReporte.prioridadAsignada);
+              setJustificacionPrioridad(
+                ultimoReporte.justificacionPrioridad || ''
+              );
+            } else {
+              setPrioridadManual(null);
+              setJustificacionPrioridad('');
+            }
+            setModoEdicion(true);
+          }}
+        >
+          <CampoResumenReporte
+            label="Prioridad Sugerida por Sistema"
+            valor={formatearPrioridad(ultimoReporte.prioridadSugerida)}
+          />
+
+          <CampoResumenReporte
+            label="Prioridad Asignada en Terreno"
+            valor={formatearPrioridad(ultimoReporte.prioridadAsignada)}
+          />
+
+          <CampoResumenReporte
+            label="Catastro de Afectación"
+            valor={
+              <>
+                {ultimoReporte.evaluacion.nucleoFamiliarTotal} personas (
+                {ultimoReporte.evaluacion.cantidadNinos} niños,{' '}
+                {ultimoReporte.evaluacion.cantidadAdultosMayores} adultos mayores,{' '}
+                {ultimoReporte.evaluacion.personasDiscapacitadas} con discapacidad,{' '}
+                {ultimoReporte.evaluacion.personasElectrodependientes}{' '}
+                electrodependientes) · {ultimoReporte.evaluacion.viviendasAfectadas}{' '}
+                viviendas (
+                {
+                  ETIQUETAS_COMPROMISO_VIVIENDA[
+                    ultimoReporte.evaluacion.nivelCompromisoVivienda
+                  ]
+                }
+                )
+              </>
+            }
+          />
+
+          {ultimoReporte.justificacionPrioridad && (
+            <CampoResumenReporte
+              label="Justificación de Prioridad"
+              valor={ultimoReporte.justificacionPrioridad}
+              esBloqueTexto
+            />
+          )}
+
+          {ultimoReporte.evaluacion.detallesAdicionales && (
+            <CampoResumenReporte
+              label="Detalles Adicionales"
+              valor={ultimoReporte.evaluacion.detallesAdicionales}
+              esBloqueTexto
+            />
+          )}
+        </ResumenReporteTerreno>
+      ) : (
+        <form onSubmit={handlePreConfirmar} className={styles.form} noValidate>
+          {siguienteVersionReporte > 1 && (
+            <div className={styles.versionNotice} role="note">
+              <History size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+              <span>
+                Enviando actualización (Reporte #{siguienteVersionReporte}) — Los
+                cambios quedarán registrados como un reporte distinto en el Centro
+                de Mando y actualizarán la prioridad del incidente.
+              </span>
+            </div>
+          )}
+
+          {/* Bloque 1: Familias y Viviendas Afectadas */}
+          <div className={styles.blockSection}>
+            <FamiliasTerrenoSection
+              titulo="1. Familias y Viviendas Afectadas"
+              familias={evaluacion.familias || []}
+              contactoObligatorio={false}
+              disabled={deshabilitado || guardando}
+              onChange={(familiasActualizadas) => {
+                setEvaluacion((prev) => {
+                  const consolidado = consolidarEvaluacionFamilias({
+                    ...prev,
+                    familias: familiasActualizadas,
+                  });
+                  return {
+                    ...prev,
+                    ...consolidado,
+                    familias: familiasActualizadas,
+                    viviendasAfectadas: familiasActualizadas.length,
+                  };
+                });
+                setErrorValidacion(null);
+              }}
+            />
+
+            {/* Resumen Consolidado */}
+            <div className={styles.resumenConsolidadoFamilias}>
+              <span>
+                <strong>Total personas afectadas:</strong> {calculoLocal ? evaluacion.nucleoFamiliarTotal : 0}
+              </span>
+              <span>
+                <strong>Total viviendas afectadas:</strong> {(evaluacion.familias || []).length}
+              </span>
+              <span>
+                <strong>Compromiso máximo:</strong> {ETIQUETAS_COMPROMISO_VIVIENDA[evaluacion.nivelCompromisoVivienda]}
+              </span>
+            </div>
+          </div>
+
+          {/* Bloque 2: Switches táctiles de peligro activo y requerimientos */}
+          <div className={styles.blockSection}>
+            <h4 className={styles.blockTitle}>
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>2. Peligros Activos y Requerimientos en Terreno</span>
+            </h4>
+
+            <div className={styles.switchesGrid}>
+              {SWITCHES_PELIGRO.map((sw) => {
+                const activo = Boolean(evaluacion[sw.campo]);
+                const claseActiva = sw.esCritico
+                  ? styles.switchBtnDangerActive
+                  : styles.switchBtnActive;
+                return (
+                  <button
+                    key={sw.campo}
+                    type="button"
+                    role="switch"
+                    aria-checked={activo}
+                    onClick={() => alternarSwitch(sw.campo)}
+                    disabled={deshabilitado || guardando}
+                    className={`${styles.switchBtn} ${activo ? claseActiva : ''}`}
+                  >
+                    <span>{sw.etiqueta}</span>
+                    <Chip variant={activo ? 'teal' : 'neutral'} size="sm">
+                      {activo ? 'Sí' : 'No'}
+                    </Chip>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bloque 3: Visualización destacada de Prioridad Sugerida y Factores Gatillantes */}
+          <div
+            className={styles.sugeridaBox}
+            data-testid="panel-prioridad-sugerida"
+          >
+            <div className={styles.sugeridaHeader}>
+              <span className={styles.sugeridaTitle}>
+                Prioridad Sugerida por el Sistema
+              </span>
+              <Chip
+                variant={obtenerVarianteChipPrioridad(prioridadSugerida)}
+                size="md"
+                icon={<ShieldAlert size={14} />}
+                data-testid="badge-prioridad-sugerida"
+              >
+                {formatearPrioridad(prioridadSugerida)}
+              </Chip>
+            </div>
+
+            <ul className={styles.factoresList} aria-label="Factores gatillantes">
+              {factoresGatillantes.map((factor) => (
+                <li key={factor}>{factor}</li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Bloque 4: Selector táctil con los 4 niveles canónicos de prioridad */}
+          <div className={styles.blockSection}>
+            <h4 className={styles.blockTitle}>
+              <ShieldAlert size={16} aria-hidden="true" />
+              <span>3. Selección de Prioridad del Incidente</span>
+            </h4>
+
+            <div
+              className={styles.prioritySelectorGrid}
+              role="radiogroup"
+              aria-label="Nivel de prioridad del incidente"
+            >
+              {PRIORIDADES_CANONICAS.map((nivel) => {
+                const seleccionado = prioridadSeleccionada === nivel;
+                const esSugerida = prioridadSugerida === nivel;
+                return (
+                  <button
+                    key={nivel}
+                    type="button"
+                    role="radio"
+                    aria-checked={seleccionado}
+                    onClick={() => handleSeleccionarPrioridad(nivel)}
+                    disabled={deshabilitado || guardando}
+                    className={`${styles.priorityOptionBtn} ${
+                      seleccionado
+                        ? obtenerClaseBotonPrioridadSeleccionada(nivel)
+                        : ''
+                    }`}
+                  >
+                    <span>{formatearPrioridad(nivel)}</span>
+                    {esSugerida && (
+                      <Chip variant="info" size="sm">
+                        Sugerida
+                      </Chip>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Bloque 5: Campo condicional obligatorio de justificación ante discrepancia */}
+            {!esDiscrepancia ? (
+              <div className={styles.ratificacionNotice} role="note">
+                <CheckCircle2
+                  size={16}
+                  aria-hidden="true"
+                  style={{ flexShrink: 0 }}
+                />
+                <span>
+                  La prioridad seleccionada coincide con la prioridad sugerida por el
+                  sistema. No se requiere justificación adicional.
+                </span>
+              </div>
+            ) : (
+              <div className={styles.fieldGroup}>
+                <Textarea
+                  id={justificacionId}
+                  label="Justificación técnica del cambio de prioridad"
+                  requiredIndicator
+                  rows={3}
+                  maxLength={JUSTIFICACION_MAX}
+                  value={justificacionPrioridad}
+                  onChange={(e) => {
+                    setJustificacionPrioridad(e.target.value);
+                    setErrorValidacion(null);
+                  }}
+                  placeholder="Explique los criterios técnicos constatados en terreno para asignar una prioridad distinta a la sugerida (mínimo 5 caracteres)"
+                  disabled={deshabilitado || guardando}
+                  aria-describedby={`${justificacionId}-counter`}
+                  className={styles.textareaField}
+                />
+                <div
+                  id={`${justificacionId}-counter`}
+                  className={styles.counterRow}
+                >
+                  <span>Mínimo {JUSTIFICACION_MIN} caracteres</span>
+                  <span className={contadorClase || undefined}>
+                    {longitudJustificacion} / {JUSTIFICACION_MAX}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Bloque 6: Detalles adicionales para el Centro de Mando */}
+          <div className={styles.fieldGroup}>
+            <Textarea
+              id={detallesId}
+              label="Detalles adicionales del reporte (opcional)"
+              rows={3}
+              maxLength={DETALLES_MAX}
+              value={evaluacion.detallesAdicionales}
+              onChange={(e) =>
+                setEvaluacion((prev) => ({
+                  ...prev,
+                  detallesAdicionales: e.target.value,
+                }))
+              }
+              placeholder="Ingrese observaciones operativas adicionales, referencias de acceso o requerimientos específicos para el Centro de Mando"
+              disabled={deshabilitado || guardando}
+              className={styles.textareaField}
+            />
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={guardando}
+              disabled={deshabilitado || (esDiscrepancia && !esJustificacionValida)}
+              icon={<CheckCircle size={18} />}
+              className={styles.submitBtn}
+            >
+              {guardando
+                ? 'Enviando reporte...'
+                : siguienteVersionReporte > 1
+                  ? `Enviar actualización (Reporte #${siguienteVersionReporte})`
+                  : 'Confirmar prioridad y enviar reporte'}
+            </Button>
+
+            {modoEdicion && yaEvaluada && (
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                fullWidth
+                disabled={guardando}
+                onClick={() => {
+                  setModoEdicion(false);
+                  setErrorValidacion(null);
+                }}
+              >
+                Cancelar modificación
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
+
+      <ModalConfirmacionPrioridad
+        abierto={modalConfirmacionAbierto}
+        versionReporte={siguienteVersionReporte}
+        prioridadSugerida={prioridadSugerida}
+        prioridadSeleccionada={prioridadSeleccionada}
+        esModificacionPrioridad={esDiscrepancia}
+        justificacionPrioridad={justificacionLimpia}
+        nucleoFamiliarTotal={evaluacion.nucleoFamiliarTotal}
+        viviendasAfectadas={evaluacion.viviendasAfectadas}
+        peligrosActivosCount={peligrosActivosCount}
+        cargando={guardando}
+        alConfirmar={handleEjecutarGuardado}
+        alCancelar={() => setModalConfirmacionAbierto(false)}
+      />
+    </div>
+  );
+}
+
+export default EvaluacionPrioridadCard;
