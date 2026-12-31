@@ -46,15 +46,7 @@ export async function registrarPatrullaEnHistorial(
       historial = existentes;
     }
   } catch {
-    // Si falla IndexedDB, intentar con localStorage
-    if (typeof window !== 'undefined' && window.localStorage) {
-      try {
-        const guardado = window.localStorage.getItem(clave);
-        if (guardado) historial = JSON.parse(guardado);
-      } catch {
-        // Ignorar
-      }
-    }
+    // IndexedDB no disponible
   }
 
   const index = historial.findIndex((item) => item.unidadId === usuario.unidadId);
@@ -108,21 +100,7 @@ export async function obtenerHistorialUnidades(
       );
     }
   } catch {
-    // Continuar con localStorage
-  }
-
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      const guardado = window.localStorage.getItem(clave);
-      if (guardado) {
-        const parseado: HistorialUnidadOperador[] = JSON.parse(guardado);
-        return parseado.sort(
-          (a, b) => new Date(b.ultimaVezVisto).getTime() - new Date(a.ultimaVezVisto).getTime()
-        );
-      }
-    } catch {
-      // Retornar vacío
-    }
+    // IndexedDB no disponible
   }
 
   return [];

@@ -183,6 +183,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       guardarPerfilSesion(perfil);
       setToken(null);
       setUsuario(perfil);
+      void import('@/services/offlineQueue')
+        .then(({ asegurarPropietarioOffline }) => asegurarPropietarioOffline(perfil.id))
+        .catch(() => {});
       if (perfil.unidadId) {
         void registrarPatrullaEnHistorial(perfil);
       }

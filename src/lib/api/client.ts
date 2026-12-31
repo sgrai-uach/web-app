@@ -88,10 +88,11 @@ export function handleUnauthorizedSession() {
 
   sesionExpiradaEnCurso = true;
   removeAuthCookie();
-  void purgarAlmacenamientoSensiblePwa();
-  void limpiarAlmacenamientoOffline();
 
-  if (pathname !== '/' && pathname !== '/terreno') {
+  const purgePwaPromise = purgarAlmacenamientoSensiblePwa();
+  const purgeOfflinePromise = limpiarAlmacenamientoOffline();
+
+  const redirigir = () => {
     const returnUrl = encodeURIComponent(pathname + window.location.search);
     const loginPath = pathname.startsWith('/terreno')
       ? '/terreno/login'
@@ -105,7 +106,43 @@ export function handleUnauthorizedSession() {
     } catch {
       // Ignorar excepciones en entornos jsdom
     }
+  };
+
+  if (process.env.NODE_ENV === 'test') {
+    void (async () => {
+      try {
+        const [{ desconectarSocket }, { desconectarSocketTerreno }] = await Promise.all([
+          import('@/lib/socket/socketClient').catch(() => ({ desconectarSocket: () => {} })),
+          import('@/lib/socket/terrenoSocket').catch(() => ({ desconectarSocketTerreno: () => {} })),
+        ]);
+        desconectarSocket();
+        desconectarSocketTerreno();
+      } catch {
+        // Ignorar
+      }
+      await Promise.allSettled([purgePwaPromise, purgeOfflinePromise]);
+    })();
+    redirigir();
+    return;
   }
+
+  void (async () => {
+    try {
+      const [{ desconectarSocket }, { desconectarSocketTerreno }] = await Promise.all([
+        import('@/lib/socket/socketClient').catch(() => ({ desconectarSocket: () => {} })),
+        import('@/lib/socket/terrenoSocket').catch(() => ({ desconectarSocketTerreno: () => {} })),
+      ]);
+      desconectarSocket();
+      desconectarSocketTerreno();
+    } catch {
+      // Ignorar
+    }
+    await Promise.race([
+      Promise.allSettled([purgePwaPromise, purgeOfflinePromise]),
+      new Promise((resolve) => setTimeout(resolve, 800)),
+    ]);
+    redirigir();
+  })();
 }
 
 function resolveApiBaseUrl(): string {

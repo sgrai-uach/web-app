@@ -58,14 +58,33 @@ export function resolverUrlEvidencia(url: string): string {
     lower.startsWith('blob:') ||
     lower.startsWith('data:image/') ||
     lower.startsWith('data:video/') ||
-    lower.startsWith('data:application/pdf') ||
-    lower.startsWith('http://') ||
-    lower.startsWith('https://')
+    lower.startsWith('data:application/pdf')
   ) {
     return limpia;
   }
 
-  if (/^[a-z][a-z0-9+.-]*:/i.test(limpia)) {
+  if (lower.startsWith('http://') || lower.startsWith('https://')) {
+    try {
+      const parsed = new URL(limpia);
+      const apiRaw = process.env.NEXT_PUBLIC_API_URL?.trim();
+      const apiOrigin = apiRaw ? new URL(apiRaw).origin : null;
+      const windowOrigin =
+        typeof window !== 'undefined' && window.location?.origin
+          ? window.location.origin
+          : null;
+      if (
+        (windowOrigin && parsed.origin === windowOrigin) ||
+        (apiOrigin && parsed.origin === apiOrigin)
+      ) {
+        return limpia;
+      }
+    } catch {
+      return '';
+    }
+    return '';
+  }
+
+  if (/^[a-z][a-z0-9+.-]*:/i.test(limpia) || limpia.startsWith('//') || limpia.includes('\\')) {
     return '';
   }
 

@@ -32,7 +32,6 @@ function CuadrillaMisionesContenido() {
   // Leer filtro desde URL ?estado= (default: 'todas') y feedback persistente tras rechazo (BUG-H41-PWA-03)
   const estadoParam = searchParams.get('estado');
   const rechazoParam = searchParams.get('rechazo');
-  const msgParam = searchParams.get('msg');
   const filtroActual: FiltroEstado =
     estadoParam === 'pendientes' ||
     estadoParam === 'en_curso' ||
@@ -184,10 +183,9 @@ function CuadrillaMisionesContenido() {
               <CheckCircle2 size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
             )}
             <span>
-              {msgParam ||
-                (rechazoParam === 'offline'
-                  ? 'Rechazo registrado localmente. Se sincronizará automáticamente al recuperar la conexión.'
-                  : 'Misión rechazada exitosamente.')}
+              {rechazoParam === 'offline'
+                ? 'Rechazo registrado localmente. Se sincronizará automáticamente al recuperar la conexión.'
+                : 'Misión rechazada exitosamente.'}
             </span>
           </div>
           <button
