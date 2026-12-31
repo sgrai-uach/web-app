@@ -66,9 +66,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         );
         return yaVisible ? prev : [...prev, newToast];
       });
-      if (durationMs > 0) setTimeout(() => removeToast(id), durationMs);
     },
-    [removeToast]
+    []
   );
 
   const showSuccess = useCallback(
