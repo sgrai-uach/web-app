@@ -146,7 +146,7 @@ describe('useMisionesSocket (H35 — Tiempo Real y Refresco Automático de Misio
     expect(onMisionActualizada).not.toHaveBeenCalled();
   });
 
-  it('se suscribe a la sala de cuadrilla para DELEGADO_CUADRILLA y propaga mision:asignada', () => {
+  it('se suscribe a la sala de cuadrilla para CAPATAZ_CUADRILLA y propaga mision:asignada', () => {
     vi.spyOn(authContext, 'useAuth').mockReturnValue({
       usuario: {
         id: 'user-cuad-1',
@@ -155,7 +155,7 @@ describe('useMisionesSocket (H35 — Tiempo Real y Refresco Automático de Misio
         email: 'cuadrilla@valdivia.cl',
         rolId: 'rol-cuad',
         rolNombre: 'Delegado de Cuadrilla',
-        rolCodigo: 'DELEGADO_CUADRILLA',
+        rolCodigo: 'CAPATAZ_CUADRILLA',
         rolEsGlobal: false,
         puedeAccederTerreno: true,
         soloTerreno: true,

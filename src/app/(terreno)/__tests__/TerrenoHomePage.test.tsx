@@ -191,7 +191,7 @@ describe('TerrenoHomePage & TerrenoBottomNav — Hub Operativo de Terreno', () =
           email: 'cuadrilla@valdivia.cl',
           rolId: 'rol-cuadrilla',
           rolNombre: 'Delegado de Cuadrilla',
-          rolCodigo: 'DELEGADO_CUADRILLA',
+          rolCodigo: 'CAPATAZ_CUADRILLA',
           rolEsGlobal: false,
         puedeAccederTerreno: true,
         soloTerreno: true,

@@ -150,7 +150,7 @@ export default function LoginRedirectPage() {
             </Heading>
             <p className={styles.subtitle} role="status">
               {esEntornoStandaloneTerreno
-                ? 'Ingrese sus credenciales de Patrulla Verificadora o Delegado de Cuadrilla para continuar.'
+                ? 'Ingrese sus credenciales de Patrulla Verificadora o Capataz de Cuadrilla para continuar.'
                 : 'Redirigiendo al portal de autenticación institucional... Ingrese sus credenciales de terreno para continuar.'}
             </p>
 

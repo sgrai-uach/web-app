@@ -29,7 +29,7 @@ describe('MisionesBandejaView — Bandeja Unificada Patrulla / Cuadrilla', () =>
         email: 'cuad@valdivia.cl',
         rolId: 'r-cuad',
         rolNombre: 'Delegado de Cuadrilla',
-        rolCodigo: 'DELEGADO_CUADRILLA',
+        rolCodigo: 'CAPATAZ_CUADRILLA',
         rolEsGlobal: false,
         puedeAccederTerreno: true,
         soloTerreno: true,

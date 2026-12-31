@@ -451,7 +451,7 @@ export function CierreMisionCuadrillaCard({
             registradoPor={formatearAutorReporte(
               reporteExistente?.evaluador,
               fechaReporteCierre,
-              'Delegado de Cuadrilla'
+              'Capataz de Cuadrilla'
             )}
           >
             {reporteExistente && (
