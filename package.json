@@ -1,6 +1,6 @@
 {
   "name": "sgrai-pwa",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack -H 0.0.0.0 -p 7001",
