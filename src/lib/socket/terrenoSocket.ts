@@ -63,6 +63,18 @@ export function conectarSocketTerreno(token?: string | null): Socket {
     autoConnect: true,
   });
 
+  if (typeof socket?.on === 'function') {
+    socket.on('connect_error', (err) => {
+      const msg = err?.message ?? '';
+      if (/autenticaci[oó]n|inv[aá]lida|expirado|revocado|401/i.test(msg)) {
+        socket.disconnect();
+        import('@/lib/api/client')
+          .then(({ handleUnauthorizedSession }) => handleUnauthorizedSession())
+          .catch(() => {});
+      }
+    });
+  }
+
   socketInstance = socket;
   socketToken = tokenNormalizado;
   return socket;

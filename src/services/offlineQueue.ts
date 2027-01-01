@@ -452,7 +452,85 @@ export async function guardarCatalogoLocal(clave: string, datos: unknown[]): Pro
 export async function obtenerCatalogoLocal<T = unknown>(clave: string): Promise<T[] | null> {
   const db = await getDB();
   const item = await db.get('catalogos', clave);
-  return item ? (item.datos as T[]) : null;
+  if (!item) return null;
+  const ts = item.actualizadoEn ? Date.parse(item.actualizadoEn) : NaN;
+  if (Number.isFinite(ts) && Date.now() - ts > OFFLINE_TTL_MS) {
+    await db.delete('catalogos', clave);
+    return null;
+  }
+  return item.datos as T[];
+}
+
+const OFFLINE_OWNER_KEY = '__sgrai_offline_owner_user_id__';
+
+/**
+ * Aisla los datos offline por usuario autenticado y purga registros expirados (>24h)
+ * en misiones, catálogos, outbox y notificaciones (PCG-07 / MEDIA-02).
+ */
+export async function asegurarPropietarioOffline(usuarioId: string): Promise<void> {
+  if (!usuarioId) return;
+  const db = await getDB();
+  const ownerItem = await db.get('catalogos', OFFLINE_OWNER_KEY);
+  const ownerActual =
+    ownerItem && Array.isArray(ownerItem.datos) && typeof ownerItem.datos[0] === 'string'
+      ? ownerItem.datos[0]
+      : null;
+
+  if (ownerActual && ownerActual !== usuarioId) {
+    await Promise.all([
+      db.clear('misiones'),
+      db.clear('outbox'),
+      db.clear('catalogos'),
+      db.clear('notificaciones'),
+    ]);
+  }
+
+  await db.put('catalogos', {
+    clave: OFFLINE_OWNER_KEY,
+    datos: [usuarioId],
+    actualizadoEn: new Date().toISOString(),
+  });
+
+  const ahora = Date.now();
+  const [misiones, outbox, catalogos, notificaciones] = await Promise.all([
+    db.getAll('misiones'),
+    db.getAll('outbox'),
+    db.getAll('catalogos'),
+    db.getAll('notificaciones'),
+  ]);
+
+  for (const m of misiones) {
+    const cacheadoEn = (m as MisionLocal & { cacheadoOfflineEn?: string }).cacheadoOfflineEn;
+    const ts = cacheadoEn ? Date.parse(cacheadoEn) : NaN;
+    if (!m.sincronizacionPendiente && Number.isFinite(ts) && ahora - ts > OFFLINE_TTL_MS) {
+      await db.delete('misiones', m.id);
+    }
+  }
+  for (const item of outbox) {
+    const ts = item.timestamp ? Date.parse(item.timestamp) : NaN;
+    if (Number.isFinite(ts) && ahora - ts > OFFLINE_TTL_MS * 3) {
+      await db.delete('outbox', item.id);
+    }
+  }
+  for (const cat of catalogos) {
+    if (cat.clave === OFFLINE_OWNER_KEY) continue;
+    const ts = cat.actualizadoEn ? Date.parse(cat.actualizadoEn) : NaN;
+    if (Number.isFinite(ts) && ahora - ts > OFFLINE_TTL_MS) {
+      await db.delete('catalogos', cat.clave);
+    }
+  }
+  const notifTx = db.transaction('notificaciones', 'readwrite');
+  let cursor = await notifTx.store.openCursor();
+  while (cursor) {
+    const notif = cursor.value as unknown as { recibidoEn?: string; creadoEn?: string };
+    const fecha = notif.recibidoEn ?? notif.creadoEn;
+    const ts = fecha ? Date.parse(fecha) : NaN;
+    if (Number.isFinite(ts) && ahora - ts > OFFLINE_TTL_MS) {
+      await cursor.delete();
+    }
+    cursor = await cursor.continue();
+  }
+  await notifTx.done;
 }
 
 // ==========================================

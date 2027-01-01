@@ -66,7 +66,9 @@ export const ETIQUETAS_TIPOLOGIA: Record<string, string> = {
 
 export const ETIQUETAS_ROL: Record<string, string> = {
   PATRULLA_VERIFICADORA: 'Patrulla Verificadora',
-  DELEGADO_CUADRILLA: 'Supervisor / Capataz de Cuadrilla',
+  CAPATAZ_CUADRILLA: 'Capataz de Cuadrilla',
+  DELEGADO_CUADRILLA: 'Capataz de Cuadrilla',
+  BRIGADISTA: 'Brigadista',
   LIDER_CUADRANTE: 'Líder de Cuadrante',
   ENCARGADO: 'Encargado de Operaciones',
   ADMIN: 'Administrador',

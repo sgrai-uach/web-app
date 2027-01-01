@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import localFont from 'next/font/local';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -114,11 +115,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  await headers();
   return (
     <html lang="es-CL" className={`${notoSans.variable} ${plusJakartaSans.variable}`}>
       <body className={notoSans.className}>

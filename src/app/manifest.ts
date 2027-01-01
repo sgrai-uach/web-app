@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'SGRAI — App Terreno',
     short_name: 'SGRAI Terreno',
     description:
-      'Aplicación de terreno (PWA) para Patrulla Verificadora y Delegado de Cuadrilla, Municipalidad de Valdivia.',
+      'Aplicación de terreno (PWA) para Patrulla Verificadora y Capataz de Cuadrilla, Municipalidad de Valdivia.',
     id: '/terreno',
     start_url: '/terreno',
     scope: '/terreno',

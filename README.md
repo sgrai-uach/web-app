@@ -2,7 +2,7 @@
 
 Cliente de presentación para **personal operativo en terreno** del **Sistema de Gestión de Recursos para Atención de Incidentes (SGRAI)** de la Dirección de Gestión de Riesgos de Desastres de la Municipalidad de Valdivia.
 
-Este cliente atiende exclusivamente a los roles de **Patrulla Verificadora** y **Delegado de Cuadrilla**, proporcionando capacidades nativas de geolocalización (GPS), captura de evidencia fotográfica (Cámara), alertas en tiempo real y soporte **offline-first** para operar en zonas de catástrofe sin cobertura de red.
+Este cliente atiende exclusivamente a los roles de **Patrulla Verificadora**, **Capataz de Cuadrilla** y **Brigadista**, proporcionando capacidades nativas de geolocalización (GPS), captura de evidencia fotográfica (Cámara), alertas en tiempo real y soporte **offline-first** para operar en zonas de catástrofe sin cobertura de red.
 
 ---
 
@@ -86,6 +86,9 @@ cp .env.example .env
 | `NEXT_PUBLIC_SOCKET_URL` | URL del servidor Socket.io | `http://localhost:4001` |
 | `INTERNAL_API_URL` | Destino de los rewrites en host (`docker-compose.yml` usa `http://grupo1_backend:4001`) | `http://localhost:4001` |
 | `JWT_SECRET` | Secreto HMAC-SHA256 compartido en servidor (`proxy.ts`) | *(Obligatorio, vacío por defecto)* |
+| `NEXT_PUBLIC_LOGIN_URL` | Ruta de login unificado | `/login` |
+| `PUBLIC_APP_ORIGIN` | Origen público esperado en producción | *(Opcional local)* |
+| `ALLOWED_HOSTS` | Lista blanca de `Host` permitidos en proxy | *(Opcional local)* |
 
 > [!IMPORTANT]
 > **Requisito de HTTPS para Geolocation y Cámara:**

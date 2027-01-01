@@ -8,6 +8,7 @@ import {
   TEXTURAS_CUADRANTE_CONFIG,
   asegurarDefsPatronesEnSvg,
   calcularCentroidePoligono,
+  escapeHtml,
   generarTooltipCuadrantePwaHtml,
   normalizarColorCuadrante,
   normalizarTexturaCuadrante,
@@ -183,9 +184,10 @@ export default function MapaLeafletView({
         if (modoDaltonismo) {
           const centroide = calcularCentroidePoligono(cuadrante.geometry);
           if (centroide) {
+            const colorSeguro = /^#[0-9A-Fa-f]{6}$/.test(color) ? color : '#2D5E6E';
             const labelIcon = L.divIcon({
               className: 'cuadrante-daltonismo-label',
-              html: `<div style="background:rgba(255,255,255,0.92);border:1px solid ${color};padding:2px 5px;font-size:10px;font-weight:700;color:#24272B;white-space:nowrap;">${cuadrante.nombre}</div>`,
+              html: `<div style="background:rgba(255,255,255,0.92);border:1px solid ${colorSeguro};padding:2px 5px;font-size:10px;font-weight:700;color:#24272B;white-space:nowrap;">${escapeHtml(cuadrante.nombre)}</div>`,
               iconSize: [0, 0],
             });
             L.marker(centroide, { icon: labelIcon, interactive: false }).addTo(layer);

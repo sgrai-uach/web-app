@@ -79,7 +79,7 @@ function escapeAttr(v: string): string {
   return v.replace(/[^a-zA-Z0-9_#.-]/g, '');
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

@@ -108,7 +108,7 @@ function configurarAuthMock(opciones?: {
       email: 'pdelegado@valdivia.cl',
       rolId: 'rol-cuadrilla',
       rolNombre: 'Delegado de Cuadrilla',
-      rolCodigo: 'DELEGADO_CUADRILLA',
+      rolCodigo: 'CAPATAZ_CUADRILLA',
       rolEsGlobal: false,
         puedeAccederTerreno: true,
         soloTerreno: true,
@@ -176,7 +176,7 @@ function configurarAuthCuadrillaMock(opciones?: {
       email: 'cuadrilla@valdivia.cl',
       rolId: 'rol-cuadrilla',
       rolNombre: esCuadrilla ? 'Delegado de Cuadrilla' : 'Patrulla Verificadora',
-      rolCodigo: esCuadrilla ? 'DELEGADO_CUADRILLA' : 'PATRULLA_VERIFICADORA',
+      rolCodigo: esCuadrilla ? 'CAPATAZ_CUADRILLA' : 'PATRULLA_VERIFICADORA',
       rolEsGlobal: false,
         puedeAccederTerreno: true,
         soloTerreno: true,
@@ -588,7 +588,7 @@ describe('CuadrillaDetailPage — Telemetría GPS en faena activa (HU-70)', () =
     expect(screen.queryByText('GPS activo')).not.toBeInTheDocument();
   });
 
-  it('no activa telemetría de cuadrilla si el operador no posee rol DELEGADO_CUADRILLA (prevención de rol cruzado)', async () => {
+  it('no activa telemetría de cuadrilla si el operador no posee rol CAPATAZ_CUADRILLA (prevención de rol cruzado)', async () => {
     configurarAuthCuadrillaMock({ unidadActiva: true, esCuadrilla: false });
     vi.mocked(obtenerDetalleMision).mockResolvedValue(misionCuadrillaEnCursoMock);
 

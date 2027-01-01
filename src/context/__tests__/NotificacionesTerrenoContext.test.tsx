@@ -283,7 +283,7 @@ describe('NotificacionesTerrenoContext (HU-35)', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       usuario: {
         ...usuarioPatrulla,
-        rolCodigo: 'DELEGADO_CUADRILLA',
+        rolCodigo: 'CAPATAZ_CUADRILLA',
         rolEsGlobal: false,
         puedeAccederTerreno: true,
         soloTerreno: true,
@@ -462,7 +462,7 @@ describe('NotificacionesTerrenoContext (HU-35)', () => {
         ...usuarioPatrulla,
         rolId: 'rol-cuadrilla',
         rolNombre: 'Delegado de Cuadrilla',
-        rolCodigo: 'DELEGADO_CUADRILLA',
+        rolCodigo: 'CAPATAZ_CUADRILLA',
         rolEsGlobal: false,
         puedeAccederTerreno: true,
         soloTerreno: true,
@@ -591,7 +591,7 @@ describe('NotificacionesTerrenoContext (HU-35)', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       usuario: {
         ...usuarioPatrulla,
-        rolCodigo: 'DELEGADO_CUADRILLA',
+        rolCodigo: 'CAPATAZ_CUADRILLA',
         rolEsGlobal: false,
         puedeAccederTerreno: true,
         soloTerreno: true,

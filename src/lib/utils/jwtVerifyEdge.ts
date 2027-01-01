@@ -90,15 +90,27 @@ export async function verificarTokenJwtEnProxy(
     return { valido: false, expirado: true, payload: null };
   }
 
-  if (payload.iss && payload.iss !== 'sgrai-api') {
-    return { valido: false, expirado: true, payload: null };
-  }
-  if (payload.aud !== undefined) {
+  if (process.env.NODE_ENV === 'production') {
+    if (payload.iss !== 'sgrai-api') {
+      return { valido: false, expirado: true, payload: null };
+    }
     const audValido = Array.isArray(payload.aud)
       ? payload.aud.includes('sgrai-clients')
       : payload.aud === 'sgrai-clients';
     if (!audValido) {
       return { valido: false, expirado: true, payload: null };
+    }
+  } else {
+    if (payload.iss && payload.iss !== 'sgrai-api') {
+      return { valido: false, expirado: true, payload: null };
+    }
+    if (payload.aud !== undefined) {
+      const audValido = Array.isArray(payload.aud)
+        ? payload.aud.includes('sgrai-clients')
+        : payload.aud === 'sgrai-clients';
+      if (!audValido) {
+        return { valido: false, expirado: true, payload: null };
+      }
     }
   }
 
@@ -116,6 +128,14 @@ export function esReturnUrlSeguro(url: string | null | undefined, requiredPrefix
   if (!url || typeof url !== 'string') return false;
   if (!url.startsWith('/') || url.startsWith('//') || url.includes('\\')) return false;
   if (/[\r\n\t\0]/.test(url)) return false;
-  if (requiredPrefix && !url.startsWith(requiredPrefix)) return false;
+  if (requiredPrefix) {
+    const prefijoBase = requiredPrefix.replace(/\/+$/, '');
+    const cumplePrefijo = prefijoBase
+      ? url === prefijoBase ||
+        url.startsWith(`${prefijoBase}/`) ||
+        url.startsWith(`${prefijoBase}?`)
+      : url.startsWith('/');
+    if (!cumplePrefijo) return false;
+  }
   return true;
 }

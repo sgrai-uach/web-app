@@ -1,6 +1,6 @@
 {
   "name": "sgrai-pwa",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack -H 0.0.0.0 -p 7001",
@@ -8,7 +8,7 @@
     "build": "next build --webpack",
     "start": "next start -p 7001",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen --webpack && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "api:generate": "openapi-typescript http://localhost:4001/openapi.json -o src/types/api-generated.d.ts"

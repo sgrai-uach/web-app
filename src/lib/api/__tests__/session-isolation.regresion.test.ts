@@ -57,6 +57,7 @@ describe('Regresión Aislamiento de Cookies, Proxy y JWT en sgrai-pwa', () => {
   });
 
   it('proxy usa x-forwarded-proto y x-forwarded-host para evitar redirecciones a grupo1_pwa:7001', async () => {
+    process.env.ALLOWED_HOSTS = 'sgrai.inf.uach.cl';
     const req = new NextRequest('http://grupo1_pwa:7001/terreno/patrulla/misiones', {
       headers: {
         host: 'grupo1_pwa:7001',
@@ -69,6 +70,17 @@ describe('Regresión Aislamiento de Cookies, Proxy y JWT en sgrai-pwa', () => {
     expect(res.headers.get('location')).toBe(
       'https://sgrai.inf.uach.cl/terreno/login?returnUrl=%2Fterreno%2Fpatrulla%2Fmisiones'
     );
+
+    const reqNoPermitido = new NextRequest('http://grupo1_pwa:7001/terreno/patrulla/misiones', {
+      headers: {
+        host: 'grupo1_pwa:7001',
+        'x-forwarded-proto': 'https',
+        'x-forwarded-host': 'evil.example',
+      },
+    });
+    const resNoPermitido = await proxy(reqNoPermitido);
+    expect(resNoPermitido.status).toBe(307);
+    expect(resNoPermitido.headers.get('location')).not.toContain('evil.example');
   });
 
   it('verificarTokenJwtEnProxy rechaza tokens con iss o aud inválidos', async () => {

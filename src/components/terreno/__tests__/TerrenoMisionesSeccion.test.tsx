@@ -17,7 +17,7 @@ describe('TerrenoMisionesSeccion — Componente Unificado de Inicio', () => {
       email: 'cuad@valdivia.cl',
       rolId: 'rol-cuad',
       rolNombre: 'Delegado de Cuadrilla',
-      rolCodigo: 'DELEGADO_CUADRILLA',
+      rolCodigo: 'CAPATAZ_CUADRILLA',
       rolEsGlobal: false,
         puedeAccederTerreno: true,
         soloTerreno: true,

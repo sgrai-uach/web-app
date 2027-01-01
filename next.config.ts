@@ -82,26 +82,6 @@ const SECURITY_HEADERS = [
     key: "Strict-Transport-Security",
     value: "max-age=31536000; includeSubDomains",
   },
-  {
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-      isProd
-        ? "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com"
-        : "img-src 'self' data: blob: https: http:",
-      "font-src 'self' data:",
-      isProd
-        ? `connect-src 'self' ws: wss: https://*.tile.openstreetmap.org ${apiOriginCsp} ${socketOriginCsp}`.trim()
-        : "connect-src 'self' https: http: ws: wss:",
-      "media-src 'self' blob:",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "object-src 'none'",
-    ].join("; "),
-  },
 ];
 
 const nextConfig: NextConfig = {

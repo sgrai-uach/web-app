@@ -42,7 +42,7 @@ describe('useConfirmarLecturaMision (HU-35)', () => {
         email: 'delegado@valdivia.cl',
         rolId: 'r-1',
         rolNombre: 'Delegado de Cuadrilla',
-        rolCodigo: 'DELEGADO_CUADRILLA',
+        rolCodigo: 'CAPATAZ_CUADRILLA',
         rolEsGlobal: false,
         puedeAccederTerreno: true,
         soloTerreno: true,

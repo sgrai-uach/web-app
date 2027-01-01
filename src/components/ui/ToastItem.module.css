@@ -3,6 +3,8 @@
    ========================================================================== */
 
 .toast {
+  position: relative;
+  overflow: hidden;
   pointer-events: auto;
   background-color: var(--color-white, #FFFFFF);
   color: var(--color-text-dark, #2B2B2B);
@@ -12,7 +14,7 @@
   border-left: 6px solid var(--color-primary-teal, #2D5E6E);
   border-radius: var(--radius-none, 0px);
   box-shadow: none;
-  padding: 0.875rem 1rem;
+  padding: 0.875rem 1rem calc(0.875rem + 3px);
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
@@ -83,6 +85,57 @@
   color: var(--color-charcoal, #3B3C43) !important;
   min-height: auto !important;
   padding: 4px !important;
+}
+
+.progressTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background-color: rgba(59, 60, 67, 0.12);
+  pointer-events: none;
+  border-radius: var(--radius-none, 0px);
+}
+
+.progressBar {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  border-radius: var(--radius-none, 0px);
+  background-color: var(--color-primary-teal, #2D5E6E);
+  animation-name: toastProgressShrink;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.progressBarPaused {
+  animation-play-state: paused;
+}
+
+.toneSuccess .progressBar {
+  background-color: var(--color-accent-mint, #2E7D6B);
+}
+
+.toneError .progressBar {
+  background-color: var(--color-danger, #D32F2F);
+}
+
+.toneWarning .progressBar {
+  background-color: var(--color-warning, #E65100);
+}
+
+.toneInfo .progressBar {
+  background-color: var(--color-primary-teal, #2D5E6E);
+}
+
+@keyframes toastProgressShrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
 }
 
 @keyframes toastSlideInDown {

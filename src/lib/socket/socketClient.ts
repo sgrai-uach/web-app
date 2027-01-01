@@ -56,18 +56,29 @@ export function getSocket(tokenOverride?: string): Socket {
 
     if (!socketsConListenerConnect.has(socketInstance)) {
       socketsConListenerConnect.add(socketInstance);
-      socketInstance.on('connect', () => {
-        if (currentPatrullaId) {
-          const room = `patrulla:${currentPatrullaId}`;
-          socketInstance?.emit('join', room);
-          socketInstance?.emit('unirse', room);
-        }
-        if (currentCuadrillaId) {
-          const room = `cuadrilla:${currentCuadrillaId}`;
-          socketInstance?.emit('join', room);
-          socketInstance?.emit('unirse', room);
-        }
-      });
+      if (typeof socketInstance?.on === 'function') {
+        socketInstance.on('connect_error', (err) => {
+          const msg = err?.message ?? '';
+          if (/autenticaci[oó]n|inv[aá]lida|expirado|revocado|401/i.test(msg)) {
+            socketInstance?.disconnect();
+            import('@/lib/api/client')
+              .then(({ handleUnauthorizedSession }) => handleUnauthorizedSession())
+              .catch(() => {});
+          }
+        });
+        socketInstance.on('connect', () => {
+          if (currentPatrullaId) {
+            const room = `patrulla:${currentPatrullaId}`;
+            socketInstance?.emit('join', room);
+            socketInstance?.emit('unirse', room);
+          }
+          if (currentCuadrillaId) {
+            const room = `cuadrilla:${currentCuadrillaId}`;
+            socketInstance?.emit('join', room);
+            socketInstance?.emit('unirse', room);
+          }
+        });
+      }
     }
   }
 
